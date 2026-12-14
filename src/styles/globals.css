@@ -45,12 +45,15 @@
   --sidebar: #111318;
   --sidebar-foreground: #aeb2be;
   --sidebar-muted-foreground: #9297a5;
+  --sidebar-footer-foreground: #9ca1ae;
+  --sidebar-label-foreground: #9b9eaa;
   --sidebar-accent: #262936;
   --sidebar-accent-foreground: #ffffff;
   --sidebar-border: #2c303b;
   --sidebar-primary: #5b63e6;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-ring: #5b63e6;
+  /* Lighter than --ring: indigo on near-black is too dim for a focus ring. */
+  --sidebar-ring: #a9adff;
 
   /* Avatar palette (background / initials colour). */
   --avatar-indigo: #dcdcff;
@@ -61,6 +64,19 @@
   --avatar-green-foreground: #38785a;
   --avatar-purple: #eee5f6;
   --avatar-purple-foreground: #78549a;
+
+  /* Layout (used with arbitrary-value utilities such as `max-w-(--content-max-width)`). */
+  --content-max-width: 1120px;
+  --sidebar-width: 250px;
+  --sidebar-width-sm: 205px;
+  --topbar-height: 76px;
+  --topbar-height-mobile: 62px;
+
+  /* z-index scale. Anything new slots between these; nothing else uses z-index. */
+  --z-topbar: 5;
+  --z-mobile-nav: 10;
+  --z-modal: 20;
+  --z-toast: 30;
 
   /* Base radius = controls (buttons, icon buttons). Cards and modals have their own steps below. */
   --radius: 12px;
@@ -98,6 +114,8 @@
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-muted-foreground: var(--sidebar-muted-foreground);
+  --color-sidebar-footer-foreground: var(--sidebar-footer-foreground);
+  --color-sidebar-label-foreground: var(--sidebar-label-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
@@ -154,6 +172,13 @@
   body {
     @apply bg-background font-sans text-[15px]/[1.45] text-foreground antialiased;
     margin: 0;
+  }
+
+  /* Programmatic focus targets (skip link, route change) don't need a ring. Scoped to those
+     two so roving-tabindex widgets (Radix items later) keep their focus styles. */
+  main[tabindex='-1']:focus,
+  h1[tabindex='-1']:focus {
+    outline: none;
   }
 
   button:not(:disabled),

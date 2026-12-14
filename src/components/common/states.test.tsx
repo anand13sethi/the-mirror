@@ -34,6 +34,11 @@ describe('EmptyState', () => {
     expect(screen.getByRole('button', { name: 'Add update' })).toBeInTheDocument()
   })
 
+  it('uses the requested heading level', () => {
+    render(<EmptyState title="Empty" as="h2" />)
+    expect(screen.getByRole('heading', { level: 2, name: 'Empty' })).toBeInTheDocument()
+  })
+
   it('omits the optional parts', () => {
     render(<EmptyState title="Empty" />)
     expect(screen.getByRole('heading', { name: 'Empty' })).toBeInTheDocument()
@@ -48,6 +53,11 @@ describe('ErrorState', () => {
     expect(alert).toHaveTextContent('Something went wrong')
     expect(alert).toHaveTextContent('The feed did not load.')
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('uses the requested heading level', () => {
+    render(<ErrorState as="h1" />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Something went wrong')
   })
 
   it('calls onRetry when the retry button is clicked', () => {

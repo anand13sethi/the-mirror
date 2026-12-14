@@ -2,16 +2,10 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import App from '@/app/App'
 
-describe('App (temporary design preview)', () => {
-  it('renders the heading', () => {
+describe('App', () => {
+  it('boots the router and lands on the home page', async () => {
     render(<App />)
-    expect(screen.getByRole('heading', { level: 1, name: 'The Mirror' })).toBeInTheDocument()
-  })
-
-  it('shows the loading, empty and error states', () => {
-    render(<App />)
-    expect(screen.getByRole('status')).toHaveTextContent('Loading…')
-    expect(screen.getByRole('heading', { name: 'Nothing here yet' })).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong')
+    expect(await screen.findByRole('heading', { level: 1, name: /^Good / })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/home')
   })
 })

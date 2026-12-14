@@ -8,30 +8,33 @@ All tokens live in [`src/styles/globals.css`](../src/styles/globals.css). Compon
 
 ## Colour tokens
 
-| Wireframe             | CSS variable                                   | Value                 | Used for                                 |
-| --------------------- | ---------------------------------------------- | --------------------- | ---------------------------------------- |
-| `--bg`                | `--background`                                 | `#f4f5f7`             | Page background                          |
-| `--surface`           | `--card`, `--popover`                          | `#ffffff`             | Cards, popovers, secondary buttons       |
-| `--surface2`          | `--muted`, `--secondary`                       | `#f0f1f3`             | Subtle fills                             |
-| `--ink`               | `--foreground`                                 | `#17191f`             | Text, toast background                   |
-| `--muted`             | `--muted-foreground`                           | `#777d89`             | Secondary text, eyebrow, subtitle        |
-| `--line`              | `--border`, `--input`                          | `#e4e6ea`             | Borders, dividers, skeleton              |
-| `--accent`            | `--primary`, `--ring`                          | `#5b63e6`             | Primary button, focus ring               |
-| `--accent2`           | `--accent`                                     | `#e9eaff`             | Tag background, empty-state icon         |
-| (`.tag` colour)       | `--accent-foreground`                          | `#5a60c7`             | Text on `--accent`                       |
-| `--danger`            | `--destructive`                                | `#bd4545`             | Destructive button, errors               |
-| `--good`              | `--success`                                    | `#16845b`             | Success pill text                        |
-| `.pill.green`         | `--success-soft`                               | `#e6f5ee`             | Success pill background                  |
-| `--warn`              | `--warning`                                    | `#a56818`             | Warning pill text                        |
-| `.pill.amber`         | `--warning-soft`                               | `#fff2df`             | Warning pill background                  |
-| (derived, see below)  | `--destructive-soft`                           | `#fbeaea`             | Destructive pill / error icon background |
-| `.pill`               | `--pill`, `--pill-foreground`                  | `#f1f2f5` / `#676d78` | Neutral pill                             |
-| `.notice`             | `--notice`, `--notice-foreground`              | `#f1f2ff` / `#5359b7` | Soft indigo callout                      |
-| `.sidebar`            | `--sidebar`                                    | `#111318`             | Navigation sidebar background            |
-| `.nav button`         | `--sidebar-foreground`                         | `#aeb2be`             | Sidebar text                             |
-| `.nav .active/:hover` | `--sidebar-accent` (+ `-foreground` `#ffffff`) | `#262936`             | Sidebar active / hover item              |
-| `.sidebar-bottom`     | `--sidebar-border`                             | `#2c303b`             | Sidebar divider                          |
-| `.brand small`        | `--sidebar-muted-foreground`                   | `#9297a5`             | Sidebar secondary text                   |
+| Wireframe             | CSS variable                                   | Value                 | Used for                                                                                                     |
+| --------------------- | ---------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `--bg`                | `--background`                                 | `#f4f5f7`             | Page background                                                                                              |
+| `--surface`           | `--card`, `--popover`                          | `#ffffff`             | Cards, popovers, secondary buttons                                                                           |
+| `--surface2`          | `--muted`, `--secondary`                       | `#f0f1f3`             | Subtle fills                                                                                                 |
+| `--ink`               | `--foreground`                                 | `#17191f`             | Text, toast background                                                                                       |
+| `--muted`             | `--muted-foreground`                           | `#777d89`             | Secondary text, eyebrow, subtitle                                                                            |
+| `--line`              | `--border`, `--input`                          | `#e4e6ea`             | Borders, dividers, skeleton                                                                                  |
+| `--accent`            | `--primary`, `--ring`                          | `#5b63e6`             | Primary button, focus ring                                                                                   |
+| `--accent2`           | `--accent`                                     | `#e9eaff`             | Tag background, empty-state icon                                                                             |
+| (`.tag` colour)       | `--accent-foreground`                          | `#5a60c7`             | Text on `--accent`                                                                                           |
+| `--danger`            | `--destructive`                                | `#bd4545`             | Destructive button, errors                                                                                   |
+| `--good`              | `--success`                                    | `#16845b`             | Success pill text                                                                                            |
+| `.pill.green`         | `--success-soft`                               | `#e6f5ee`             | Success pill background                                                                                      |
+| `--warn`              | `--warning`                                    | `#a56818`             | Warning pill text                                                                                            |
+| `.pill.amber`         | `--warning-soft`                               | `#fff2df`             | Warning pill background                                                                                      |
+| (derived, see below)  | `--destructive-soft`                           | `#fbeaea`             | Destructive pill / error icon background                                                                     |
+| `.pill`               | `--pill`, `--pill-foreground`                  | `#f1f2f5` / `#676d78` | Neutral pill                                                                                                 |
+| `.notice`             | `--notice`, `--notice-foreground`              | `#f1f2ff` / `#5359b7` | Soft indigo callout                                                                                          |
+| `.sidebar`            | `--sidebar`                                    | `#111318`             | Navigation sidebar background                                                                                |
+| `.nav button`         | `--sidebar-foreground`                         | `#aeb2be`             | Sidebar text                                                                                                 |
+| `.nav .active/:hover` | `--sidebar-accent` (+ `-foreground` `#ffffff`) | `#262936`             | Sidebar active / hover item                                                                                  |
+| `.sidebar-bottom`     | `--sidebar-border`                             | `#2c303b`             | Sidebar divider                                                                                              |
+| `.brand small`        | `--sidebar-muted-foreground`                   | `#9297a5`             | Sidebar secondary text                                                                                       |
+| `.sidebar-bottom`     | `--sidebar-footer-foreground`                  | `#9ca1ae`             | Sidebar footer text                                                                                          |
+| `.ghostlabel`         | `--sidebar-label-foreground`                   | `#9b9eaa`             | Sidebar small uppercase label                                                                                |
+| (focus ring)          | `--sidebar-ring`                               | `#a9adff`             | Focus ring on the dark sidebar (the brand mark's outline colour; the default indigo is too dim on `#111318`) |
 
 `--destructive-soft` is the one value not in the wireframe (it has no red pill); it is a pale tint of `--destructive`. Avatar palette (background / initials): indigo `#dcdcff` / `#454bc0`, peach `#f7e7d8` / `#94613a`, green `#e4f0e9` / `#38785a`, purple `#eee5f6` / `#78549a` (`--avatar-*`, `bg-avatar-indigo text-avatar-indigo-foreground`, ...).
 
@@ -65,6 +68,29 @@ Radii (`--radius` is the control radius): `rounded-sm` 7px (tag), `rounded-md` 1
 
 Shadows: `shadow-card` `0 2px 8px rgba(20,24,40,.025)`, `shadow-modal` `0 14px 40px rgba(20,24,40,.09)`, `shadow-primary` (primary button's indigo glow) `0 5px 14px rgba(91,99,230,.2)`.
 
+## Layout tokens and z-index scale
+
+Plain CSS variables in `:root` (`globals.css`), used with arbitrary-value utilities such as `max-w-(--content-max-width)` and `z-(--z-topbar)`.
+
+| Variable                 | Value    | Used for                                                     |
+| ------------------------ | -------- | ------------------------------------------------------------ |
+| `--content-max-width`    | `1120px` | Page content width cap (`PageContainer`)                     |
+| `--sidebar-width`        | `250px`  | Sidebar from `md` (901px) up                                 |
+| `--sidebar-width-sm`     | `205px`  | Sidebar between `sm` and `md` (641-900px); hidden below `sm` |
+| `--topbar-height`        | `76px`   | Topbar from `sm` up                                          |
+| `--topbar-height-mobile` | `62px`   | Topbar on phones                                             |
+
+| z-index          | Value | Layer                         |
+| ---------------- | ----- | ----------------------------- |
+| `--z-topbar`     | 5     | Sticky topbar                 |
+| `--z-mobile-nav` | 10    | Phone bottom navigation       |
+| `--z-modal`      | 20    | Modals and dialogs (none yet) |
+| `--z-toast`      | 30    | Toasts, skip link             |
+
+Our own code sets no z-index outside this scale; a new layer gets a new step in it. The one third-party exception is sonner, whose stylesheet hardcodes `z-index: 999999999` on the toaster and has no prop for it. `Toaster` overrides that with an inline `zIndex: var(--z-toast)` style, so toasts sit on the scale too (the per-toast stacking values sonner sets inside the toaster are local to it). Radix portals (future dialogs and menus) must use `--z-modal` the same way.
+
+The shell uses `100dvh` (`min-h-dvh`, `h-dvh`) so mobile browser toolbars don't cut it off, and the bottom nav adds `env(safe-area-inset-bottom)` (the viewport meta has `viewport-fit=cover`).
+
 ## Components
 
 In `src/components/ui/` (shadcn-style, restyled to the wireframe):
@@ -77,15 +103,19 @@ In `src/components/ui/` (shadcn-style, restyled to the wireframe):
 | `Avatar`   | `name` (initials, label, colour), optional `src`, `tone`, `size`: `default` (34px), `lg` (58px). Colour is chosen from `name` by `getAvatarTone` in `src/lib/avatar.ts`. |
 | `Notice`   | Soft indigo callout, `role="note"`                                                                                                                                       |
 | `Skeleton` | Pulsing placeholder (animation off with reduced motion)                                                                                                                  |
-| `Toaster`  | sonner, dark pill at the bottom centre. Mount once (only the temporary preview mounts it so far).                                                                        |
+| `Toaster`  | sonner, dark pill at the bottom centre. Mounted once in `App`.                                                                                                           |
 
 In `src/components/common/`: `LoadingState` (skeleton lines, `role="status"`, screen-reader label), `EmptyState` (icon, title, description, action slot), `ErrorState` (`role="alert"`, optional retry button).
 
-`src/app/App.tsx` is a temporary preview of all of the above; the router PR replaces it. `input` and `label` are intentionally left for the auth PR.
+`src/routes/design.tsx` is a preview of all of the above at `/design`. It is registered only when `import.meta.env.DEV` is true, so it is not in production builds. `input` and `label` are intentionally left for the auth PR.
+
+Layout (`src/components/layout/`, `src/components/navigation/`): `AppShell` (sidebar, topbar, `<main id="main">`, skip link, focus moves to the page heading after navigation), `Sidebar`, `Topbar` (breadcrumb comes from the route's `handle.title`), `BottomNav`, `PageHeader` (eyebrow, title, subtitle, actions slot), `PageContainer`, `CenteredPage` / `AuthLayout` (pages outside the shell), `BrandMark`. Navigation items live only in `nav-items.ts`. Pages are lazy modules in `src/routes/`; the route tree and route metadata (`handle: { title }`) are in `src/app/router.tsx`.
+
+The secondary button is white with a border (the wireframe's `.btn.secondary`), while shadcn's `--secondary` token is the grey fill. We kept both: `Button variant="secondary"` does not use `bg-secondary`. When pasting shadcn code that says `bg-secondary`, decide which one is meant.
 
 ## Brand assets
 
-`public/logo.svg` is the wireframe's brand mark: an outlined rounded square with an "M". It is transparent with light strokes (`#a9adff`, `#c4c7ff`), so it is meant for dark backgrounds such as the sidebar; it is unused until the app-shell and PWA PRs. `public/favicon.svg` is the same mark on a `#111318` fill so it stays visible on light browser tabs.
+`public/logo.svg` is the wireframe's brand mark: an outlined rounded square with an "M". It is transparent with light strokes (`#a9adff`, `#c4c7ff`), so it is meant for dark backgrounds. `BrandMark` always draws it on the sidebar colour, so it works on light pages too; the PWA PR will add the install icons. `public/favicon.svg` is the same mark on a `#111318` fill so it stays visible on light browser tabs.
 
 ## Voice and copy
 
@@ -122,11 +152,6 @@ npm_config_cache=./.cache/npm npm exec --yes --cache ./.cache/npm --package=shad
 
 The Prettier Tailwind plugin sorts class names (also inside `cn()` and `cva()`); run `npm run format`.
 
-## Deferred to the app-shell PR
+## Deferred
 
-- Layout tokens: content width, sidebar and topbar sizes, z-index scale.
-- The two extra sidebar greys, `#9ca1ae` and `#9b9eaa`, used by the wireframe's sidebar footer and ghost label.
-- `100dvh` and safe-area handling for the mobile nav.
-- Focus ring on dark surfaces (the default ring is indigo on near-black).
-- Naming clash: shadcn's `bg-secondary` is grey (`--secondary`), while our `secondary` button is white with a border. Keep that in mind when pasting shadcn code.
 - A future Content-Security-Policy needs `style-src` allowances for the inline styles that sonner and Radix inject.

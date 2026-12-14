@@ -4,6 +4,8 @@ import { cn } from '@/lib/utils'
 
 type ErrorStateProps = {
   title?: string
+  /** Heading element for the title; pick the level that fits the page outline. */
+  as?: 'h1' | 'h2' | 'h3'
   message?: string
   /** When provided, a retry button is shown. */
   onRetry?: () => void
@@ -13,6 +15,7 @@ type ErrorStateProps = {
 
 export function ErrorState({
   title = 'Something went wrong',
+  as: Heading = 'h3',
   message,
   onRetry,
   retryLabel = 'Try again',
@@ -29,7 +32,7 @@ export function ErrorState({
       >
         <TriangleAlert className="size-5" />
       </span>
-      <h3 className="mb-1">{title}</h3>
+      <Heading className="mb-1 text-[15px] tracking-normal">{title}</Heading>
       {message && <p className="subtitle max-w-xs">{message}</p>}
       {onRetry && (
         <Button variant="secondary" size="sm" className="mt-4" onClick={onRetry}>

@@ -13,6 +13,9 @@ function Toaster(props: ToasterProps) {
           '--normal-text': 'var(--primary-foreground)',
           '--normal-border': 'var(--foreground)',
           '--border-radius': 'var(--radius)',
+          // Sonner's own stylesheet hardcodes z-index: 999999999 and has no prop for it.
+          // An inline style on the toaster wins, which puts it on our scale.
+          zIndex: 'var(--z-toast)',
         } as CSSProperties
       }
       toastOptions={{

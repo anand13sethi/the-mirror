@@ -1,7 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from '@/app/App'
+import { installPreloadErrorHandler } from '@/app/preload-error'
 import '@/styles/globals.css'
+
+installPreloadErrorHandler()
 
 const rootElement = document.getElementById('root')
 
