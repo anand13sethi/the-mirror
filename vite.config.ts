@@ -1,11 +1,25 @@
 import { fileURLToPath, URL } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vitest/config'
+import { defineConfig, type Plugin } from 'vitest/config'
+import { assertNoSecretsInEnv } from './src/config/env-validation.ts'
+
+// Fails `vite build`, `vite dev` and vitest when a VITE_* value looks like a secret key. Vite has
+// already merged .env files and process.env (which is where Cloudflare Workers Builds puts build
+// variables) into `config.env`. VITE_* values are inlined into the public bundle, so catching a
+// pasted secret here keeps it from ever being built or deployed. The error never shows the value.
+function rejectSecretEnv(): Plugin {
+  return {
+    name: 'reject-secret-env',
+    configResolved(config) {
+      assertNoSecretsInEnv(config.env)
+    },
+  }
+}
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [rejectSecretEnv(), react(), tailwindcss()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -16,5 +30,8 @@ export default defineConfig({
     globals: false,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // Tests run as "unconfigured" even if a developer has a real .env.local. Tests that need a
+    // configured environment stub these (vi.stubEnv) or pass values to parseEnv directly.
+    env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_PUBLISHABLE_KEY: '' },
   },
 })

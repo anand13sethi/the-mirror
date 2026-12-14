@@ -4,6 +4,15 @@ import { createMemoryRouter, type NonIndexRouteObject } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { routes } from '@/app/router'
 
+// The test environment has no Supabase config. Flip this to render the configured placeholders.
+const supabase = vi.hoisted(() => ({ configured: false }))
+vi.mock('@/config/env', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/config/env')>()),
+  get isSupabaseConfigured() {
+    return supabase.configured
+  },
+}))
+
 function renderAt(path: string, routeTree = routes) {
   const router = createMemoryRouter(routeTree, { initialEntries: [path] })
   render(<RouterProvider router={router} />)
@@ -15,6 +24,7 @@ const currentLinks = () =>
   screen.getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page')
 
 afterEach(() => {
+  supabase.configured = false
   vi.useRealTimers()
   vi.restoreAllMocks()
 })
@@ -102,6 +112,7 @@ describe('public routes', () => {
     ['/login', 'Sign in', 'Register'],
     ['/register', 'Register', 'Sign in'],
   ])('%s renders outside the shell', async (path, title, linkText) => {
+    supabase.configured = true
     renderAt(path)
     expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: new RegExp(linkText) })).toBeInTheDocument()
@@ -109,6 +120,20 @@ describe('public routes', () => {
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   })
+
+  it.each(['/login', '/register'])(
+    '%s shows the not-configured card when Supabase is not configured',
+    async (path) => {
+      renderAt(path)
+      expect(
+        await screen.findByRole('heading', { level: 1, name: /supabase isn.t configured/i }),
+      ).toBeInTheDocument()
+      expect(screen.getByText('VITE_SUPABASE_URL')).toBeInTheDocument()
+      expect(screen.getByText('docs/environment-setup.md')).toBeInTheDocument()
+      expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    },
+  )
 })
 
 describe('other routes', () => {
