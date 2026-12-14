@@ -18,6 +18,10 @@ coverage
 .local/
 .wrangler/
 
+# Supabase CLI local state (supabase/ also ships its own .gitignore; keep config + migrations)
+supabase/.temp/
+supabase/.branches/
+
 # Editors / OS
 .DS_Store
 .idea/

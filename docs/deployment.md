@@ -112,15 +112,20 @@ sync with `.nvmrc` and `engines` in `package.json`.
 The build image uses npm 10.9.2 unless `packageManager` is set in `package.json`. The lockfile is
 written by a newer npm, so see Troubleshooting (section 12) if `npm ci` fails on the first build.
 
-## 5. Environment variables (added in the Supabase PR)
+## 5. Environment variables
 
-> **Placeholder: not needed yet.** The Supabase PR completes this section.
+The app needs two public variables to talk to Supabase; where to find the values and how to
+create a project is in [environment-setup.md](environment-setup.md). Without them the build still
+succeeds and the app shows a "Supabase isn't configured" card on `/login` and `/register`.
 
 On Workers Builds, `VITE_*` values are **build variables**: **Settings** > **Build** > **Build
 variables and secrets**. They exist only in the build container, are inlined into the JavaScript
 bundle by Vite, and are therefore public. Never put a secret or service-role key in a `VITE_*`
-variable. A changed value only takes effect after a new build (push a commit or **Retry build**).
-Planned variables:
+variable. `npm run build` fails, and so does `npm run dev`, if any `VITE_*` value looks like a
+secret (an `sb_secret_` key or a `service_role` JWT), so a pasted secret stops the Workers Build
+before anything is deployed. `npm run check:dist` is a second line of defence that scans `dist/`
+(CI runs it; Workers Builds only runs `npm run build`). A changed value only takes effect after a new build (push a
+commit or **Retry build**). Variables:
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
