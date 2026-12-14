@@ -4,7 +4,7 @@ Private, invitation-only social accountability PWA for a group of friends
 
 ## Status
 
-Foundation under construction. The project is scaffolded PR-by-PR; only the tooling baseline (React, Vite, TypeScript, ESLint, Prettier, Vitest, CI) exists so far.
+Foundation under construction, built PR-by-PR. The tooling baseline, design system, app shell (routing, sidebar, topbar, bottom nav) and placeholder pages exist; there is no real data yet. Supabase, authentication and the PWA setup come next.
 
 ## Prerequisites
 
@@ -36,6 +36,13 @@ Tailwind v4 + shadcn/ui, styled after the wireframe. Tokens, components, breakpo
 ## Visual review
 
 UI work is compared against an anonymized wireframe ([docs/wireframes/](docs/wireframes/)). Run `npm run screenshots:install` once, then `npm run screenshots` (start `npm run dev` first for the app). Screenshots are local-only and gitignored; see [docs/visual-review.md](docs/visual-review.md).
+
+## Docs
+
+- [docs/design.md](docs/design.md): design system, layout tokens, components
+- [docs/product-notes.md](docs/product-notes.md): product behaviours implied by the wireframe (not implemented yet)
+- [docs/visual-review.md](docs/visual-review.md): screenshot comparison against the wireframe
+- [docs/deployment.md](docs/deployment.md): Cloudflare Workers deployment
 
 ## Deployment
 

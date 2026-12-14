@@ -4,6 +4,8 @@ import { cn } from '@/lib/utils'
 
 type EmptyStateProps = {
   title: string
+  /** Heading element for the title; pick the level that fits the page outline. */
+  as?: 'h1' | 'h2' | 'h3'
   description?: string
   icon?: LucideIcon
   /** Optional call to action, e.g. a <Button>. */
@@ -11,7 +13,14 @@ type EmptyStateProps = {
   className?: string
 }
 
-export function EmptyState({ title, description, icon: Icon, action, className }: EmptyStateProps) {
+export function EmptyState({
+  title,
+  as: Heading = 'h3',
+  description,
+  icon: Icon,
+  action,
+  className,
+}: EmptyStateProps) {
   return (
     <div className={cn('flex flex-col items-center px-4 py-10 text-center', className)}>
       {Icon && (
@@ -22,7 +31,7 @@ export function EmptyState({ title, description, icon: Icon, action, className }
           <Icon className="size-5" />
         </span>
       )}
-      <h3 className="mb-1">{title}</h3>
+      <Heading className="mb-1 text-[15px] tracking-normal">{title}</Heading>
       {description && <p className="subtitle max-w-xs">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
