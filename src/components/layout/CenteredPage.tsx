@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { OfflineBanner } from '@/components/common/OfflineBanner'
 import { BrandMark } from '@/components/layout/BrandMark'
 import { BRAND } from '@/components/layout/brand'
 
@@ -14,7 +15,10 @@ export function CenteredPage({ children }: { children: ReactNode }) {
             <div className="subtitle mt-0.5">{BRAND.tagline}</div>
           </div>
         </div>
-        {children}
+        <div className="grid w-full justify-items-center">
+          <OfflineBanner className="w-full" bannerClassName="mb-6" />
+          {children}
+        </div>
       </div>
     </main>
   )

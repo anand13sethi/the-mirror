@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0.5 0.5 63 63" fill="none">
+  <!-- Source for the generated PWA icons (see pwa-assets.config.ts and docs/pwa.md). The same
+       brand mark as logo.svg, but on its own dark rounded square, so it stays visible on light
+       launchers and home screens. -->
+  <rect x="2" y="2" width="60" height="60" rx="20" fill="#111318" stroke="#a9adff" stroke-width="3" />
+  <path d="M20 45V20l12 14 12-14v25" stroke="#c4c7ff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

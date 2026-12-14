@@ -209,6 +209,34 @@ describe('guarded routes', () => {
   })
 })
 
+describe('offline banner', () => {
+  const offline = () => {
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)
+  }
+
+  it('is not shown while online', async () => {
+    renderAt('/home')
+    await screen.findByRole('heading', { level: 1, name: /^Good / })
+    expect(screen.queryByText(/You’re offline/)).not.toBeInTheDocument()
+  })
+
+  it('shows in the app shell, between the topbar and the page', async () => {
+    offline()
+    renderAt('/home')
+    const banner = await screen.findByText(/You’re offline/)
+    const topbar = screen.getByRole('banner')
+    const main = screen.getByRole('main')
+    expect(topbar.compareDocumentPosition(banner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(banner.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('shows on the sign-in pages', async () => {
+    offline()
+    renderAt('/login', { user: null })
+    expect(await screen.findByText(/You’re offline/)).toBeInTheDocument()
+  })
+})
+
 describe('page crashes', () => {
   it('keeps the shell and navigation when a page throws', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
