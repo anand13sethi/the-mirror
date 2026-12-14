@@ -1,0 +1,98 @@
+import { AuthApiError, AuthRetryableFetchError, AuthWeakPasswordError } from '@supabase/supabase-js'
+import { describe, expect, it } from 'vitest'
+import {
+  isAlreadyRegistered,
+  INVALID_CREDENTIALS_MESSAGE,
+  WEAK_PASSWORD_MESSAGE,
+  toSignInError,
+  toSignUpError,
+} from './auth-errors'
+
+const api = (message: string, status: number, code?: string) =>
+  new AuthApiError(message, status, code)
+
+describe('toSignInError', () => {
+  // Whatever the server says about *why* sign-in failed, the user sees one sentence.
+  it.each([
+    ['wrong password', api('Invalid login credentials', 400, 'invalid_credentials')],
+    ['unknown email', api('User not found', 400, 'user_not_found')],
+    ['banned account', api('User is banned', 403, 'user_banned')],
+    ['a 422', api('Something odd', 422)],
+    ['a 401', api('Unauthorized', 401)],
+    ['a 400 without a code', api('Bad request', 400)],
+  ])('uses the generic message for %s', (_label, error) => {
+    const result = toSignInError(error)
+    expect(result.message).toBe(INVALID_CREDENTIALS_MESSAGE)
+    expect(result.code).toBe('auth')
+  })
+
+  it('never includes server text', () => {
+    const result = toSignInError(api('No user found for secret.person@example.test', 400))
+    expect(result.message).not.toContain('secret.person')
+  })
+
+  it('reports an unconfirmed email separately', () => {
+    const result = toSignInError(api('Email not confirmed', 400, 'email_not_confirmed'))
+    expect(result.message).toMatch(/isn't confirmed/)
+  })
+
+  it('maps rate limiting to a slow-down message', () => {
+    const result = toSignInError(api('Too many requests', 429, 'over_request_rate_limit'))
+    expect(result.code).toBe('rate_limited')
+    expect(result.message).toMatch(/slow down/i)
+  })
+
+  it('maps a network failure to a network message', () => {
+    const result = toSignInError(new AuthRetryableFetchError('Failed to fetch', 0))
+    expect(result.code).toBe('network')
+    expect(result.message).toMatch(/reach the server/)
+  })
+
+  it('maps a thrown fetch TypeError to a network message', () => {
+    expect(toSignInError(new TypeError('Failed to fetch')).code).toBe('network')
+  })
+})
+
+describe('toSignUpError', () => {
+  it('maps weak passwords to our own copy', () => {
+    const fromCode = toSignUpError(
+      api('Password should be at least 6 characters', 422, 'weak_password'),
+    )
+    const fromClass = toSignUpError(new AuthWeakPasswordError('weak', 422, ['length']))
+    const leaked = toSignUpError(new AuthWeakPasswordError('pwned', 422, ['pwned']))
+    for (const result of [fromCode, fromClass, leaked]) {
+      expect(result.code).toBe('validation')
+      expect(result.message).toBe(WEAK_PASSWORD_MESSAGE)
+      expect(result.message).not.toMatch(/8 characters|at least/)
+    }
+  })
+
+  it('maps an invalid address', () => {
+    expect(toSignUpError(api('x', 400, 'email_address_invalid')).message).toMatch(
+      /email address doesn't look right/,
+    )
+  })
+
+  it('passes rate limits and network failures through', () => {
+    expect(toSignUpError(api('x', 429, 'over_email_send_rate_limit')).code).toBe('rate_limited')
+    expect(toSignUpError(new AuthRetryableFetchError('x', 0)).code).toBe('network')
+  })
+
+  it('uses neutral copy for anything else, never server text', () => {
+    const result = toSignUpError(
+      api('Signups not allowed for this instance', 422, 'signup_disabled'),
+    )
+    expect(result.message).toMatch(/couldn't create that account/)
+    expect(result.message).not.toMatch(/instance/)
+  })
+})
+
+describe('isAlreadyRegistered', () => {
+  it('recognises the duplicate-account codes only', () => {
+    expect(isAlreadyRegistered(api('x', 422, 'user_already_exists'))).toBe(true)
+    expect(isAlreadyRegistered(api('x', 422, 'email_exists'))).toBe(true)
+    expect(isAlreadyRegistered(api('x', 422, 'weak_password'))).toBe(false)
+    expect(isAlreadyRegistered(new Error('nope'))).toBe(false)
+    expect(isAlreadyRegistered(null)).toBe(false)
+  })
+})

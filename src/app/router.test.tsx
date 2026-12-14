@@ -1,22 +1,43 @@
+import { QueryClient } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryRouter, type NonIndexRouteObject } from 'react-router'
+import { createMemoryRouter, type RouteObject } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
+import { PageError } from '@/app/PageError'
 import { routes } from '@/app/router'
+import type { AuthUser } from '@/features/auth'
+import { FakeAuthService, TEST_USER } from '@/test/fake-auth-service'
+import { TestProviders } from '@/test/TestProviders'
 
-// The test environment has no Supabase config. Flip this to render the configured placeholders.
-const supabase = vi.hoisted(() => ({ configured: false }))
-vi.mock('@/config/env', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/config/env')>()),
-  get isSupabaseConfigured() {
-    return supabase.configured
-  },
-}))
+type RenderOptions = {
+  /** Who is signed in. Defaults to a test user; pass null for a signed-out visitor. */
+  user?: AuthUser | null
+  isConfigured?: boolean
+  routeTree?: RouteObject[]
+}
 
-function renderAt(path: string, routeTree = routes) {
+function renderAt(
+  path: string,
+  { user = TEST_USER, isConfigured = true, routeTree = routes }: RenderOptions = {},
+) {
+  const service = new FakeAuthService(user)
   const router = createMemoryRouter(routeTree, { initialEntries: [path] })
-  render(<RouterProvider router={router} />)
-  return router
+  render(
+    <TestProviders service={service} queryClient={new QueryClient()} isConfigured={isConfigured}>
+      <RouterProvider router={router} />
+    </TestProviders>,
+  )
+  return { router, service }
+}
+
+/** Adds a child to the route that carries the shell's page error boundary. */
+function withPageChild(tree: RouteObject[], child: RouteObject): RouteObject[] {
+  return tree.map((route) => {
+    if (route.ErrorBoundary === PageError) {
+      return { ...route, children: [...(route.children ?? []), child] } as RouteObject
+    }
+    return route.children ? { ...route, children: withPageChild(route.children, child) } : route
+  })
 }
 
 const crumb = (page: string) => screen.getByText(`Your corner of the internet / ${page}`)
@@ -24,14 +45,13 @@ const currentLinks = () =>
   screen.getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page')
 
 afterEach(() => {
-  supabase.configured = false
   vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
 describe('app shell routes', () => {
   it.each([
-    ['/home', /^Good (morning|afternoon|evening)\.$/, 'Home'],
+    ['/home', /^Good (morning|afternoon|evening), Test\.$/, 'Home'],
     ['/progress', 'My Progress', 'Progress'],
     ['/group', 'Your Group', 'Group'],
     ['/profile', 'Profile', 'Profile'],
@@ -46,7 +66,7 @@ describe('app shell routes', () => {
   })
 
   it('/ redirects to /home', async () => {
-    const router = renderAt('/')
+    const { router } = renderAt('/')
     await screen.findByRole('heading', { level: 1 })
     expect(router.state.location.pathname).toBe('/home')
   })
@@ -56,7 +76,9 @@ describe('app shell routes', () => {
     vi.setSystemTime(new Date(2026, 11, 15, 9, 30))
     renderAt('/home')
     expect(await screen.findByText('Tuesday, 15 December · Your group')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: 'Good morning.' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Good morning, Test.' }),
+    ).toBeInTheDocument()
   })
 
   it('/home greets late-night visitors with the evening greeting', async () => {
@@ -64,7 +86,7 @@ describe('app shell routes', () => {
     vi.setSystemTime(new Date(2026, 11, 15, 1, 30))
     renderAt('/home')
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Good evening.' }),
+      await screen.findByRole('heading', { level: 1, name: 'Good evening, Test.' }),
     ).toBeInTheDocument()
   })
 
@@ -93,7 +115,7 @@ describe('app shell routes', () => {
   })
 
   it('moves focus to the new page heading on navigation, but not on first load', async () => {
-    const router = renderAt('/home')
+    const { router } = renderAt('/home')
     await screen.findByRole('heading', { level: 1 })
     expect(document.body).toHaveFocus()
     await act(() => router.navigate('/group'))
@@ -111,20 +133,19 @@ describe('public routes', () => {
   it.each([
     ['/login', 'Sign in', 'Register'],
     ['/register', 'Register', 'Sign in'],
-  ])('%s renders outside the shell', async (path, title, linkText) => {
-    supabase.configured = true
-    renderAt(path)
+  ])('%s renders the real form outside the shell', async (path, title, linkText) => {
+    renderAt(path, { user: null })
     expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: new RegExp(linkText) })).toBeInTheDocument()
+    expect(screen.getByLabelText('Email')).toBeInTheDocument()
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   })
 
   it.each(['/login', '/register'])(
     '%s shows the not-configured card when Supabase is not configured',
     async (path) => {
-      renderAt(path)
+      renderAt(path, { user: null, isConfigured: false })
       expect(
         await screen.findByRole('heading', { level: 1, name: /supabase isn.t configured/i }),
       ).toBeInTheDocument()
@@ -134,6 +155,73 @@ describe('public routes', () => {
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     },
   )
+
+  it('sends a signed-in user away from /login and /register', async () => {
+    const { router } = renderAt('/login')
+    expect(await screen.findByRole('heading', { level: 1, name: /^Good / })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/home')
+  })
+})
+
+describe('guarded routes', () => {
+  it.each(['/home', '/progress', '/group', '/profile', '/ghost'])(
+    'sends a signed-out visitor from %s to /login',
+    async (path) => {
+      const { router } = renderAt(path, { user: null })
+      expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument()
+      const { pathname, search } = router.state.location
+      expect(pathname).toBe('/login')
+      expect(search).toBe(path === '/home' ? '' : `?next=${encodeURIComponent(path)}`)
+      expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    },
+  )
+
+  it('sends everything to the not-configured card when Supabase is not configured', async () => {
+    const { router } = renderAt('/group', { user: null, isConfigured: false })
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /supabase isn.t configured/i }),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+  })
+
+  it('returns to where the visitor was going after signing in', async () => {
+    const { router, service } = renderAt('/group', { user: null })
+    await screen.findByRole('heading', { level: 1, name: 'Sign in' })
+    act(() => service.emit('SIGNED_IN', TEST_USER))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your Group' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/group')
+  })
+
+  it('shows the display name, never the email, in the shell', async () => {
+    renderAt('/home')
+    await screen.findByRole('heading', { level: 1, name: /^Good / })
+    expect(screen.getByRole('banner')).toHaveTextContent('TU')
+    expect(document.body).not.toHaveTextContent(TEST_USER.email)
+  })
+
+  it('signing out from the profile page clears the view and returns to /login', async () => {
+    const { router } = renderAt('/profile')
+    const button = await screen.findByRole('button', { name: 'Sign out' })
+    act(() => button.click())
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+    expect(router.state.location.search).toBe('?next=%2Fprofile')
+  })
+})
+
+describe('page crashes', () => {
+  it('keeps the shell and navigation when a page throws', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const Boom = () => {
+      throw new Error('secret internal detail')
+    }
+    renderAt('/boom', { routeTree: withPageChild(routes, { path: '/boom', Component: Boom }) })
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('That page failed to load')
+    expect(alert).not.toHaveTextContent('secret internal detail')
+    expect(screen.getAllByRole('navigation')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Reload page' })).toBeInTheDocument()
+  })
 })
 
 describe('other routes', () => {
@@ -146,20 +234,22 @@ describe('other routes', () => {
     expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/home')
   })
 
-  it('renders the design preview in dev builds', async () => {
-    renderAt('/design')
+  it('renders the design preview in dev builds, signed in or not', async () => {
+    renderAt('/design', { user: null, isConfigured: false })
     expect(await screen.findByRole('heading', { level: 1, name: 'The Mirror' })).toBeInTheDocument()
   })
 
   it('shows a generic error page when a route throws', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const root = routes[0] as NonIndexRouteObject
+    const root = routes[0]!
     const Boom = () => {
       throw new Error('secret internal detail')
     }
-    renderAt('/boom', [
-      { ...root, children: [...(root.children ?? []), { path: '/boom', Component: Boom }] },
-    ])
+    renderAt('/boom', {
+      routeTree: [
+        { ...root, children: [...(root.children ?? []), { path: '/boom', Component: Boom }] },
+      ] as RouteObject[],
+    })
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Something went wrong')
     expect(alert).not.toHaveTextContent('secret internal detail')

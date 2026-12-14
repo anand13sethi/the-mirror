@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
+import { FormField } from '@/components/common/FormField'
 import { LoadingState } from '@/components/common/LoadingState'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -153,6 +154,19 @@ export function Component() {
             </Button>
           </CardFooter>
         </Card>
+      </Section>
+
+      <Section title="Form fields">
+        <div className="grid max-w-sm gap-4">
+          <FormField label="Email" type="email" placeholder="you@example.com" />
+          <FormField
+            label="Password"
+            type="password"
+            hint="At least 8 characters."
+            placeholder="Hint text sits below"
+          />
+          <FormField label="With an error" defaultValue="nope" error="That doesn’t look right." />
+        </div>
       </Section>
 
       <Section title="Skeleton">

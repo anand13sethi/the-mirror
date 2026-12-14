@@ -8,7 +8,14 @@
  */
 
 export type AppErrorCode =
-  'auth' | 'network' | 'not_found' | 'forbidden' | 'validation' | 'unconfigured' | 'unknown'
+  | 'auth'
+  | 'network'
+  | 'not_found'
+  | 'forbidden'
+  | 'validation'
+  | 'rate_limited'
+  | 'unconfigured'
+  | 'unknown'
 
 /** Neutral, user-safe copy for each code. */
 const DEFAULT_MESSAGES: Record<AppErrorCode, string> = {
@@ -17,6 +24,7 @@ const DEFAULT_MESSAGES: Record<AppErrorCode, string> = {
   not_found: "We couldn't find that.",
   forbidden: "You don't have access to that.",
   validation: "Something in that doesn't look right. Check it and try again.",
+  rate_limited: 'Slow down a little. Try again in a minute.',
   unconfigured: "The backend isn't set up yet.",
   unknown: 'Something went wrong. Please try again.',
 }
@@ -85,6 +93,9 @@ const AUTH_CODES: Record<string, AppErrorCode> = {
   weak_password: 'validation',
   email_address_invalid: 'validation',
   email_exists: 'validation',
+  over_request_rate_limit: 'rate_limited',
+  over_email_send_rate_limit: 'rate_limited',
+  over_sms_send_rate_limit: 'rate_limited',
   user_already_exists: 'validation',
   same_password: 'validation',
 }
@@ -110,6 +121,7 @@ function codeFromStatus(status: number): AppErrorCode | undefined {
   if (status === 401) return 'auth'
   if (status === 403) return 'forbidden'
   if (status === 404) return 'not_found'
+  if (status === 429) return 'rate_limited'
   if (status === 400 || status === 409 || status === 422) return 'validation'
   return undefined
 }

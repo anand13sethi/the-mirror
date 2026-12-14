@@ -27,6 +27,7 @@ const NON_RETRYABLE: ReadonlySet<AppErrorCode> = new Set([
   'forbidden',
   'not_found',
   'validation',
+  'rate_limited',
   'unconfigured',
 ])
 

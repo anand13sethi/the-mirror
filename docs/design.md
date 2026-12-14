@@ -95,19 +95,21 @@ The shell uses `100dvh` (`min-h-dvh`, `h-dvh`) so mobile browser toolbars don't 
 
 In `src/components/ui/` (shadcn-style, restyled to the wireframe):
 
-| Component  | Variants / parts                                                                                                                                                         |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Button`   | `variant`: `default` (glow), `secondary` (white + border), `ghost`, `destructive`. `size`: `default`, `sm`, `icon`. `asChild` renders a link with button styles.         |
-| `Card`     | `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`                                                                                        |
-| `Badge`    | `variant`: `neutral`, `success`, `warning`, `destructive` (pills) and `tag` (uppercase indigo label)                                                                     |
-| `Avatar`   | `name` (initials, label, colour), optional `src`, `tone`, `size`: `default` (34px), `lg` (58px). Colour is chosen from `name` by `getAvatarTone` in `src/lib/avatar.ts`. |
-| `Notice`   | Soft indigo callout, `role="note"`                                                                                                                                       |
-| `Skeleton` | Pulsing placeholder (animation off with reduced motion)                                                                                                                  |
-| `Toaster`  | sonner, dark pill at the bottom centre. Mounted once in `App`.                                                                                                           |
+| Component  | Variants / parts                                                                                                                                                                                                                                   |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`   | `variant`: `default` (glow), `secondary` (white + border), `ghost`, `destructive`. `size`: `default`, `sm`, `icon`. `asChild` renders a link with button styles.                                                                                   |
+| `Card`     | `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`                                                                                                                                                                  |
+| `Badge`    | `variant`: `neutral`, `success`, `warning`, `destructive` (pills) and `tag` (uppercase indigo label)                                                                                                                                               |
+| `Avatar`   | `name` (initials, label, colour), optional `src`, `tone`, `size`: `default` (34px), `lg` (58px). Colour is chosen from `name` by `getAvatarTone` in `src/lib/avatar.ts`.                                                                           |
+| `Notice`   | Soft indigo callout, `role="note"`                                                                                                                                                                                                                 |
+| `Input`    | Wireframe `.formrow` field: white, 1px border, 10px radius (`rounded-md`, the "inputs" radius token), 11px padding. 16px text on phones so iOS doesn't zoom on focus, 15px from `sm`. Indigo border and outline on focus, red when `aria-invalid`. |
+| `Label`    | 12px bold, sits above the field (the wireframe's `.formrow label`)                                                                                                                                                                                 |
+| `Skeleton` | Pulsing placeholder (animation off with reduced motion)                                                                                                                                                                                            |
+| `Toaster`  | sonner, dark pill at the bottom centre. Mounted once in `App`.                                                                                                                                                                                     |
 
-In `src/components/common/`: `LoadingState` (skeleton lines, `role="status"`, screen-reader label), `EmptyState` (icon, title, description, action slot), `ErrorState` (`role="alert"`, optional retry button).
+In `src/components/common/`: `LoadingState` (skeleton lines, `role="status"`, screen-reader label), `EmptyState` (icon, title, description, action slot), `ErrorState` (`role="alert"`, optional retry button), `FormField` (label + `Input` + hint + error, wires `htmlFor`, `aria-invalid` and `aria-describedby`), `FormAlert` (`role="alert"` form-level error), `SubmitButton` (disabled with a spinner and a pending label), `FullPageLoading`.
 
-`src/routes/design.tsx` is a preview of all of the above at `/design`. It is registered only when `import.meta.env.DEV` is true, so it is not in production builds. `input` and `label` are intentionally left for the auth PR.
+`src/routes/design.tsx` is a preview of all of the above at `/design`. It is registered only when `import.meta.env.DEV` is true, so it is not in production builds. Forms are built with react-hook-form and zod; see [auth.md](auth.md).
 
 Layout (`src/components/layout/`, `src/components/navigation/`): `AppShell` (sidebar, topbar, `<main id="main">`, skip link, focus moves to the page heading after navigation), `Sidebar`, `Topbar` (breadcrumb comes from the route's `handle.title`), `BottomNav`, `PageHeader` (eyebrow, title, subtitle, actions slot), `PageContainer`, `CenteredPage` / `AuthLayout` (pages outside the shell), `BrandMark`. Navigation items live only in `nav-items.ts`. Pages are lazy modules in `src/routes/`; the route tree and route metadata (`handle: { title }`) are in `src/app/router.tsx`.
 

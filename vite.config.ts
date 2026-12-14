@@ -25,6 +25,17 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        // supabase-js (and its @supabase/* parts) is the largest dependency and changes rarely, so
+        // it gets its own long-cacheable chunk instead of inflating the app entry chunk.
+        codeSplitting: {
+          groups: [{ name: 'vendor-supabase', test: /node_modules[\\/]@supabase[\\/]/ }],
+        },
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: false,
