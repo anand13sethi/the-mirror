@@ -1,47 +1,191 @@
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+@import '@fontsource-variable/inter/wght.css';
+@import 'tailwindcss';
+
+/*
+ * Design tokens. Source of truth for the look: docs/wireframes/the-mirror-wireframes.html.
+ * Every value below is copied from that file's CSS; see docs/design.md for the mapping table.
+ * Light only. To add dark mode later: add a `.dark { ... }` block overriding the variables in
+ * `:root` and a `@custom-variant dark (&:is(.dark *));` line (see docs/design.md).
+ */
+:root {
+  --background: #f4f5f7;
+  --foreground: #17191f;
+  --card: #ffffff;
+  --card-foreground: #17191f;
+  --popover: #ffffff;
+  --popover-foreground: #17191f;
+  --primary: #5b63e6;
+  --primary-foreground: #ffffff;
+  --secondary: #f0f1f3;
+  --secondary-foreground: #17191f;
+  --muted: #f0f1f3;
+  --muted-foreground: #777d89;
+  --accent: #e9eaff;
+  --accent-foreground: #5a60c7;
+  --destructive: #bd4545;
+  --destructive-foreground: #ffffff;
+  --border: #e4e6ea;
+  --input: #e4e6ea;
+  --ring: #5b63e6;
+
+  /* Status colours (wireframe --good / --warn) with the soft pill backgrounds. */
+  --success: #16845b;
+  --success-soft: #e6f5ee;
+  --warning: #a56818;
+  --warning-soft: #fff2df;
+  /* The wireframe has no soft red; this one is derived from --destructive. */
+  --destructive-soft: #fbeaea;
+  /* Neutral pill and the soft indigo callout. */
+  --pill: #f1f2f5;
+  --pill-foreground: #676d78;
+  --notice: #f1f2ff;
+  --notice-foreground: #5359b7;
+
+  /* Dark navigation sidebar. */
+  --sidebar: #111318;
+  --sidebar-foreground: #aeb2be;
+  --sidebar-muted-foreground: #9297a5;
+  --sidebar-accent: #262936;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #2c303b;
+  --sidebar-primary: #5b63e6;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-ring: #5b63e6;
+
+  /* Avatar palette (background / initials colour). */
+  --avatar-indigo: #dcdcff;
+  --avatar-indigo-foreground: #454bc0;
+  --avatar-peach: #f7e7d8;
+  --avatar-peach-foreground: #94613a;
+  --avatar-green: #e4f0e9;
+  --avatar-green-foreground: #38785a;
+  --avatar-purple: #eee5f6;
+  --avatar-purple-foreground: #78549a;
+
+  /* Base radius = controls (buttons, icon buttons). Cards and modals have their own steps below. */
+  --radius: 12px;
 }
 
-html,
-body,
-#root {
-  height: 100%;
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-pill: var(--pill);
+  --color-pill-foreground: var(--pill-foreground);
+  --color-notice: var(--notice);
+  --color-notice-foreground: var(--notice-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted-foreground: var(--sidebar-muted-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-avatar-indigo: var(--avatar-indigo);
+  --color-avatar-indigo-foreground: var(--avatar-indigo-foreground);
+  --color-avatar-peach: var(--avatar-peach);
+  --color-avatar-peach-foreground: var(--avatar-peach-foreground);
+  --color-avatar-green: var(--avatar-green);
+  --color-avatar-green-foreground: var(--avatar-green-foreground);
+  --color-avatar-purple: var(--avatar-purple);
+  --color-avatar-purple-foreground: var(--avatar-purple-foreground);
 }
 
-body {
+@theme {
+  --font-sans:
+    'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    'Segoe UI', sans-serif;
+
+  /*
+   * Breakpoints. The wireframe is desktop-first (`max-width: 900px` tablet, `max-width: 640px`
+   * phone); Tailwind is mobile-first (`min-width`), so the thresholds are one pixel above. Only
+   * `sm` and `md` exist: Tailwind's default `lg`/`xl`/`2xl` are removed so they can't be used by
+   * accident. Up to 640px = phone, 641-900px = tablet, 901px and up = desktop.
+   */
+  --breakpoint-*: initial;
+  --breakpoint-sm: 641px;
+  --breakpoint-md: 901px;
+
+  /* Radii: sm = tag, md = inputs, lg = controls (--radius), xl = cards, 2xl = modals. */
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: var(--radius);
+  --radius-xl: 18px;
+  --radius-2xl: 22px;
+
+  /* Shadows, exactly as the wireframe: card, modal, and the primary button's indigo glow. */
+  --shadow-card: 0 2px 8px rgba(20, 24, 40, 0.025);
+  --shadow-modal: 0 14px 40px rgba(20, 24, 40, 0.09);
+  --shadow-primary: 0 5px 14px rgba(91, 99, 230, 0.2);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background font-sans text-[15px]/[1.45] text-foreground antialiased;
+    margin: 0;
+  }
+
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+
+  h1 {
+    @apply mt-[5px] mb-[5px] text-[25px] font-bold tracking-[-0.04em] sm:text-[30px];
+  }
+
+  h2 {
+    @apply mb-[14px] text-[18px] font-bold tracking-[-0.02em];
+  }
+
+  h3 {
+    @apply mb-[7px] text-[15px] font-bold;
+  }
+}
+
+/* Small uppercase label above page titles and card sections. */
+@utility eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--muted-foreground);
+}
+
+/* Secondary line under a title. */
+@utility subtitle {
   margin: 0;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    'Helvetica Neue',
-    Arial,
-    sans-serif;
-  line-height: 1.5;
-  color: #111111;
-  background: #ffffff;
-  -webkit-font-smoothing: antialiased;
-}
-
-h1,
-p {
-  margin: 0;
-}
-
-.app {
-  display: flex;
-  min-height: 100%;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 1rem;
-  text-align: center;
-}
-
-.app p {
-  color: #555555;
+  font-size: 13px;
+  color: var(--muted-foreground);
 }
