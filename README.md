@@ -29,6 +29,10 @@ Foundation under construction. The project is scaffolded PR-by-PR; only the tool
 | `npm run screenshots:install` | Download headless Chromium (~213 MB) into `node_modules` (one-time, local only) |
 | `npm run screenshots`         | Capture wireframe/app screenshots into `.screenshots/` (local only)             |
 
+## Design system
+
+Tailwind v4 + shadcn/ui, styled after the wireframe. Tokens, components, breakpoints and voice: [docs/design.md](docs/design.md).
+
 ## Visual review
 
 UI work is compared against an anonymized wireframe ([docs/wireframes/](docs/wireframes/)). Run `npm run screenshots:install` once, then `npm run screenshots` (start `npm run dev` first for the app). Screenshots are local-only and gitignored; see [docs/visual-review.md](docs/visual-review.md).
