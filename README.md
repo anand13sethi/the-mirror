@@ -1,2 +1,34 @@
 # the-mirror
+
 Private, invitation-only social accountability PWA for a group of friends
+
+## Status
+
+Foundation under construction. The project is scaffolded PR-by-PR; only the tooling baseline (React, Vite, TypeScript, ESLint, Prettier, Vitest, CI) exists so far.
+
+## Prerequisites
+
+- Node.js ^22.22.2, ^24.15 or >=26 (`.nvmrc` pins 24 for CI parity)
+- npm
+
+## Scripts
+
+| Script                 | Description                          |
+| ---------------------- | ------------------------------------ |
+| `npm run dev`          | Start the Vite dev server            |
+| `npm run build`        | Type-check and build for production  |
+| `npm run preview`      | Preview the production build locally |
+| `npm run lint`         | Lint with ESLint                     |
+| `npm run format`       | Format all files with Prettier       |
+| `npm run format:check` | Check formatting without writing     |
+| `npm run typecheck`    | Type-check all TypeScript projects   |
+| `npm run test`         | Run the test suite once              |
+| `npm run test:watch`   | Run tests in watch mode              |
+
+## Contributing / PR workflow
+
+- Keep PRs small and logically scoped.
+- Branch names follow `type/short-desc` (e.g. `chore/tooling`).
+- Commit messages use Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`).
+- PRs are squash merged, and CI must pass first.
+- Every change is AI-built, then independently reviewed before the PR is opened, and is merged by a human.
