@@ -29,3 +29,6 @@ npm-debug.log*
 *.tmp
 *.temp
 .cache/
+
+# Local visual-review screenshots (may contain personal data; never commit)
+.screenshots/

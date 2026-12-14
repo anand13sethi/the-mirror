@@ -4,3 +4,5 @@ package-lock.json
 node_modules
 .local
 .wrangler
+.screenshots
+docs/wireframes/*.html
