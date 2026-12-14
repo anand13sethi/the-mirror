@@ -1,0 +1,31 @@
+# Dependencies
+node_modules
+
+# Build output
+dist
+dist-ssr
+coverage
+*.tsbuildinfo
+
+# Environment (never commit secrets)
+*.local
+.dev.vars*
+.env
+.env.*
+!.env.example
+
+# Local-only tooling and credentials
+.local/
+.wrangler/
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+
+# Logs and temp artifacts
+*.log
+npm-debug.log*
+*.tmp
+*.temp
+.cache/
