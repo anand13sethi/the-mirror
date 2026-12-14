@@ -209,7 +209,10 @@ missing from `dist/`. Do not switch the mode to `"404-page"`.
   Deep links served by the SPA fallback keep Cloudflare's default
   `public, max-age=0, must-revalidate`, which also revalidates on every load.
 - `/assets/*` is `public, max-age=31536000, immutable` (Vite fingerprints these files).
-- `/sw.js`, `/workbox-*.js` and `/manifest.webmanifest` are `no-cache` (for the future PWA PR).
+- `/sw.js`, `/workbox-*.js` and `/manifest.webmanifest` are `no-cache` (the PWA files; see
+  [pwa.md](pwa.md)). The unfingerprinted icons (`/pwa-*.png`, `/maskable-icon-*.png`,
+  `/apple-touch-icon-*.png`, `/favicon.*`) are `public, max-age=86400`; none of those URLs match
+  another rule that sets `Cache-Control`, so values are never joined.
 - No default `Access-Control-Allow-Origin` is added by Workers static assets, so nothing needs to
   be detached.
 - **No Content-Security-Policy yet.** It is deferred until the Supabase (REST/Auth/Realtime)
@@ -309,8 +312,10 @@ Sources: [Workers Builds limits](https://developers.cloudflare.com/workers/ci-cd
 - **Each deploy replaces the asset set.** A page opened before a deploy can request chunks that the
   new version no longer contains (Cloudflare's
   [version skew](https://developers.cloudflare.com/workers/versions-and-deployments/version-skew/)
-  note). Today the app is a single bundle, so the effect is a reload. The PWA PR is expected to handle
-  it with the service worker and a `vite:preloadError` handler (reload on failed chunk import).
+  note). The app has a `vite:preloadError` handler (reload on a failed chunk import), and the PWA's
+  service worker and update prompt keep an installed app on one version at a time; see
+  [pwa.md](pwa.md#deployed-behaviour-missing-assets-and-stale-chunks), which also records how the
+  missing-asset behaviour was checked and the consequence for rollbacks.
 - No CSP yet, and no Supabase redirect URLs yet (later PRs).
 
 ## Not verified

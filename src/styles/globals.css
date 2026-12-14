@@ -71,6 +71,8 @@
   --sidebar-width-sm: 205px;
   --topbar-height: 76px;
   --topbar-height-mobile: 62px;
+  /* Toasts sit above the phone BottomNav (about 52px tall plus the home-indicator inset). */
+  --toast-offset-bottom: calc(64px + env(safe-area-inset-bottom));
 
   /* z-index scale. Anything new slots between these; nothing else uses z-index. */
   --z-topbar: 5;
@@ -80,6 +82,13 @@
 
   /* Base radius = controls (buttons, icon buttons). Cards and modals have their own steps below. */
   --radius: 12px;
+}
+
+/* BottomNav is hidden from the `sm` breakpoint (640px) up, so toasts drop back to the corner gap. */
+@media (min-width: 640px) {
+  :root {
+    --toast-offset-bottom: 24px;
+  }
 }
 
 @theme inline {

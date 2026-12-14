@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Outlet, ScrollRestoration, useLocation } from 'react-router'
+import { OfflineBanner } from '@/components/common/OfflineBanner'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { Topbar } from '@/components/layout/Topbar'
 import { BottomNav } from '@/components/navigation/BottomNav'
@@ -37,6 +38,11 @@ export function AppShell() {
       <Sidebar />
       <div className="min-w-0">
         <Topbar />
+        {/* Between the topbar and the page. Takes no space while online. */}
+        <OfflineBanner
+          className="mx-auto max-w-(--content-max-width) px-[15px] sm:px-[clamp(18px,4vw,48px)]"
+          bannerClassName="mt-3"
+        />
         <main id="main" ref={mainRef} tabIndex={-1}>
           <PageContainer>
             <Outlet />

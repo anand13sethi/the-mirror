@@ -199,11 +199,9 @@ because the reason varies with the project's settings. Server-side, set the mini
   password, so it has to send them to a "set a new password" screen and require
   `updateUser({ password })` there.
 
-**PWA PR must:**
-
-- Make sure the service worker **never caches `*.supabase.co`** (API, auth and storage requests)
-  and never caches navigations that carry `?code=` (the PKCE confirmation / recovery redirect).
-  Caching either could replay a single-use code or serve stale auth responses.
+**PWA: done.** The service worker never caches `*.supabase.co` (API, auth and storage requests)
+and never stores navigations that carry `?code=` (the PKCE confirmation / recovery redirect); it has
+no runtime caching at all, and `scripts/check-dist.mjs` enforces that. See [pwa.md](pwa.md).
 
 ## Not built yet
 

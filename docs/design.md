@@ -72,13 +72,14 @@ Shadows: `shadow-card` `0 2px 8px rgba(20,24,40,.025)`, `shadow-modal` `0 14px 4
 
 Plain CSS variables in `:root` (`globals.css`), used with arbitrary-value utilities such as `max-w-(--content-max-width)` and `z-(--z-topbar)`.
 
-| Variable                 | Value    | Used for                                                     |
-| ------------------------ | -------- | ------------------------------------------------------------ |
-| `--content-max-width`    | `1120px` | Page content width cap (`PageContainer`)                     |
-| `--sidebar-width`        | `250px`  | Sidebar from `md` (901px) up                                 |
-| `--sidebar-width-sm`     | `205px`  | Sidebar between `sm` and `md` (641-900px); hidden below `sm` |
-| `--topbar-height`        | `76px`   | Topbar from `sm` up                                          |
-| `--topbar-height-mobile` | `62px`   | Topbar on phones                                             |
+| Variable                 | Value                                | Used for                                                       |
+| ------------------------ | ------------------------------------ | -------------------------------------------------------------- |
+| `--content-max-width`    | `1120px`                             | Page content width cap (`PageContainer`)                       |
+| `--sidebar-width`        | `250px`                              | Sidebar from `md` (901px) up                                   |
+| `--sidebar-width-sm`     | `205px`                              | Sidebar between `sm` and `md` (641-900px); hidden below `sm`   |
+| `--topbar-height`        | `76px`                               | Topbar from `sm` up                                            |
+| `--topbar-height-mobile` | `62px`                               | Topbar on phones                                               |
+| `--toast-offset-bottom`  | `64px` + safe area, `24px` from `sm` | Toast gap from the bottom edge, clearing `BottomNav` on phones |
 
 | z-index          | Value | Layer                         |
 | ---------------- | ----- | ----------------------------- |
@@ -105,9 +106,9 @@ In `src/components/ui/` (shadcn-style, restyled to the wireframe):
 | `Input`    | Wireframe `.formrow` field: white, 1px border, 10px radius (`rounded-md`, the "inputs" radius token), 11px padding. 16px text on phones so iOS doesn't zoom on focus, 15px from `sm`. Indigo border and outline on focus, red when `aria-invalid`. |
 | `Label`    | 12px bold, sits above the field (the wireframe's `.formrow label`)                                                                                                                                                                                 |
 | `Skeleton` | Pulsing placeholder (animation off with reduced motion)                                                                                                                                                                                            |
-| `Toaster`  | sonner, dark pill at the bottom centre. Mounted once in `App`.                                                                                                                                                                                     |
+| `Toaster`  | sonner, dark pill at the bottom centre, lifted above the phone `BottomNav` by `--toast-offset-bottom` (24px from `sm` up). Mounted once in `App`.                                                                                                  |
 
-In `src/components/common/`: `LoadingState` (skeleton lines, `role="status"`, screen-reader label), `EmptyState` (icon, title, description, action slot), `ErrorState` (`role="alert"`, optional retry button), `FormField` (label + `Input` + hint + error, wires `htmlFor`, `aria-invalid` and `aria-describedby`), `FormAlert` (`role="alert"` form-level error), `SubmitButton` (disabled with a spinner and a pending label), `FullPageLoading`.
+In `src/components/common/`: `LoadingState` (skeleton lines, `role="status"`, screen-reader label), `EmptyState` (icon, title, description, action slot), `ErrorState` (`role="alert"`, optional retry button), `FormField` (label + `Input` + hint + error, wires `htmlFor`, `aria-invalid` and `aria-describedby`), `FormAlert` (`role="alert"` form-level error), `SubmitButton` (disabled with a spinner and a pending label), `FullPageLoading`, `OfflineBanner` (a `role="status"` strip driven by `useOnlineStatus` in `src/hooks/`; rendered by `AppShell` and `CenteredPage`, takes no space while online).
 
 `src/routes/design.tsx` is a preview of all of the above at `/design`. It is registered only when `import.meta.env.DEV` is true, so it is not in production builds. Forms are built with react-hook-form and zod; see [auth.md](auth.md).
 
@@ -117,7 +118,7 @@ The secondary button is white with a border (the wireframe's `.btn.secondary`), 
 
 ## Brand assets
 
-`public/logo.svg` is the wireframe's brand mark: an outlined rounded square with an "M". It is transparent with light strokes (`#a9adff`, `#c4c7ff`), so it is meant for dark backgrounds. `BrandMark` always draws it on the sidebar colour, so it works on light pages too; the PWA PR will add the install icons. `public/favicon.svg` is the same mark on a `#111318` fill so it stays visible on light browser tabs.
+`public/logo.svg` is the wireframe's brand mark: an outlined rounded square with an "M". It is transparent with light strokes (`#a9adff`, `#c4c7ff`), so it is meant for dark backgrounds. `BrandMark` always draws it on the sidebar colour, so it works on light pages too. The install icons (`pwa-*.png`, maskable and Apple variants, `favicon.ico`) are generated from `public/pwa-icon.svg`; see [pwa.md](pwa.md). `public/favicon.svg` is the same mark on a `#111318` fill so it stays visible on light browser tabs.
 
 ## Voice and copy
 

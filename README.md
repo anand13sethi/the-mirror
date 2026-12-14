@@ -4,7 +4,7 @@ Private, invitation-only social accountability PWA for a group of friends
 
 ## Status
 
-Foundation under construction, built PR-by-PR. The tooling baseline, design system, app shell (routing, sidebar, topbar, bottom nav) and placeholder pages exist; there is no real data yet. The Supabase foundation (validated environment, client, error and query conventions, empty `supabase/` folder) is in place; email and password authentication (sign up, sign in, sign out, route guards) is built, and the database schema and the PWA setup come next.
+Foundation under construction, built PR-by-PR. The tooling baseline, design system, app shell (routing, sidebar, topbar, bottom nav) and placeholder pages exist; there is no real data yet. The Supabase foundation (validated environment, client, error and query conventions, empty `supabase/` folder) is in place; email and password authentication (sign up, sign in, sign out, route guards) is built, and the app is an installable PWA with an offline app shell (no offline data). The database schema comes next.
 
 ## Prerequisites
 
@@ -20,6 +20,7 @@ Foundation under construction, built PR-by-PR. The tooling baseline, design syst
 | `npm run preview`             | Preview the production build locally                                                                          |
 | `npm run preview:cf`          | Build, then serve `dist` with the local Cloudflare Workers emulator                                           |
 | `npm run check:dist`          | Verify `dist` and `wrangler.jsonc` match the Workers setup, and `dist` holds no secret keys (run after build) |
+| `npm run pwa:assets`          | Regenerate the PWA icon PNGs and `favicon.ico` from `public/pwa-icon.svg` (committed output)                  |
 | `npm run supabase -- <args>`  | Run the project-local Supabase CLI (state kept in `.cache/`)                                                  |
 | `npm run db:types`            | Regenerate `database.types.ts` from the hosted DB (needs env vars; see docs)                                  |
 | `npm run lint`                | Lint with ESLint                                                                                              |
@@ -51,6 +52,7 @@ UI work is compared against an anonymized wireframe ([docs/wireframes/](docs/wir
 - [docs/auth.md](docs/auth.md): authentication flows, route guards, security notes, testing with a fake service
 - [docs/environment-setup.md](docs/environment-setup.md): Supabase project, env variables, auth settings, `db:types`
 - [docs/deployment.md](docs/deployment.md): Cloudflare Workers deployment
+- [docs/pwa.md](docs/pwa.md): installable PWA, offline shell, update flow, what is never cached
 
 ## Deployment
 

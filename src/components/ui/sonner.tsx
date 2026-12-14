@@ -7,6 +7,9 @@ function Toaster(props: ToasterProps) {
     <Sonner
       theme="light"
       position="bottom-center"
+      // Keep toasts clear of the phone BottomNav (see --toast-offset-bottom in globals.css).
+      offset={{ bottom: 'var(--toast-offset-bottom)' }}
+      mobileOffset={{ bottom: 'var(--toast-offset-bottom)' }}
       style={
         {
           '--normal-bg': 'var(--foreground)',

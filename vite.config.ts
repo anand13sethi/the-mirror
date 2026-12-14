@@ -1,8 +1,10 @@
 import { fileURLToPath, URL } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig, type Plugin } from 'vitest/config'
 import { assertNoSecretsInEnv } from './src/config/env-validation.ts'
+import { NAVIGATION_FALLBACK_DENYLIST } from './src/config/pwa-navigation.ts'
 
 // Fails `vite build`, `vite dev` and vitest when a VITE_* value looks like a secret key. Vite has
 // already merged .env files and process.env (which is where Cloudflare Workers Builds puts build
@@ -17,9 +19,71 @@ function rejectSecretEnv(): Plugin {
   }
 }
 
+// Installable PWA with an offline app shell. See docs/pwa.md for the strategy and its limits.
+// The service worker precaches the built app and answers navigations with the precached shell. It
+// has NO runtime caching on purpose: API, auth and storage traffic (*.supabase.co) and `?code=`
+// auth callbacks always go to the network.
+function pwa(): Plugin[] {
+  return VitePWA({
+    // The user decides when to update (a toast with a Reload button), so the new worker waits and
+    // `skipWaiting` / `clientsClaim` stay off.
+    registerType: 'prompt',
+    strategies: 'generateSW',
+    // We register ourselves through `virtual:pwa-register` (src/app/pwa), in production only.
+    injectRegister: false,
+    devOptions: { enabled: false },
+    // The icon PNGs are precached by the glob patterns below; don't list them twice.
+    includeManifestIcons: false,
+    manifest: {
+      id: '/',
+      name: 'The Mirror',
+      short_name: 'The Mirror',
+      description: 'Better, together. Unfortunately.',
+      start_url: '/home',
+      scope: '/',
+      display: 'standalone',
+      theme_color: '#111318',
+      background_color: '#f4f5f7',
+      lang: 'en',
+      categories: ['lifestyle', 'health'],
+      icons: [
+        { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+        {
+          src: 'maskable-icon-512x512.png',
+          sizes: '512x512',
+          type: 'image/png',
+          purpose: 'maskable',
+        },
+      ],
+    },
+    workbox: {
+      // The app shell and every lazy route chunk, so any route works offline. Fonts: only the
+      // Latin and Latin Extended Inter subsets are precached (the other scripts load from the
+      // network when a page actually needs them; see docs/pwa.md).
+      globPatterns: [
+        '**/*.{js,css,html,svg,png,ico}',
+        'assets/inter-latin-wght-normal-*.woff2',
+        'assets/inter-latin-ext-wght-normal-*.woff2',
+      ],
+      // Generator source art: not referenced by the manifest or index.html, so offline never needs it.
+      globIgnores: ['**/pwa-icon.svg'],
+      navigateFallback: '/index.html',
+      // Navigations that must reach the network instead of getting the HTML shell (missing hashed
+      // assets and static files); see src/config/pwa-navigation.ts.
+      navigateFallbackDenylist: NAVIGATION_FALLBACK_DENYLIST,
+      cleanupOutdatedCaches: true,
+      // No runtime caching of any kind.
+      runtimeCaching: [],
+      skipWaiting: false,
+      clientsClaim: false,
+    },
+  })
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [rejectSecretEnv(), react(), tailwindcss()],
+  plugins: [rejectSecretEnv(), react(), tailwindcss(), pwa()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

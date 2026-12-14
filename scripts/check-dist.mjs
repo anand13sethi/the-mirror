@@ -52,6 +52,72 @@ if (!existsSync(configPath)) {
   }
 }
 
+// PWA: manifest, icons, service worker, and the "never cache API or auth traffic" guarantees.
+// Deliberately pragmatic string checks on the generated sw.js, not a parser: the aim is to catch
+// a config change that adds runtime caching or a Supabase URL, not to model Workbox's output.
+const manifestPath = join(dist, 'manifest.webmanifest')
+if (!existsSync(join(dist, 'sw.js'))) errors.push('dist/sw.js is missing')
+if (!existsSync(manifestPath)) {
+  errors.push('dist/manifest.webmanifest is missing')
+} else {
+  try {
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    for (const field of ['name', 'start_url', 'display']) {
+      if (!manifest[field]) errors.push(`manifest.webmanifest is missing "${field}"`)
+    }
+    const icons = Array.isArray(manifest.icons) ? manifest.icons : []
+    const purposes = (icon) => (icon.purpose ?? 'any').split(/\s+/)
+    if (!icons.some((i) => i.sizes === '192x192' && purposes(i).includes('any'))) {
+      errors.push('manifest.webmanifest needs a 192x192 "any" icon')
+    }
+    if (!icons.some((i) => i.sizes === '512x512' && purposes(i).includes('any'))) {
+      errors.push('manifest.webmanifest needs a 512x512 "any" icon')
+    }
+    if (!icons.some((i) => purposes(i).includes('maskable'))) {
+      errors.push('manifest.webmanifest needs a maskable icon')
+    }
+    for (const icon of icons) {
+      if (!existsSync(join(dist, icon.src))) {
+        errors.push(`manifest icon ${icon.src} is missing from dist/`)
+      }
+    }
+  } catch (error) {
+    errors.push(`manifest.webmanifest could not be parsed: ${error.message}`)
+  }
+}
+
+if (existsSync(join(dist, 'sw.js'))) {
+  const sw = readFileSync(join(dist, 'sw.js'), 'utf8')
+  // The app's own `vendor-supabase-<hash>.js` chunk is legitimately in the precache list.
+  if (/supabase/i.test(sw.replaceAll(/vendor-supabase-[\w-]+\.js/g, ''))) {
+    errors.push('dist/sw.js mentions supabase: the worker must never touch API or auth traffic')
+  }
+  // The only route may be the navigation fallback; any other registerRoute means runtime caching.
+  const routes = sw.match(/\.registerRoute\(/g) ?? []
+  if (routes.length !== 1 || !sw.includes('NavigationRoute')) {
+    errors.push(
+      `dist/sw.js must register exactly one NavigationRoute and no runtime caching routes (found ${routes.length} registerRoute calls)`,
+    )
+  }
+  // A default or catch handler would turn every request into a cached or synthesized response.
+  if (/setDefaultHandler|setCatchHandler/.test(sw)) {
+    errors.push('dist/sw.js sets a default or catch handler: only the navigation route is allowed')
+  }
+  if (/clientsClaim/.test(sw)) {
+    errors.push('dist/sw.js claims clients: updates must be applied only by the Reload prompt')
+  }
+}
+
+const indexHtml = existsSync(join(dist, 'index.html'))
+  ? readFileSync(join(dist, 'index.html'), 'utf8')
+  : ''
+const manifestLinks = indexHtml.match(/<link[^>]+rel=["']manifest["'][^>]*>/g) ?? []
+if (manifestLinks.length !== 1) {
+  errors.push(
+    `dist/index.html must reference the manifest exactly once (found ${manifestLinks.length})`,
+  )
+}
+
 // Secret scan: VITE_* values are public, so a key that must stay private can never be in dist/.
 // The app's own detection code legitimately contains the words "sb_secret_" and "service_role",
 // so this looks for key-shaped values (long suffixes, decodable JWTs), not for those words.
