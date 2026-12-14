@@ -1,0 +1,3 @@
+# Crawling is allowed so crawlers can read X-Robots-Tag: noindex (a robots.txt block would hide it).
+User-agent: *
+Allow: /

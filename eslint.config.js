@@ -7,9 +7,9 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 export default defineConfig([
-  globalIgnores(['dist', 'coverage', '.local', 'node_modules']),
+  globalIgnores(['dist', 'coverage', '.local', '.wrangler', 'node_modules']),
   {
-    files: ['**/*.{js,ts,tsx}'],
+    files: ['**/*.{js,mjs,ts,tsx}'],
     extends: [js.configs.recommended, tseslint.configs.recommended],
   },
   {
@@ -29,8 +29,8 @@ export default defineConfig([
     },
   },
   {
-    // Config files run in Node
-    files: ['*.config.{js,ts}'],
+    // Config files and build/CI scripts run in Node
+    files: ['*.config.{js,ts}', 'scripts/**/*.mjs'],
     languageOptions: {
       globals: globals.node,
     },
