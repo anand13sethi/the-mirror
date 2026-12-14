@@ -56,7 +56,8 @@ describe('fromSupabaseError', () => {
     ['HTTP 404', { status: 404, message: 'x' }, 'not_found'],
     ['HTTP 422', { status: 422, message: 'x' }, 'validation'],
     ['HTTP 500', { status: 500, message: 'boom' }, 'unknown'],
-    ['HTTP 429', { status: 429, message: 'slow down' }, 'unknown'],
+    ['HTTP 429', { status: 429, message: 'slow down' }, 'rate_limited'],
+    ['auth: email rate limit', { code: 'over_email_send_rate_limit', status: 429 }, 'rate_limited'],
     ['fetch failure (browser)', { message: 'TypeError: Failed to fetch', code: '' }, 'network'],
     ['fetch failure (Safari)', { message: 'Load failed' }, 'network'],
     [

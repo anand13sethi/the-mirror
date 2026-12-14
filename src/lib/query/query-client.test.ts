@@ -9,12 +9,16 @@ describe('shouldRetry', () => {
     expect(shouldRetry(1, error)).toBe(false)
   })
 
-  it.each(['auth', 'forbidden', 'not_found', 'validation', 'unconfigured'] as const)(
-    'never retries %s',
-    (code) => {
-      expect(shouldRetry(0, new AppError(code))).toBe(false)
-    },
-  )
+  it.each([
+    'auth',
+    'forbidden',
+    'not_found',
+    'validation',
+    'rate_limited',
+    'unconfigured',
+  ] as const)('never retries %s', (code) => {
+    expect(shouldRetry(0, new AppError(code))).toBe(false)
+  })
 
   it('never retries a 4xx status, whatever the code', () => {
     expect(shouldRetry(0, new AppError('unknown', { status: 429 }))).toBe(false)

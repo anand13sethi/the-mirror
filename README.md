@@ -4,7 +4,7 @@ Private, invitation-only social accountability PWA for a group of friends
 
 ## Status
 
-Foundation under construction, built PR-by-PR. The tooling baseline, design system, app shell (routing, sidebar, topbar, bottom nav) and placeholder pages exist; there is no real data yet. The Supabase foundation (validated environment, client, error and query conventions, empty `supabase/` folder) is in place; the database schema, authentication and the PWA setup come next.
+Foundation under construction, built PR-by-PR. The tooling baseline, design system, app shell (routing, sidebar, topbar, bottom nav) and placeholder pages exist; there is no real data yet. The Supabase foundation (validated environment, client, error and query conventions, empty `supabase/` folder) is in place; email and password authentication (sign up, sign in, sign out, route guards) is built, and the database schema and the PWA setup come next.
 
 ## Prerequisites
 
@@ -48,6 +48,7 @@ UI work is compared against an anonymized wireframe ([docs/wireframes/](docs/wir
 - [docs/design.md](docs/design.md): design system, layout tokens, components
 - [docs/product-notes.md](docs/product-notes.md): product behaviours implied by the wireframe (not implemented yet)
 - [docs/visual-review.md](docs/visual-review.md): screenshot comparison against the wireframe
+- [docs/auth.md](docs/auth.md): authentication flows, route guards, security notes, testing with a fake service
 - [docs/environment-setup.md](docs/environment-setup.md): Supabase project, env variables, auth settings, `db:types`
 - [docs/deployment.md](docs/deployment.md): Cloudflare Workers deployment
 

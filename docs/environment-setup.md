@@ -62,7 +62,9 @@ and `[::1]`; anything else must be `https://`, with no path.
 > variables for this app.
 
 Until both variables are valid, `/login` and `/register` show a "Supabase isn't configured" card
-that names what is missing or wrong. The rest of the placeholder app works without Supabase.
+that names what is missing or wrong. Without Supabase nobody can sign in, so every guarded page
+(everything in the app shell) redirects to `/login`, and so does `/`. The dev-only `/design`
+preview still works. See [auth.md](auth.md).
 
 ## 4. Production and preview builds (Cloudflare Workers Builds)
 
@@ -83,7 +85,9 @@ In the dashboard, **Authentication** > **URL Configuration**:
     preview URL shape is in [deployment.md](deployment.md#6-preview-urls-for-pull-requests))
 
 Sign-in uses the PKCE flow, so confirmation and reset links come back to the app with a code that
-the client exchanges for a session.
+the client exchanges for a session. The confirmation link lands on `/login?verified=1`, which is
+covered by the `/**` patterns above. Why PKCE has a cross-device caveat, and how to test sign-up
+once a project exists: [auth.md](auth.md).
 
 ### Email delivery: the built-in SMTP limit
 
