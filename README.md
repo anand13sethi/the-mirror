@@ -13,17 +13,23 @@ Foundation under construction. The project is scaffolded PR-by-PR; only the tool
 
 ## Scripts
 
-| Script                 | Description                          |
-| ---------------------- | ------------------------------------ |
-| `npm run dev`          | Start the Vite dev server            |
-| `npm run build`        | Type-check and build for production  |
-| `npm run preview`      | Preview the production build locally |
-| `npm run lint`         | Lint with ESLint                     |
-| `npm run format`       | Format all files with Prettier       |
-| `npm run format:check` | Check formatting without writing     |
-| `npm run typecheck`    | Type-check all TypeScript projects   |
-| `npm run test`         | Run the test suite once              |
-| `npm run test:watch`   | Run tests in watch mode              |
+| Script                 | Description                                                                  |
+| ---------------------- | ---------------------------------------------------------------------------- |
+| `npm run dev`          | Start the Vite dev server                                                    |
+| `npm run build`        | Type-check and build for production                                          |
+| `npm run preview`      | Preview the production build locally                                         |
+| `npm run preview:cf`   | Build, then serve `dist` with the local Cloudflare Workers emulator          |
+| `npm run check:dist`   | Verify `dist` and `wrangler.jsonc` match the Workers setup (run after build) |
+| `npm run lint`         | Lint with ESLint                                                             |
+| `npm run format`       | Format all files with Prettier                                               |
+| `npm run format:check` | Check formatting without writing                                             |
+| `npm run typecheck`    | Type-check all TypeScript projects                                           |
+| `npm run test`         | Run the test suite once                                                      |
+| `npm run test:watch`   | Run tests in watch mode                                                      |
+
+## Deployment
+
+Configured to deploy to Cloudflare Workers (static assets); see [docs/deployment.md](docs/deployment.md).
 
 ## Contributing / PR workflow
 
