@@ -10,10 +10,16 @@ import {
   type BodyCheckin,
   type DailyCheckin,
 } from '@/features/checkins'
+import {
+  ReportHistoryServiceContext,
+  type LatestReport,
+  type ReportMember,
+} from '@/features/weekly-report'
 import { AppError } from '@/lib/errors'
 import { ADMIN, fakeAccessService, MEMBER } from '@/test/fake-access-service'
 import { FakeAuthService, TEST_USER } from '@/test/fake-auth-service'
 import { fakeCheckinService } from '@/test/fake-checkin-service'
+import { fakeReportHistoryService } from '@/test/fake-report-history-service'
 import { TestProviders } from '@/test/TestProviders'
 import { ProgressScreen } from './ProgressScreen'
 
@@ -31,10 +37,18 @@ type Options = {
   daily?: DailyCheckin[]
   workoutDays?: string[]
   body?: BodyCheckin[]
+  reports?: LatestReport[]
 }
 
-function renderScreen({ access = MEMBER, daily = [], workoutDays = [], body = [] }: Options = {}) {
+function renderScreen({
+  access = MEMBER,
+  daily = [],
+  workoutDays = [],
+  body = [],
+  reports = [],
+}: Options = {}) {
   const checkins = fakeCheckinService({ daily, workoutDays, body })
+  const history = fakeReportHistoryService({ reports })
   const accessService = fakeAccessService(access)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const utils = render(
@@ -44,11 +58,38 @@ function renderScreen({ access = MEMBER, daily = [], workoutDays = [], body = []
       accessService={accessService}
     >
       <CheckinServiceContext value={checkins}>
-        <ProgressScreen />
+        <ReportHistoryServiceContext value={history}>
+          <ProgressScreen />
+        </ReportHistoryServiceContext>
       </CheckinServiceContext>
     </TestProviders>,
   )
-  return { checkins, ...utils }
+  return { checkins, history, ...utils }
+}
+
+/** A published week with the given member lines. Fake names and numbers only. */
+function report(weekStart: string, members: ReportMember[]): LatestReport {
+  return { weekStart, publishedAt: `${addDays(weekStart, 6)}T17:30:00Z`, members }
+}
+
+function member(userId: string, targetsHit: number, streak: number, displayName = 'Me') {
+  return {
+    userId,
+    displayName,
+    sleepDays: 0,
+    workoutDays: 0,
+    stepsDays: 0,
+    targetsHit,
+    score: 0,
+    streak,
+  }
+}
+
+/** The card whose heading has this name, so its contents can be checked on their own. */
+function cardWith(name: string): HTMLElement {
+  const card = screen.getByRole('heading', { name }).closest('[data-slot="card"]')
+  if (!(card instanceof HTMLElement)) throw new Error(`no card titled ${name}`)
+  return card
 }
 
 /** The list row of a target, found by its label, so the counts can be checked row by row. */
@@ -133,8 +174,9 @@ describe("ProgressScreen: today's check-in", () => {
       daily: [{ id: 'today', day: TODAY, sleepHours: 7.5, workout: true, stepsK: 8 }],
     })
     expect(await screen.findByText('Already saved for today.')).toBeInTheDocument()
-    expect(screen.getByText('7.5 hours')).toBeInTheDocument()
-    expect(screen.getByText('8 thousand')).toBeInTheDocument()
+    const today = cardWith("Today's check-in")
+    expect(within(today).getByText('7.5 hours')).toBeInTheDocument()
+    expect(within(today).getByText('8 thousand')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Start check-in' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save check-in' })).not.toBeInTheDocument()
   })
@@ -298,6 +340,153 @@ describe('ProgressScreen: baseline prompt', () => {
     })
     expect(await screen.findByText('84 kg')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Add your baseline' })).not.toBeInTheDocument()
+  })
+})
+
+describe('ProgressScreen: one baseline entry point', () => {
+  it('shows one Add baseline button while the prompt shows', async () => {
+    renderScreen()
+    await screen.findByRole('heading', { name: 'Add your baseline' })
+    expect(screen.getAllByRole('button', { name: 'Add baseline' })).toHaveLength(1)
+  })
+
+  it('opens one baseline form from the prompt, and offers no second entry', async () => {
+    renderScreen()
+    await userEvent.click(await screen.findByRole('button', { name: 'Add baseline' }))
+    expect(screen.getAllByRole('button', { name: 'Save baseline' })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Add baseline' })).not.toBeInTheDocument()
+  })
+
+  it('keeps one Add baseline in the Body card once the prompt is hidden, and one form open', async () => {
+    renderScreen()
+    await userEvent.click(await screen.findByRole('button', { name: 'Hide on this device' }))
+    expect(screen.getAllByRole('button', { name: 'Add baseline' })).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Add baseline' }))
+    expect(screen.getAllByRole('button', { name: 'Save baseline' })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Add baseline' })).not.toBeInTheDocument()
+  })
+
+  it('brings the single entry back when the open form is cancelled', async () => {
+    renderScreen()
+    await userEvent.click(await screen.findByRole('button', { name: 'Add baseline' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('button', { name: 'Save baseline' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Add baseline' })).toHaveLength(1)
+  })
+
+  it('leaves the Body card as the entry after the prompt is skipped', async () => {
+    renderScreen()
+    await userEvent.click(await screen.findByRole('button', { name: 'Skip for now' }))
+    expect(screen.queryByRole('heading', { name: 'Add your baseline' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Add baseline' })).toHaveLength(1)
+  })
+
+  it('removes the prompt and every entry once the baseline is saved from the prompt', async () => {
+    renderScreen()
+    await userEvent.click(await screen.findByRole('button', { name: 'Add baseline' }))
+    await userEvent.type(screen.getByLabelText('Weight (kg)'), '84')
+    await userEvent.click(screen.getByRole('button', { name: 'Save baseline' }))
+
+    const baseline = screen.getByRole('region', { name: 'Baseline' })
+    expect(await within(baseline).findByText('84 kg')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Add your baseline' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add baseline' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save baseline' })).not.toBeInTheDocument()
+  })
+})
+
+describe('ProgressScreen: your check-ins', () => {
+  it('lists the member’s own check-ins newest first, with IST dates', async () => {
+    renderScreen({
+      daily: [
+        { id: 'mon-7', day: '2026-12-07', sleepHours: null, workout: null, stepsK: null },
+        { id: 'mon-14', day: '2026-12-14', sleepHours: 7, workout: true, stepsK: 8 },
+        { id: 'tue-15', day: '2026-12-15', sleepHours: 6.5, workout: false, stepsK: 2 },
+      ],
+    })
+    const history = await screen.findByRole('region', { name: 'Your check-ins' })
+    expect(
+      within(history)
+        .getAllByRole('rowheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(['Tue 15 Dec', 'Mon 14 Dec', 'Mon 7 Dec'])
+    const row = within(history).getByRole('rowheader', { name: 'Mon 14 Dec' }).closest('tr')
+    if (!row) throw new Error('no row for Mon 14 Dec')
+    expect(within(row).getByText('7 hours')).toBeInTheDocument()
+    expect(within(row).getByText('Yes')).toBeInTheDocument()
+    expect(within(row).getByText('8k')).toBeInTheDocument()
+  })
+
+  it('shows blanks as "Sleep not logged" and "Not logged", never as zero or a miss', async () => {
+    renderScreen({
+      daily: [{ id: 'blank', day: '2026-12-07', sleepHours: null, workout: null, stepsK: null }],
+    })
+    const history = await screen.findByRole('region', { name: 'Your check-ins' })
+    const row = within(history).getByRole('rowheader', { name: 'Mon 7 Dec' }).closest('tr')
+    if (!row) throw new Error('no row for Mon 7 Dec')
+    expect(within(row).getByText('Sleep not logged')).toBeInTheDocument()
+    expect(within(row).getAllByText('Not logged')).toHaveLength(2)
+  })
+
+  it('leaves out days older than 365 days', async () => {
+    renderScreen({
+      daily: [
+        // 2026-12-15 minus 365 days is 2025-12-15, the oldest day in the window.
+        { id: 'edge', day: '2025-12-15', sleepHours: 7, workout: true, stepsK: 8 },
+        { id: 'too-old', day: '2025-12-14', sleepHours: 7, workout: true, stepsK: 8 },
+      ],
+    })
+    const history = await screen.findByRole('region', { name: 'Your check-ins' })
+    expect(
+      within(history)
+        .getAllByRole('rowheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(['Mon 15 Dec'])
+  })
+
+  it('says so when there are no check-ins yet', async () => {
+    renderScreen()
+    expect(
+      await screen.findByText(
+        'No check-ins yet. Your check-ins from the last 365 days will show here.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Your check-ins' })).not.toBeInTheDocument()
+  })
+})
+
+describe('ProgressScreen: past weeks', () => {
+  it('shows only the member’s own line for each published week, newest first', async () => {
+    renderScreen({
+      reports: [
+        report('2026-12-07', [member(TEST_USER.id, 2, 1), member('u-other', 3, 5, 'Other')]),
+        // No line for the member this week, so it is skipped.
+        report('2026-11-30', [member('u-other', 3, 5, 'Other')]),
+        report('2026-11-23', [member(TEST_USER.id, 0, 0)]),
+      ],
+    })
+    const past = await screen.findByRole('region', { name: 'Past weeks' })
+    expect(
+      within(past)
+        .getAllByRole('rowheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(['7 to 13 Dec', '23 to 29 Nov'])
+    const first = within(past).getByRole('rowheader', { name: '7 to 13 Dec' }).closest('tr')
+    if (!first) throw new Error('no row for 7 to 13 Dec')
+    expect(within(first).getByText('2 of 3')).toBeInTheDocument()
+    expect(within(first).getByText('1 week')).toBeInTheDocument()
+    expect(within(past).getByText('0 of 3')).toBeInTheDocument()
+    expect(within(past).getByText('No streak yet')).toBeInTheDocument()
+    // The other member's numbers never reach this card.
+    expect(past).not.toHaveTextContent('Other')
+    expect(past).not.toHaveTextContent('3 of 3')
+  })
+
+  it('says when no report is published yet', async () => {
+    renderScreen()
+    expect(
+      await screen.findByText('No reports yet. The first one lands on Sunday at 11 PM IST.'),
+    ).toBeInTheDocument()
   })
 })
 

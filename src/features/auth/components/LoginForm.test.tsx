@@ -108,6 +108,14 @@ describe('LoginForm', () => {
     expect(alert.textContent).not.toBe('')
   })
 
+  it('links to the forgot-password page', async () => {
+    await setup('/login?next=%2Fgroup')
+    expect(screen.getByRole('link', { name: 'Forgot password?' })).toHaveAttribute(
+      'href',
+      '/forgot-password',
+    )
+  })
+
   it('preserves next on the register link', async () => {
     await setup('/login?next=%2Fgroup')
     expect(screen.getByRole('link', { name: /register/i })).toHaveAttribute(

@@ -4,7 +4,8 @@ import { supabaseGhostService } from './supabase-ghost-service'
 
 const rpc = vi.hoisted(() => vi.fn())
 const from = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/supabase/client', () => ({ getSupabase: () => ({ rpc, from }) }))
+const storage = vi.hoisted(() => ({ from: vi.fn() }))
+vi.mock('@/lib/supabase/client', () => ({ getSupabase: () => ({ rpc, from, storage }) }))
 
 /** A chainable query builder; awaiting it (at any point in the chain) yields `result`. */
 function queryFor(result: unknown) {
@@ -101,17 +102,26 @@ describe('supabaseGhostService changes', () => {
     ])
   })
 
-  it('deletes a post by id and counts the rows it removed', async () => {
-    const query = queryFor({ data: null, error: null, count: 1 })
+  it('deletes a post by id and removes its photo from storage', async () => {
+    const query = queryFor({ data: [{ photo_path: 'u1/photo.jpg' }], error: null })
     from.mockReturnValue(query)
+    const remove = vi.fn(() => Promise.resolve({ data: [], error: null }))
+    storage.from.mockReturnValue({ remove })
     await supabaseGhostService.deletePost('p1')
     expect(from).toHaveBeenCalledWith('posts')
-    expect(query.delete).toHaveBeenCalledWith({ count: 'exact' })
     expect(query.eq).toHaveBeenCalledWith('id', 'p1')
+    expect(storage.from).toHaveBeenCalledWith('post-photos')
+    expect(remove).toHaveBeenCalledWith(['u1/photo.jpg'])
+  })
+
+  it('deletes a text post without touching storage', async () => {
+    from.mockReturnValue(queryFor({ data: [{ photo_path: null }], error: null }))
+    await supabaseGhostService.deletePost('p2')
+    expect(storage.from).not.toHaveBeenCalled()
   })
 
   it('says a post is already gone when nothing was deleted', async () => {
-    from.mockReturnValue(queryFor({ data: null, error: null, count: 0 }))
+    from.mockReturnValue(queryFor({ data: [], error: null }))
     const failure = await supabaseGhostService.deletePost('p1').catch((e: unknown) => e)
     expect(failure).toBeInstanceOf(AppError)
     expect((failure as AppError).message).toBe('That post is already gone.')

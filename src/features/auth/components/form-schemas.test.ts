@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { passwordBytes, passwordHint, registerSchema } from './form-schemas'
+import { passwordBytes, passwordHint, registerSchema, resetPasswordSchema } from './form-schemas'
 
 const valid = {
   displayName: 'Test User',
@@ -51,5 +51,32 @@ describe('passwordHint', () => {
     } else {
       expect(passwordHint(password)).toBe('That will do.')
     }
+  })
+})
+
+describe('resetPasswordSchema', () => {
+  const issuesFor = (password: string, confirmPassword = password) =>
+    resetPasswordSchema.safeParse({ password, confirmPassword }).error?.issues ?? []
+
+  it('accepts a matching password that meets the sign-up rules', () => {
+    expect(issuesFor('a fresh password').length).toBe(0)
+  })
+
+  it('applies the same length and byte rules as sign-up', () => {
+    const tooShort = issuesFor('abc')
+    expect(tooShort.map((issue) => issue.message)).toEqual(['Use at least 8 characters.'])
+    expect(issuesFor('a'.repeat(72)).length).toBe(0)
+    const tooLong = issuesFor('a'.repeat(73))
+    expect(tooLong.map((issue) => issue.message)).toEqual([
+      'That password is too long (the limit is 72 bytes).',
+    ])
+    expect(issuesFor('é'.repeat(37)).length).toBe(1) // 74 bytes
+  })
+
+  it('reports a mismatched confirmation on the confirm field', () => {
+    const issues = issuesFor('a fresh password', 'something else')
+    expect(issues).toHaveLength(1)
+    expect(issues[0]?.path).toEqual(['confirmPassword'])
+    expect(issues[0]?.message).toBe('The passwords don\u2019t match.')
   })
 })

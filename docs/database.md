@@ -353,6 +353,38 @@ every change goes through a `security definer` function (empty `search_path`) th
 - If the candidate became an admin while the proposal was open, `vote_on_proposal` closes it as
   `rejected` and returns `'rejected'` without adding a membership or raising.
 
+## Retention: one year of history
+
+The rule: history is not kept for more than a year. Migration `20261216100000_history_and_alerts.sql`
+adds `purge_expired_history(p_today date)`, which runs every night.
+
+- **Deletes** history dated more than one year before today (IST): posts (and their reactions,
+  comments and peer ratings, by cascade), daily check-ins (and the check-in posts made from them),
+  body check-ins, weekly reports, notifications, and membership proposals (and their votes).
+- **Keeps** members, profiles, admins and notification preferences. Those are not history.
+- **Schedule:** the `purge-expired-history` pg_cron job runs at 02:00 IST (20:30 UTC). The block is
+  guarded like the other schedules: it is skipped where pg_cron is not installed, such as the PGlite
+  tests.
+- **Returns** how many rows of each kind it removed, so a run can be checked.
+- **Clients cannot run it.** Its execute right is revoked from `public`, `anon` and `authenticated`.
+
+**Not done by this migration: photos.** The `post-photos` bucket keeps the photo files of expired
+posts. Removing a file is a Storage API call, and this migration does not make one. Until a cleanup
+runs (an open item), those files stay in the bucket, private and unlinked from any post. Deleting a
+post by hand (member or Ghost) removes its photo at the same time.
+
+**What the rule changes:** a streak can only count back to the oldest week still kept, so a run
+longer than a year restarts its count at the oldest kept week. No score or target changes.
+
+**Checking it:** as the owner, in the SQL editor:
+
+```sql
+select cron.job.jobname, cron.job.schedule from cron.job where jobname = 'purge-expired-history';
+select public.purge_expired_history();  -- runs it now, returns the counts
+```
+
+The purge can be run by hand at any time; running it twice changes nothing the second time.
+
 ## Not verified
 
 The core schema migration was applied to the hosted project on 15 Dec 2026 and the post-apply checks

@@ -12,43 +12,44 @@ yet ([verification.md](verification.md)). Pull request numbers refer to the squa
 
 ## Index
 
-| #    | Decision                                                             | Area       |
-| ---- | -------------------------------------------------------------------- | ---------- |
-| D-01 | Vite 8, React 19, TypeScript 6                                       | Tooling    |
-| D-02 | ESLint 10 with flat config and type-aware rules                      | Tooling    |
-| D-03 | Node engines range                                                   | Tooling    |
-| D-04 | Exact dependency pins                                                | Tooling    |
-| D-05 | Project-local isolation policy                                       | Tooling    |
-| D-06 | Cloudflare Workers static assets, not Pages                          | Deployment |
-| D-07 | SPA fallback through `not_found_handling`                            | Deployment |
-| D-08 | `robots.txt` allows crawling, `X-Robots-Tag` says noindex            | Deployment |
-| D-09 | Publishable key, not the legacy anon key                             | Security   |
-| D-10 | Registration model: an account is not a membership                   | Security   |
-| D-11 | No group or member name is hardcoded                                 | Product    |
-| D-12 | Light theme only                                                     | Design     |
-| D-13 | Tailwind 4 with two breakpoints (641px and 901px)                    | Design     |
-| D-14 | Hand-written shadcn-style components, CLI on demand                  | Design     |
-| D-15 | Self-hosted Inter                                                    | Design     |
-| D-16 | Anonymized wireframe committed to the repository                     | Process    |
-| D-17 | Screenshot tooling with a project-local Chromium                     | Process    |
-| D-18 | React Router 8 in data mode with layout routes                       | App        |
-| D-19 | Supabase CLI 3.x as a dev dependency                                 | Tooling    |
-| D-20 | Environment validation without dependencies, plus a build guard      | Security   |
-| D-21 | `zod` only in the forms chunk, supabase-js in its own chunk          | App        |
-| D-22 | `AuthService` interface, provider driven only by `onAuthStateChange` | Auth       |
-| D-23 | PKCE and the cross-device confirmation caveat                        | Auth       |
-| D-24 | No account enumeration                                               | Auth       |
-| D-25 | `next` sanitiser                                                     | Auth       |
-| D-26 | Passwords: 8 characters minimum, 72 bytes maximum                    | Auth       |
-| D-27 | One error type (`AppError`) and TanStack Query defaults              | App        |
-| D-28 | PWA: prompt-mode updates, no runtime caching, precache scope         | PWA        |
-| D-29 | Navigation fallback denylist is an explicit extension list           | PWA        |
-| D-30 | Stale chunks under Workers SPA mode: accept and mitigate             | PWA        |
-| D-31 | GitHub workflow                                                      | Process    |
-| D-32 | Documentation checks in CI                                           | Process    |
-| D-33 | Product decisions recorded (15 Dec 2026)                             | Product    |
-| D-34 | Database foundation: single group, RLS, no-edit check-ins            | Database   |
-| D-35 | Membership by proposal and vote                                      | Database   |
+| #    | Decision                                                              | Area             |
+| ---- | --------------------------------------------------------------------- | ---------------- |
+| D-01 | Vite 8, React 19, TypeScript 6                                        | Tooling          |
+| D-02 | ESLint 10 with flat config and type-aware rules                       | Tooling          |
+| D-03 | Node engines range                                                    | Tooling          |
+| D-04 | Exact dependency pins                                                 | Tooling          |
+| D-05 | Project-local isolation policy                                        | Tooling          |
+| D-06 | Cloudflare Workers static assets, not Pages                           | Deployment       |
+| D-07 | SPA fallback through `not_found_handling`                             | Deployment       |
+| D-08 | `robots.txt` allows crawling, `X-Robots-Tag` says noindex             | Deployment       |
+| D-09 | Publishable key, not the legacy anon key                              | Security         |
+| D-10 | Registration model: an account is not a membership                    | Security         |
+| D-11 | No group or member name is hardcoded                                  | Product          |
+| D-12 | Light theme only                                                      | Design           |
+| D-13 | Tailwind 4 with two breakpoints (641px and 901px)                     | Design           |
+| D-14 | Hand-written shadcn-style components, CLI on demand                   | Design           |
+| D-15 | Self-hosted Inter                                                     | Design           |
+| D-16 | Anonymized wireframe committed to the repository                      | Process          |
+| D-17 | Screenshot tooling with a project-local Chromium                      | Process          |
+| D-18 | React Router 8 in data mode with layout routes                        | App              |
+| D-19 | Supabase CLI 3.x as a dev dependency                                  | Tooling          |
+| D-20 | Environment validation without dependencies, plus a build guard       | Security         |
+| D-21 | `zod` only in the forms chunk, supabase-js in its own chunk           | App              |
+| D-22 | `AuthService` interface, provider driven only by `onAuthStateChange`  | Auth             |
+| D-23 | PKCE and the cross-device confirmation caveat                         | Auth             |
+| D-24 | No account enumeration                                                | Auth             |
+| D-25 | `next` sanitiser                                                      | Auth             |
+| D-26 | Passwords: 8 characters minimum, 72 bytes maximum                     | Auth             |
+| D-27 | One error type (`AppError`) and TanStack Query defaults               | App              |
+| D-28 | PWA: prompt-mode updates, no runtime caching, precache scope          | PWA              |
+| D-29 | Navigation fallback denylist is an explicit extension list            | PWA              |
+| D-30 | Stale chunks under Workers SPA mode: accept and mitigate              | PWA              |
+| D-31 | GitHub workflow                                                       | Process          |
+| D-32 | Documentation checks in CI                                            | Process          |
+| D-33 | Product decisions recorded (15 Dec 2026)                              | Product          |
+| D-34 | Database foundation: single group, RLS, no-edit check-ins             | Database         |
+| D-35 | Membership by proposal and vote                                       | Database         |
+| D-36 | One-year retention, sleep rule, roast copy and the remaining features | Database and app |
 
 ## Decision log
 
@@ -527,6 +528,33 @@ yet ([verification.md](verification.md)). Pull request numbers refer to the squa
 ## Open decisions for the owner
 
 Each item lists options and a recommendation. Nothing here has been changed in the code.
+
+### D-36 One-year retention, sleep rule, roast copy and the remaining features
+
+- **Context.** The owner asked for: at least ten roast lines for each kind of notification, picked at
+  random; a louder roast; any number of sleep hours, with a day a hit only at 7 hours or more; the
+  remaining features built; and a rule that history is not kept for more than a year.
+- **Decision.**
+  - **Retention:** history older than one year (IST) is deleted every night by
+    `purge_expired_history`, migration `20261216100000_history_and_alerts.sql`. Members, profiles, admins
+    and preferences are kept. See [database.md](database.md#retention-one-year-of-history).
+  - **Sleep:** any zero or positive number of hours is accepted (the column holds up to 99.99). A day is a
+    hit at 7 hours or more, and a blank or lower number is a miss. This matches the targets already in
+    the weekly report and Progress; only the 24-hour cap is removed.
+  - **Roast copy:** eleven lines for each kind, one picked at random per notification and kept for that
+    notification. Playful humiliation, never about anyone's body shape.
+  - **Remaining features:** a rating notification and a weekly report notification (both by trigger), a
+    link from the waiting list to the post, the check-in history and past weeks on Progress, password
+    reset by email, one "Add baseline" control on Progress, the Ghost delete removing the photo, one retry
+    before "Photo unavailable", and the greeting using the name saved on Profile.
+- **Consequences.**
+  - Photo files of expired posts stay in the `post-photos` bucket (an open item: a Storage API cleanup).
+  - A streak counts back only to the oldest kept week, so a run longer than a year restarts its count.
+  - Web push is not built. It needs VAPID keys and an Edge Function, both owner steps.
+  - Two items were left open: batching the peer-rating reads, and a week-in-progress card on Home (the
+    Progress screen already shows this week's targets).
+- **Status.** Accepted. **Reference.** `docs/database.md` (Retention), `src/features/notifications/copy.ts`,
+  `supabase/tests/history.test.mjs`.
 
 ### O-01 Supabase email delivery (SMTP)
 

@@ -2,7 +2,12 @@ import type { User } from '@supabase/supabase-js'
 import { getSupabase } from '@/lib/supabase/client'
 import type { AuthUser } from '../types'
 import type { AuthService } from './auth-service'
-import { isAlreadyRegistered, toSignInError, toSignUpError } from './auth-errors'
+import {
+  isAlreadyRegistered,
+  toPasswordUpdateError,
+  toSignInError,
+  toSignUpError,
+} from './auth-errors'
 import { toAppError, type AppError } from '@/lib/errors'
 
 /** Maps a Supabase user to ours. The display name falls back to the email's local part. */
@@ -75,6 +80,27 @@ export const supabaseAuthService: AuthService = {
     } catch (error) {
       if (isAlreadyRegistered(error)) return { status: 'confirmation_required' }
       throw toSignUpError(error)
+    }
+  },
+
+  async requestPasswordReset({ email }) {
+    try {
+      const { error } = await getSupabase().auth.resetPasswordForEmail(email, {
+        // The link opens the reset page, where supabase-js exchanges its code for a session.
+        redirectTo: `${window.location.origin}/reset-password`,
+      })
+      if (error) throw error
+    } catch (error) {
+      throw toAppError(error)
+    }
+  },
+
+  async updatePassword({ password }) {
+    try {
+      const { error } = await getSupabase().auth.updateUser({ password })
+      if (error) throw error
+    } catch (error) {
+      throw toPasswordUpdateError(error)
     }
   },
 

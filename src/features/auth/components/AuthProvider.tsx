@@ -70,6 +70,8 @@ export function AuthProvider({
       signIn: (input) => service.signIn(input),
       signUp: (input) => service.signUp(input),
       signOut: () => service.signOut(),
+      requestPasswordReset: (input) => service.requestPasswordReset(input),
+      updatePassword: (input) => service.updatePassword(input),
     }),
     [state, isConfigured, service],
   )

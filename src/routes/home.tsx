@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth'
 import { Feed } from '@/features/feed'
 import { MembershipCard } from '@/features/membership'
+import { useProfile } from '@/features/profile'
 import { LeaderboardCard, WeeklySummaryCard } from '@/features/weekly-report'
 
 function greeting(hour: number) {
@@ -26,8 +27,12 @@ function today(date: Date) {
 
 export function Component() {
   const { user } = useAuth()
+  // The name a member saved on Profile wins over the one from sign-up (which is kept in the sign-in
+  // metadata and is not updated when the profile changes).
+  const profile = useProfile()
   const now = new Date()
-  const firstName = user?.displayName.split(/\s+/)[0]
+  const name = profile.data?.displayName ?? user?.displayName
+  const firstName = name?.split(/\s+/)[0]
   return (
     <>
       <PageHeader

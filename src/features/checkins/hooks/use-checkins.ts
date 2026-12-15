@@ -12,6 +12,8 @@ export const checkinKeys = {
   workoutDays: (userId: string | null, weekStart: string) =>
     [...checkinKeys.all(userId), 'workout-days', weekStart] as const,
   body: (userId: string | null) => [...checkinKeys.all(userId), 'body'] as const,
+  history: (userId: string | null, from: string, to: string) =>
+    [...checkinKeys.all(userId), 'history', from, to] as const,
 }
 
 // Queries only run once a user is known (`enabled`), so this is a guard for the type checker.
@@ -40,6 +42,21 @@ export function useWorkoutPostDays(enabled: boolean, weekStart: string) {
   return useQuery({
     queryKey: checkinKeys.workoutDays(userId, weekStart),
     queryFn: () => service.listWorkoutPostDays(ownerOf(userId), weekStart, addDays(weekStart, 6)),
+    enabled: enabled && userId !== null,
+  })
+}
+
+/**
+ * The caller's own daily check-ins whose day is from `from` to `to` (both inclusive, `YYYY-MM-DD`).
+ * Used for the check-in history; the service reads only the caller's rows.
+ */
+export function useDailyCheckinHistory(enabled: boolean, from: string, to: string) {
+  const { user } = useAuth()
+  const service = useCheckinService()
+  const userId = user?.id ?? null
+  return useQuery({
+    queryKey: checkinKeys.history(userId, from, to),
+    queryFn: () => service.listDailyCheckins(ownerOf(userId), from, to),
     enabled: enabled && userId !== null,
   })
 }

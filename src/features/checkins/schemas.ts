@@ -37,7 +37,8 @@ function decimalField({ label, min, max, maxDecimals }: DecimalRule) {
 
 /** The ranges match the database checks in the core schema migration. */
 export const dailyCheckinSchema = z.object({
-  sleepHours: decimalField({ label: 'Sleep hours', min: 0, max: 24, maxDecimals: 2 }),
+  // Any zero or positive number of hours. The column holds up to 99.99 (numeric(4, 2)); a day counts as a sleep hit at 7 hours or more.
+  sleepHours: decimalField({ label: 'Sleep hours', min: 0, max: 99.99, maxDecimals: 2 }),
   workout: z.enum(['', 'yes', 'no']),
   stepsK: decimalField({ label: 'Steps (thousands)', min: 0, max: 100, maxDecimals: 1 }),
 })

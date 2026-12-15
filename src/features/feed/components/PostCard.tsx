@@ -37,7 +37,10 @@ export function PostCard({
   const canDelete = post.kind !== 'checkin' && post.authorId === userId
 
   return (
-    <li className="grid gap-3 rounded-[15px] border border-border p-[14px] sm:rounded-xl">
+    <li
+      id={`post-${post.id}`}
+      className="grid scroll-mt-4 gap-3 rounded-[15px] border border-border p-[14px] sm:rounded-xl"
+    >
       <div className="flex items-center gap-3">
         <Avatar name={authorName} />
         <div className="min-w-0 flex-1">

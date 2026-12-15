@@ -59,7 +59,7 @@ These are decisions made without the owner's answer. Each one is easy to change.
 ## Not built
 
 - No feed post for the report (judgement call 2).
-- No history page: only the latest report is shown. The table holds all of them.
+- No group history page. The Past weeks card on My Progress shows only the signed-in member's own line for each of the last 52 published weeks; other members' past weeks are not shown anywhere.
 - No week-in-progress card on Home. The live counts are calculated only inside the database (`weekly_metrics_for`); no client function or app call reads them.
 - No notifications or reminders.
 - No recalculation of a report after it is published. Publishing is one-shot by design.

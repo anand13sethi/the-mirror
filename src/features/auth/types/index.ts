@@ -16,6 +16,8 @@ export type AuthChangeEvent = 'INITIAL' | 'SIGNED_IN' | 'SIGNED_OUT' | 'USER_UPD
 
 export type SignInInput = { email: string; password: string }
 export type SignUpInput = { email: string; password: string; displayName: string }
+export type RequestPasswordResetInput = { email: string }
+export type UpdatePasswordInput = { password: string }
 
 /**
  * `confirmation_required` is also what an already-registered address gets, so the outcome never

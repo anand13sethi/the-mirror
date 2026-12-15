@@ -36,6 +36,20 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Enter your password.'),
 })
 
+// The rule for any password the user chooses (sign-up and password reset). Not trimmed: spaces are
+// legitimate password characters.
+const newPassword = z
+  .string()
+  .min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters.`)
+  .refine((value) => passwordBytes(value) <= PASSWORD_MAX_BYTES, {
+    message: `That password is too long (the limit is ${PASSWORD_MAX_BYTES} bytes).`,
+  })
+
+const confirmationMatches = {
+  path: ['confirmPassword'],
+  message: 'The passwords don\u2019t match.',
+}
+
 export const registerSchema = z
   .object({
     displayName: z
@@ -44,21 +58,25 @@ export const registerSchema = z
       .min(DISPLAY_NAME_MIN, `Use at least ${DISPLAY_NAME_MIN} characters.`)
       .max(DISPLAY_NAME_MAX, `Use at most ${DISPLAY_NAME_MAX} characters.`),
     email,
-    // Not trimmed: spaces are legitimate password characters.
-    password: z
-      .string()
-      .min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters.`)
-      .refine((value) => passwordBytes(value) <= PASSWORD_MAX_BYTES, {
-        message: `That password is too long (the limit is ${PASSWORD_MAX_BYTES} bytes).`,
-      }),
+    password: newPassword,
     confirmPassword: z.string(),
   })
-  .refine((values) => values.password === values.confirmPassword, {
-    path: ['confirmPassword'],
-    message: 'The passwords don\u2019t match.',
+  .refine((values) => values.password === values.confirmPassword, confirmationMatches)
+
+export const forgotPasswordSchema = z.object({ email })
+
+export const resetPasswordSchema = z
+  .object({
+    password: newPassword,
+    confirmPassword: z.string(),
   })
+  .refine((values) => values.password === values.confirmPassword, confirmationMatches)
 
 export type LoginValues = z.input<typeof loginSchema>
 export type LoginOutput = z.output<typeof loginSchema>
 export type RegisterValues = z.input<typeof registerSchema>
 export type RegisterOutput = z.output<typeof registerSchema>
+export type ForgotPasswordValues = z.input<typeof forgotPasswordSchema>
+export type ForgotPasswordOutput = z.output<typeof forgotPasswordSchema>
+export type ResetPasswordValues = z.input<typeof resetPasswordSchema>
+export type ResetPasswordOutput = z.output<typeof resetPasswordSchema>

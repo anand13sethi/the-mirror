@@ -1,15 +1,72 @@
-import { AuthApiError, AuthRetryableFetchError, AuthWeakPasswordError } from '@supabase/supabase-js'
+import {
+  AuthApiError,
+  AuthRetryableFetchError,
+  AuthSessionMissingError,
+  AuthWeakPasswordError,
+} from '@supabase/supabase-js'
 import { describe, expect, it } from 'vitest'
 import {
   isAlreadyRegistered,
   INVALID_CREDENTIALS_MESSAGE,
+  RESET_LINK_EXPIRED_MESSAGE,
   WEAK_PASSWORD_MESSAGE,
+  toPasswordUpdateError,
   toSignInError,
   toSignUpError,
 } from './auth-errors'
 
 const api = (message: string, status: number, code?: string) =>
   new AuthApiError(message, status, code)
+
+describe('toPasswordUpdateError', () => {
+  it('says the reset link has expired when the session is gone', () => {
+    const result = toPasswordUpdateError(new AuthSessionMissingError())
+    expect(result.code).toBe('auth')
+    expect(result.message).toBe(RESET_LINK_EXPIRED_MESSAGE)
+    expect(toPasswordUpdateError(api('Session expired', 401, 'session_not_found')).message).toBe(
+      RESET_LINK_EXPIRED_MESSAGE,
+    )
+  })
+
+  it('maps weak passwords to the shared copy', () => {
+    const result = toPasswordUpdateError(new AuthWeakPasswordError('too short', 422, []))
+    expect(result.code).toBe('validation')
+    expect(result.message).toBe(WEAK_PASSWORD_MESSAGE)
+    expect(toPasswordUpdateError(api('weak', 422, 'weak_password')).message).toBe(
+      WEAK_PASSWORD_MESSAGE,
+    )
+  })
+
+  it('tells someone reusing their current password to pick another', () => {
+    const result = toPasswordUpdateError(api('same', 422, 'same_password'))
+    expect(result.code).toBe('validation')
+    expect(result.message).toMatch(/same as your current password/)
+  })
+
+  it('passes network and rate-limit failures through', () => {
+    expect(toPasswordUpdateError(new AuthRetryableFetchError('Failed to fetch', 0)).code).toBe(
+      'network',
+    )
+    expect(toPasswordUpdateError(api('slow', 429, 'over_request_rate_limit')).code).toBe(
+      'rate_limited',
+    )
+  })
+
+  it('uses our own neutral copy for a refused update, never server text', () => {
+    const result = toPasswordUpdateError(
+      api('needs a fresh login for secret.person@example.test', 403, 'insufficient_aal'),
+    )
+    expect(result.code).toBe('unknown')
+    expect(result.message).toMatch(/couldn't update your password/)
+    expect(result.message).not.toContain('secret.person')
+  })
+
+  it('uses the generic message for an unclassified server fault', () => {
+    const result = toPasswordUpdateError(api('internal db error for secret.person', 500))
+    expect(result.message).toBe('Something went wrong. Please try again.')
+    expect(result.message).not.toContain('secret.person')
+  })
+})
 
 describe('toSignInError', () => {
   // Whatever the server says about *why* sign-in failed, the user sees one sentence.

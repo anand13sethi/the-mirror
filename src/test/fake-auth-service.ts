@@ -29,6 +29,8 @@ export class FakeAuthService implements AuthService {
     this.emit('SIGNED_OUT', null)
     return Promise.resolve()
   })
+  requestPasswordReset = vi.fn<AuthService['requestPasswordReset']>(() => Promise.resolve())
+  updatePassword = vi.fn<AuthService['updatePassword']>(() => Promise.resolve())
 
   private listeners = new Set<Listener>()
 

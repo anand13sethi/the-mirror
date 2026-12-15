@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { BodyCheckinForm, type BodyCheckin } from '@/features/checkins'
+import type { BaselineEntry } from '../baseline-entry'
 import { formatShortDay, joinBaseline, latestWeekly, measure, weeklyFor } from '../summary'
 import { ValueRow } from './ValueRow'
 
@@ -10,15 +11,16 @@ type BodyCardProps = {
   rows: BodyCheckin[]
   /** The Monday of the current IST week. */
   weekStart: string
+  /** The shared baseline entry; the prompt above holds the one "Add baseline" while it shows. */
+  baselineEntry: BaselineEntry
 }
 
 /**
  * The latest weekly body check-in, the baseline, and this week's entry. Body metrics are shown as
  * they are and never scored against a target; a blank shows "not logged" and is not a miss.
  */
-export function BodyCard({ rows, weekStart }: BodyCardProps) {
+export function BodyCard({ rows, weekStart, baselineEntry }: BodyCardProps) {
   const [open, setOpen] = useState(false)
-  const [baselineOpen, setBaselineOpen] = useState(false)
   const latest = latestWeekly(rows)
   const baseline = joinBaseline(rows)
   const thisWeek = weeklyFor(rows, weekStart)
@@ -52,15 +54,17 @@ export function BodyCard({ rows, weekStart }: BodyCardProps) {
           ) : (
             <>
               <p className="subtitle">No baseline yet.</p>
-              {baselineOpen ? (
-                <BodyCheckinForm isJoin onCancel={() => setBaselineOpen(false)} />
-              ) : (
-                <div>
-                  <Button variant="secondary" onClick={() => setBaselineOpen(true)}>
-                    Add baseline
-                  </Button>
-                </div>
-              )}
+              {/* While the prompt shows, it is the one entry point and holds the form. */}
+              {!baselineEntry.promptShown &&
+                (baselineEntry.formOpen ? (
+                  <BodyCheckinForm isJoin onCancel={baselineEntry.closeForm} />
+                ) : (
+                  <div>
+                    <Button variant="secondary" onClick={baselineEntry.openForm}>
+                      Add baseline
+                    </Button>
+                  </div>
+                ))}
             </>
           )}
         </section>

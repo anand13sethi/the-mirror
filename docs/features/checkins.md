@@ -46,7 +46,7 @@ Every read filters to the caller's own rows, even though row level security woul
 
 - The form is reached from the Progress screen only. The 10 PM IST check-in reminder and the Monday 8 AM IST weigh-in reminder are built as in-app notifications (see [notifications.md](notifications.md)).
 - The weekly report (Sunday), the streak, the weekly score and the leaderboard.
-- Check-in history, the Vanity tab and the Fitness and Body tabs as separate views.
+- The Vanity tab and the Fitness and Body tabs as separate views.
 - Editing a saved check-in, and any group view of other people's check-ins.
 
 ## Decisions to confirm

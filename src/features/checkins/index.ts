@@ -7,6 +7,7 @@ export { CheckinServiceContext } from './hooks/checkin-service-context'
 export {
   checkinKeys,
   useBodyCheckins,
+  useDailyCheckinHistory,
   useDailyCheckins,
   useSaveBodyCheckin,
   useSaveDailyCheckin,
