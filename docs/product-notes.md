@@ -17,11 +17,13 @@ Where the decisions and the wireframe disagree, **the decisions win**.
 - The footer (the mobile bottom nav) becomes: Home, Progress, + Update (in the slot Group had), Profile.
 - The desktop sidebar also shows Update.
 - Update opens the composer.
+- **Implemented: navigation, access gate.** The Group tab is gone and Update is in both navigation surfaces. Update goes to a placeholder page at `/update` that says "Posting comes next"; the composer itself is not built. Nothing in the navigation names the Ghost. A signed-in person who is not a member sees "Waiting for approval" instead of the app (the join flow is under [Decisions before the database](#decisions-15-dec-2026-before-the-database)); membership is read from the database, see [auth.md](auth.md#the-access-gate-membership).
 
 ### Home
 
 - The top row has two columns, the Leaderboard and the weekly summary (stacked on phones). The feed comes after it.
 - Membership proposals and votes live in a card on Home, next to the leaderboard.
+- **Implemented as placeholders only:** the two-column top row (Leaderboard, Week summary), the membership card under the leaderboard, and the Feed, with no data in them.
 
 ### Visibility and privacy
 

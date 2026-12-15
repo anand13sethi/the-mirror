@@ -34,13 +34,13 @@ npm run screenshots
 
 Options (all optional):
 
-| Option       | Default                                                   | Description                                                |
-| ------------ | --------------------------------------------------------- | ---------------------------------------------------------- |
-| `--target`   | `both`                                                    | `app`, `wireframe` or `both`                               |
-| `--base-url` | `http://localhost:5173`                                   | Where the app is served (`npm run preview` uses port 4173) |
-| `--routes`   | `/login,/register,/home,/progress,/group,/profile,/ghost` | Comma list of app routes                                   |
-| `--widths`   | `390,768,1280`                                            | Comma list of viewport widths (phone, tablet, desktop)     |
-| `--out`      | `.screenshots`                                            | Output folder; must be inside `.screenshots/`              |
+| Option       | Default                                                    | Description                                                |
+| ------------ | ---------------------------------------------------------- | ---------------------------------------------------------- |
+| `--target`   | `both`                                                     | `app`, `wireframe` or `both`                               |
+| `--base-url` | `http://localhost:5173`                                    | Where the app is served (`npm run preview` uses port 4173) |
+| `--routes`   | `/login,/register,/home,/progress,/update,/profile,/ghost` | Comma list of app routes                                   |
+| `--widths`   | `390,768,1280`                                             | Comma list of viewport widths (phone, tablet, desktop)     |
+| `--out`      | `.screenshots`                                             | Output folder; must be inside `.screenshots/`              |
 
 Example: `npm run screenshots -- --target app --routes /,/home --widths 390`
 

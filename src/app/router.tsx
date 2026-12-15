@@ -6,6 +6,7 @@ import { FullPageLoading } from '@/components/common/FullPageLoading'
 import { AppShell } from '@/components/layout/AppShell'
 import { AuthLayout } from '@/components/layout/AuthLayout'
 import type { RouteHandle } from '@/components/layout/use-route-title'
+import { RequireAccess, RequireAdmin } from '@/features/access'
 import { PublicOnly, RequireAuth } from '@/features/auth'
 
 const title = (value: string): { handle: RouteHandle } => ({ handle: { title: value } })
@@ -13,7 +14,9 @@ const title = (value: string): { handle: RouteHandle } => ({ handle: { title: va
 /**
  * The route tree. Pages are lazy-loaded modules in `src/routes/` that export `Component`.
  * `PublicOnly` wraps the sign-in pages and `RequireAuth` wraps the app shell (both are layout
- * routes without a path). /design (dev), the `/` redirect and the 404 are not guarded.
+ * routes without a path); inside `RequireAuth`, `RequireAccess` holds back everyone who is not a
+ * member (they see "Waiting for approval") and `RequireAdmin` guards the Ghost's page. /design
+ * (dev), the `/` redirect and the 404 are not guarded.
  */
 export const routes: RouteObject[] = [
   {
@@ -47,21 +50,41 @@ export const routes: RouteObject[] = [
         Component: RequireAuth,
         children: [
           {
-            Component: AppShell,
+            // A signed-in person who is not a member never reaches the shell.
+            Component: RequireAccess,
             children: [
               {
-                // A page crash renders inside the shell, so the navigation stays usable.
-                ErrorBoundary: PageError,
+                Component: AppShell,
                 children: [
-                  { path: '/home', lazy: () => import('@/routes/home'), ...title('Home') },
                   {
-                    path: '/progress',
-                    lazy: () => import('@/routes/progress'),
-                    ...title('Progress'),
+                    // A page crash renders inside the shell, so the navigation stays usable.
+                    ErrorBoundary: PageError,
+                    children: [
+                      { path: '/home', lazy: () => import('@/routes/home'), ...title('Home') },
+                      {
+                        path: '/progress',
+                        lazy: () => import('@/routes/progress'),
+                        ...title('Progress'),
+                      },
+                      // The composer. A placeholder until posting is built.
+                      {
+                        path: '/update',
+                        lazy: () => import('@/routes/update'),
+                        ...title('Update'),
+                      },
+                      {
+                        path: '/profile',
+                        lazy: () => import('@/routes/profile'),
+                        ...title('Profile'),
+                      },
+                      {
+                        // For the Ghost only, and in no navigation. No title on purpose: the
+                        // breadcrumb would otherwise name the page to people who may not see it.
+                        Component: RequireAdmin,
+                        children: [{ path: '/ghost', lazy: () => import('@/routes/ghost') }],
+                      },
+                    ],
                   },
-                  { path: '/group', lazy: () => import('@/routes/group'), ...title('Group') },
-                  { path: '/profile', lazy: () => import('@/routes/profile'), ...title('Profile') },
-                  { path: '/ghost', lazy: () => import('@/routes/ghost'), ...title('The Ghost') },
                 ],
               },
             ],

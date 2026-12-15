@@ -5,7 +5,7 @@
 The database is a hosted Supabase Postgres project. The schema lives in
 [`supabase/migrations/`](../supabase/migrations/) and is written for one friend group. This page
 describes what is in it, who can read and write what, how the owner applies it, and how it is tested.
-**No UI uses it yet.** The core schema migration was applied to the hosted project on 15 Dec 2026 and
+The only UI that uses it so far is the [access gate](auth.md#the-access-gate-membership), which calls `is_member()` and `is_admin()` and reads no table. The core schema migration was applied to the hosted project on 15 Dec 2026 and
 its post-apply checks matched; what is still unverified is listed under [Not verified](#not-verified).
 
 ## The model in one paragraph

@@ -16,7 +16,7 @@ Workers static assets, with a service worker that precaches the app shell.
 | -------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------- |
 | App composition            | `src/main.tsx`, `src/app/`                                        | Providers, route tree, error pages, PWA registration      |
 | Pages                      | `src/routes/`                                                     | One lazy module per route, each exports `Component`       |
-| Features (vertical slices) | `src/features/<name>/`                                            | Today only `auth`                                         |
+| Features (vertical slices) | `src/features/<name>/`                                            | Today `auth` and `access`                                 |
 | Shared UI                  | `src/components/`                                                 | `ui/` primitives, `common/` states and forms, layout, nav |
 | Shared logic               | `src/lib/`, `src/config/`, `src/hooks/`                           | Errors, query client, Supabase client, env validation     |
 | Build and delivery         | `vite.config.ts`, `wrangler.jsonc`, `public/_headers`, `scripts/` | Vite, Workbox, Workers config, guards                     |
@@ -157,19 +157,25 @@ RootLayout  (ErrorBoundary: RouteError, HydrateFallback: FullPageLoading)
 │     ├─ /login
 │     └─ /register
 ├─ RequireAuth             layout route, signed-out people go to /login?next=...
-│  └─ AppShell             sidebar, topbar, bottom nav, offline banner
-│     └─ PageError         page crashes render inside the shell
-│        ├─ /home
-│        ├─ /progress
-│        ├─ /group
-│        ├─ /profile
-│        └─ /ghost
+│  └─ RequireAccess        layout route, signed-in non-members see "Waiting for approval"
+│     └─ AppShell          sidebar, topbar, bottom nav, offline banner
+│        └─ PageError      page crashes render inside the shell
+│           ├─ /home
+│           ├─ /progress
+│           ├─ /update     placeholder for the composer
+│           ├─ /profile
+│           └─ RequireAdmin   layout route, shows nothing to anyone who is not the Ghost
+│              └─ /ghost      in no navigation
 ├─ /design                 development builds only (import.meta.env.DEV)  (not guarded)
 └─ *                       404 page                                       (not guarded)
 ```
 
-`RequireAuth` and `PublicOnly` are convenience: they decide what the interface shows. They are not
-a security boundary. `/ghost` currently has `RequireAuth` only and no role logic.
+`RequireAuth`, `RequireAccess`, `RequireAdmin` and `PublicOnly` are convenience: they decide what
+the interface shows. They are not a security boundary. `RequireAccess` asks the database whether the
+caller is a member (or the Ghost) through the `access` feature, see
+[auth.md](auth.md#the-access-gate-membership). Without Supabase configuration nobody can sign in, so
+it steps aside. `RequireAdmin` is a placeholder for the Ghost's later UI: the Ghost's role comes from
+`is_admin()`, and anyone else gets an empty page.
 
 ## Error handling
 
@@ -204,7 +210,7 @@ a security boundary. `/ghost` currently has `RequireAuth` only and no role logic
 - **What RLS protects.** The schema in `supabase/migrations/` is deny-by-default: row level security
   on every table, no client privileges until granted, a single group whose members are the rows in
   `memberships`, and an admin (the Ghost) listed in `app_admins`. Tables, the access matrix and the
-  RLS tests are in [database.md](database.md). Nothing in `src/` uses the tables yet.
+  RLS tests are in [database.md](database.md). The only thing in `src/` that asks the database anything yet is the access gate, which calls `is_member()` and `is_admin()` and reads no table.
 - Vitest runs with both variables empty, so tests are always "unconfigured" whatever is in a
   developer's `.env.local`.
 

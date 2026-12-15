@@ -1,4 +1,4 @@
-import { CircleUser, House, TrendingUp, Users, type LucideIcon } from 'lucide-react'
+import { CircleUser, House, Plus, TrendingUp, type LucideIcon } from 'lucide-react'
 
 export type NavItem = {
   to: string
@@ -12,6 +12,7 @@ export type NavItem = {
 export const NAV_ITEMS: readonly NavItem[] = [
   { to: '/home', label: 'Home', icon: House },
   { to: '/progress', label: 'My Progress', shortLabel: 'Progress', icon: TrendingUp },
-  { to: '/group', label: 'Group', icon: Users },
+  // Opens the composer. It takes the slot the Group tab had.
+  { to: '/update', label: 'Update', icon: Plus },
   { to: '/profile', label: 'Profile', icon: CircleUser },
 ]

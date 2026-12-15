@@ -1,4 +1,3 @@
-import { CircleDashed } from 'lucide-react'
 import { NavLink } from 'react-router'
 import { BrandMark } from '@/components/layout/BrandMark'
 import { BRAND } from '@/components/layout/brand'
@@ -40,10 +39,6 @@ export function Sidebar() {
       </nav>
       <div className="mt-auto border-t border-sidebar-border px-2.5 pt-[17px] text-[12px] text-sidebar-footer-foreground">
         <p>Private by design. Competitive by choice.</p>
-        <p className="mt-[17.4px] flex items-center gap-[7px] text-[10px] tracking-[0.1em] text-sidebar-label-foreground uppercase">
-          <CircleDashed className="size-[11px] shrink-0" />
-          The Ghost console is separate
-        </p>
       </div>
     </aside>
   )
