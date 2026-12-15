@@ -12,6 +12,8 @@ const auth = vi.hoisted(() => ({
   signOut: vi.fn(),
   getSession: vi.fn(),
   onAuthStateChange: vi.fn(),
+  resetPasswordForEmail: vi.fn(),
+  updateUser: vi.fn(),
 }))
 vi.mock('@/lib/supabase/client', () => ({ getSupabase: () => ({ auth }) }))
 
@@ -164,6 +166,54 @@ describe('signUp', () => {
       error: new AuthApiError('slow', 429, 'over_email_send_rate_limit'),
     })
     await expect(supabaseAuthService.signUp(input)).rejects.toMatchObject({ code: 'rate_limited' })
+  })
+})
+
+describe('requestPasswordReset', () => {
+  it('asks for a reset email that returns to /reset-password', async () => {
+    auth.resetPasswordForEmail.mockResolvedValue({ data: {}, error: null })
+    await supabaseAuthService.requestPasswordReset({ email: 'a@b.test' })
+    expect(auth.resetPasswordForEmail).toHaveBeenCalledWith('a@b.test', {
+      redirectTo: `${window.location.origin}/reset-password`,
+    })
+  })
+
+  it('reports failures with our own copy, not the server text', async () => {
+    auth.resetPasswordForEmail.mockResolvedValue({
+      data: {},
+      error: new AuthRetryableFetchError('Failed to fetch', 0),
+    })
+    await expect(
+      supabaseAuthService.requestPasswordReset({ email: 'a@b.test' }),
+    ).rejects.toMatchObject({ code: 'network' })
+  })
+})
+
+describe('updatePassword', () => {
+  it('sets the new password on the current session', async () => {
+    auth.updateUser.mockResolvedValue({ data: {}, error: null })
+    await supabaseAuthService.updatePassword({ password: 'pw-long-enough' })
+    expect(auth.updateUser).toHaveBeenCalledWith({ password: 'pw-long-enough' })
+  })
+
+  it('reports an expired reset session as an expired link', async () => {
+    auth.updateUser.mockResolvedValue({
+      data: {},
+      error: new AuthApiError('Auth session missing', 401, 'session_not_found'),
+    })
+    await expect(
+      supabaseAuthService.updatePassword({ password: 'pw-long-enough' }),
+    ).rejects.toMatchObject({ code: 'auth' })
+    await expect(
+      supabaseAuthService.updatePassword({ password: 'pw-long-enough' }),
+    ).rejects.toThrow(/has expired/)
+  })
+
+  it('maps a thrown failure as well as a returned one', async () => {
+    auth.updateUser.mockRejectedValue(new TypeError('Failed to fetch'))
+    await expect(
+      supabaseAuthService.updatePassword({ password: 'pw-long-enough' }),
+    ).rejects.toMatchObject({ code: 'network' })
   })
 })
 

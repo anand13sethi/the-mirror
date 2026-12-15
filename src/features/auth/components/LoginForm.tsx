@@ -82,6 +82,12 @@ export function LoginForm() {
         </SubmitButton>
       </form>
 
+      <div className="mt-4 text-center">
+        <Button asChild variant="ghost" size="sm">
+          <Link to="/forgot-password">Forgot password?</Link>
+        </Button>
+      </div>
+
       <div className="mt-5 text-center">
         <Button asChild variant="secondary" size="sm">
           <Link to={authPath('/register', params.get('next'))}>New here? Register</Link>

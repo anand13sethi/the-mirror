@@ -7,6 +7,7 @@ export const NOTIFICATION_KINDS = [
   'weekly_report',
   'checkin_reminder',
   'weigh_in_reminder',
+  'rating',
 ] as const
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]

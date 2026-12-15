@@ -50,7 +50,14 @@ export function PendingRatings({ enabled }: PendingRatingsProps) {
             <span className="subtitle text-[12px]">
               shared a Showing Off post,{' '}
               <time dateTime={post.createdAt}>{formatWhen(post.createdAt)}</time>
-            </span>
+            </span>{' '}
+            {/* Jumps to the post in the feed below (it is on the page when it is among the newest). */}
+            <a
+              href={`#post-${post.postId}`}
+              className="inline-flex min-h-11 items-center text-[12px] font-semibold text-accent-foreground underline-offset-2 hover:underline"
+            >
+              Go to post
+            </a>
           </li>
         ))}
       </ul>

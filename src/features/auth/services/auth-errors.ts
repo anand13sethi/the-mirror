@@ -10,6 +10,9 @@ export const WEAK_PASSWORD_MESSAGE =
   "That password isn't acceptable. Pick a longer, less common one."
 const SIGN_UP_FAILED_MESSAGE = "We couldn't create that account. Try again in a moment."
 const INVALID_EMAIL_MESSAGE = "That email address doesn't look right."
+export const RESET_LINK_EXPIRED_MESSAGE = 'That reset link has expired. Request a new one.'
+const SAME_PASSWORD_MESSAGE = "That's the same as your current password. Pick a different one."
+const UPDATE_PASSWORD_FAILED_MESSAGE = "We couldn't update your password. Try again in a moment."
 
 function codeOf(error: unknown): string | undefined {
   const code = typeof error === 'object' && error !== null ? (error as ErrorLike).code : undefined
@@ -55,6 +58,30 @@ export function toSignUpError(error: unknown): AppError {
   // Anything else (sign-ups switched off, a server fault) gets neutral copy of our own.
   return new AppError('unknown', {
     message: SIGN_UP_FAILED_MESSAGE,
+    cause: error,
+    status: base.status,
+  })
+}
+
+/**
+ * Setting a new password (the reset page). An auth failure means the session that the reset link
+ * created is no longer valid, so the only useful next step is asking for a new link.
+ */
+export function toPasswordUpdateError(error: unknown): AppError {
+  const base = toAppError(error)
+  if (passThrough(base)) return base
+  if (base.code === 'auth') {
+    return new AppError('auth', { message: RESET_LINK_EXPIRED_MESSAGE, cause: error })
+  }
+  const code = codeOf(error)
+  if (code === 'weak_password' || (error as ErrorLike | null)?.name === 'AuthWeakPasswordError') {
+    return new AppError('validation', { message: WEAK_PASSWORD_MESSAGE, cause: error })
+  }
+  if (code === 'same_password') {
+    return new AppError('validation', { message: SAME_PASSWORD_MESSAGE, cause: error })
+  }
+  return new AppError('unknown', {
+    message: UPDATE_PASSWORD_FAILED_MESSAGE,
     cause: error,
     status: base.status,
   })

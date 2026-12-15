@@ -20,8 +20,8 @@ person sees only "Waiting for approval" (see [the access gate](#the-access-gate-
 ```
 src/features/auth/
   index.ts                  public entry: AuthProvider, RequireAuth, PublicOnly, SignOutButton, useAuth, types
-  forms.ts                  second entry, only for the lazy login/register routes: LoginForm, RegisterForm
-  types/                    AuthUser, AuthStatus, AuthChangeEvent, SignInInput, SignUpInput, SignUpResult
+  forms.ts                  second entry, only for the lazy auth routes: LoginForm, RegisterForm, ForgotPasswordForm, ResetPasswordForm
+  types/                    AuthUser, AuthStatus, AuthChangeEvent, SignInInput, SignUpInput, SignUpResult, RequestPasswordResetInput, UpdatePasswordInput
   services/                 the ONLY place that may import supabase-js or @/lib/supabase
     auth-service.ts           the AuthService interface
     supabase-auth-service.ts  the real implementation
@@ -29,7 +29,7 @@ src/features/auth/
     auth-errors.ts            maps failures to our own copy (no server text, no enumeration)
     index.ts                  exports the `authService` singleton
   hooks/                    auth-context.ts, use-auth.ts
-  components/               AuthProvider, RequireAuth, PublicOnly, LoginForm, RegisterForm, SignOutButton
+  components/               AuthProvider, RequireAuth, PublicOnly, LoginForm, RegisterForm, ForgotPasswordForm, ResetPasswordForm, SignOutButton
 src/lib/safe-next.ts        the redirect-target sanitiser
 ```
 
@@ -49,6 +49,32 @@ the name as `user_metadata.display_name` and sets `emailRedirectTo` to
 - `confirmation_required` (the usual case): the form is replaced by "Check your email".
 - `signed_in` (confirmation switched off for development): a session exists straight away, the
   provider announces it, and `PublicOnly` redirects.
+
+**Password reset.** Three parts, all public:
+
+1. **Request.** `/login` has a "Forgot password?" link to `/forgot-password`. The form asks for an
+   email and calls `requestPasswordReset`, which runs `resetPasswordForEmail` with
+   `redirectTo = <origin>/reset-password`. After every submit the form shows the same sentence,
+   "If an account exists for that email, a reset link is on its way.", whatever the request did.
+   Nothing from the server is shown or logged, so the form reveals nothing about accounts. A
+   malformed address is still caught by the form's own validation, which reveals nothing either.
+2. **Link.** The email link opens `/reset-password`. The client exchanges the link's PKCE code for
+   a session on page load (`detectSessionInUrl`), the same mechanism as email confirmation, which
+   is why the link works only in the browser that asked for it. The `PASSWORD_RECOVERY` event is
+   still ignored: the page reads the session, which the exchange has already created. This is the
+   one place where a session is not an ordinary sign-in, so the reset route sits **outside**
+   `PublicOnly`. Otherwise `PublicOnly` would send the new session straight to `/home` before the
+   form could show.
+3. **Set.** With a session, the page shows "Set a new password" and "Confirm password", using the
+   same rules as sign-up (`resetPasswordSchema` shares the password rule with `registerSchema`). A
+   mismatch is caught before anything is sent. On success the page calls `updatePassword`
+   (`updateUser({ password })`), shows "Password updated" for about 1.5 seconds, and navigates to
+   `/home` (replacing the reset page in history). The person stays signed in.
+
+Without a session, `/reset-password` says "Link expired or invalid" and links to
+`/forgot-password` ("Request a new link"). A link that has been used, has expired, or is opened in
+another browser lands there. A **reload** of the page after the exchange still works, because the
+session is stored; the link itself is single-use.
 
 **Confirmation.** The link in the email opens `/login?verified=1`. If it is opened in the same
 browser that started the sign-up, the client exchanges the code for a session and the person is
@@ -103,7 +129,10 @@ then and every guard waits instead of redirecting too early.
 | `RequireAuth`   | the app shell (home, progress, update, profile, ghost) | full-page loading, no redirect | signed out: `/login?next=<path+search>` (no `next` for `/` and `/home`) |
 | `RequireAccess` | the same pages, inside `RequireAuth`                   | full-page loading              | not a member (and not the Ghost): "Waiting for approval", no redirect   |
 | `RequireAdmin`  | `/ghost`, inside `RequireAccess`                       | a loading state                | not the Ghost: renders nothing                                          |
-| `PublicOnly`    | `/login` and `/register`                               | full-page loading, no redirect | signed in: the sanitised `next`, else `/home`                           |
+| `PublicOnly`    | `/login`, `/register` and `/forgot-password`           | full-page loading, no redirect | signed in: the sanitised `next`, else `/home`                           |
+
+`/reset-password` is public and deliberately outside `PublicOnly` (see [Password reset](#flows)):
+it shows the form when there is a session, and the "link expired" card when there is not.
 
 `/design` (development only), the `/` redirect and the 404 page are not guarded. Guards are a
 convenience for the user interface, **not a security boundary**: anything sensitive is protected by
@@ -176,6 +205,10 @@ shown, so nothing about the database or the server leaks.
   new one. With confirmation on, Supabase already hides duplicates. With confirmation off it
   returns an error instead; the service turns `user_already_exists` / `email_exists` into the same
   `confirmation_required` result.
+- **Password reset:** the request form always shows the same sentence, so an unknown address, a
+  failed request and a real one look identical. The reset page's copy comes from `auth-errors.ts`:
+  an expired or already-used link ("That reset link has expired. Request a new one."), a weak
+  password, or reusing the current password. Anything else gets the neutral update message.
 - **Rate limiting** shows "Slow down a little. Try again in a minute." (`rate_limited`), and
   network failures show a connection message.
 
@@ -224,25 +257,14 @@ because the reason varies with the project's settings. Server-side, set the mini
 - Only the publishable key is in the bundle (the build fails if a secret-looking key is present;
   see [environment-setup.md](environment-setup.md)).
 
-## Requirements for upcoming work
+## PWA
 
-**The password-reset work must:**
-
-- Route the `PASSWORD_RECOVERY` event to a set-password screen. The service ignores that event for
-  now, but **a recovery link still creates a session**: following one signs the person in. Until
-  the reset work handles the event, they would land signed in without ever being asked for a new
-  password, so it has to send them to a "set a new password" screen and require
-  `updateUser({ password })` there.
-
-**PWA: done.** The service worker never caches `*.supabase.co` (API, auth and storage requests)
-and never stores navigations that carry `?code=` (the PKCE confirmation / recovery redirect); it has
-no runtime caching at all, and `scripts/check-dist.mjs` enforces that. See [pwa.md](pwa.md).
+The service worker never caches `*.supabase.co` (API, auth and storage requests) and never stores
+navigations that carry `?code=` (the PKCE confirmation and recovery redirects); it has no runtime
+caching at all, and `scripts/check-dist.mjs` enforces that. See [pwa.md](pwa.md).
 
 ## Not built yet
 
-- **Password reset.** Needs a "forgot password" form, a `/reset-password` route for
-  `PASSWORD_RECOVERY`, and `updateUser({ password })`. The service currently ignores
-  `PASSWORD_RECOVERY` on purpose.
 - **One-time codes (OTP) / magic links.** Possible later; the `AuthService` interface is the place
   to add them.
 - Social login, proposals and votes, and the Ghost's admin UI are all separate work.
@@ -281,6 +303,14 @@ Not possible until a project exists (see [environment-setup.md](environment-setu
    other; a deleted user's session ending on the next refresh; `/progress` while signed out going to
    `/login?next=%2Fprogress` and back after signing in.
 4. Check **Redirect URLs** include `http://localhost:5173/**`, or confirmation links are rejected.
+   Password reset needs `<origin>/reset-password` in the same list (the wildcard above covers it in
+   development; add the production origin before launch).
+5. Password reset, end to end: request a reset for a real address and check the email arrives
+   and that the neutral message appears for an unknown address too. Open the link in the same
+   browser (the new-password form shows), set a password, check the success message and the
+   move to `/home`, then sign out and sign in with the new password. Open the same link again:
+   it should say the link has expired. Open the link in a different browser: it should say the
+   link is invalid. None of this has been run against a real project yet.
 
 ## Developing without Supabase
 

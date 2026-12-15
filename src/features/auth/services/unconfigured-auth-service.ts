@@ -6,6 +6,8 @@ export const unconfiguredAuthService: AuthService = {
   signIn: () => Promise.reject(new AppError('unconfigured')),
   signUp: () => Promise.reject(new AppError('unconfigured')),
   signOut: () => Promise.reject(new AppError('unconfigured')),
+  requestPasswordReset: () => Promise.reject(new AppError('unconfigured')),
+  updatePassword: () => Promise.reject(new AppError('unconfigured')),
   onChange(callback) {
     let active = true
     queueMicrotask(() => {

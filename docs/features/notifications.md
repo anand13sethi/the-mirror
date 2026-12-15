@@ -85,11 +85,28 @@ All notification copy is in `src/features/notifications/copy.ts`, marked **DRAFT
 
 ## Not built
 
-- **OS push notifications.** No service worker change, no VAPID keys, no permission prompt.
+- **OS push notifications.** No service worker change, no VAPID keys, no permission prompt. Web push
+  comes last, after the owner's keys and an Edge Function are in place.
 - **Email.** Never.
-- **The weekly report trigger.** Waiting for the `weekly_reports` table on `main` (see judgement call 1).
-- **Grouping** of repeated reactions and comments, and **pruning** of old rows.
+- **Grouping** of repeated reactions and comments, and **pruning** of old rows. Pruning is handled by
+  the one-year retention rule (see [database.md](../database.md#retention-one-year-of-history)).
 - **Per-event preferences.** There are two switches, as the owner specified.
+
+## Kinds and copy
+
+Each kind has eleven roast lines in `src/features/notifications/copy.ts`. One line is picked at
+random for each notification and stays the same for that notification (the pick is seeded by the
+notification id). The kinds are `reaction`, `comment`, `proposal`, `decision`, `rating`,
+`weekly_report`, `checkin_reminder` and `weigh_in_reminder`.
+
+The tone is playful humiliation. The lines never mention anyone's body shape, and never mention an
+email. The only name used is the actor's display name.
+
+## Triggers added with the history migration
+
+- **A rating** (`rating`) tells the author of the post, once for each rater. Changing a rating does not
+  notify again. Nobody is told about their own rating.
+- **A published weekly report** (`weekly_report`) tells every current member who has activity on.
 
 ## Files
 

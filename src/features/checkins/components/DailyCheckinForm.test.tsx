@@ -51,12 +51,12 @@ describe('DailyCheckinForm', () => {
     expect(screen.getByText(/Filled in from your workout post today/)).toBeInTheDocument()
   })
 
-  it('rejects sleep above 24 and does not save', async () => {
+  it('rejects sleep above 99.99 and does not save', async () => {
     const service = renderForm()
     await ready()
-    await userEvent.type(sleepField(), '25')
+    await userEvent.type(sleepField(), '100')
     await userEvent.click(screen.getByRole('button', { name: 'Save check-in' }))
-    expect(await screen.findByText('Sleep hours must be from 0 to 24.')).toBeInTheDocument()
+    expect(await screen.findByText('Sleep hours must be from 0 to 99.99.')).toBeInTheDocument()
     expect(sleepField()).toHaveAttribute('aria-invalid', 'true')
     expect(service.saveDailyCheckin).not.toHaveBeenCalled()
   })

@@ -47,8 +47,8 @@ async function loadCommentCounts(supabase: AppSupabaseClient, postIds: string[])
   return data
 }
 
-/** A photo that cannot be signed is left out (null), so it cannot fail the whole page. */
-async function signPhoto(supabase: AppSupabaseClient, path: string): Promise<string | null> {
+/** One attempt to sign a photo. Returns null when the attempt fails. */
+async function trySignPhoto(supabase: AppSupabaseClient, path: string): Promise<string | null> {
   try {
     const { data, error } = await supabase.storage
       .from(PHOTO_BUCKET)
@@ -58,6 +58,14 @@ async function signPhoto(supabase: AppSupabaseClient, path: string): Promise<str
   } catch {
     return null
   }
+}
+
+/**
+ * A photo that cannot be signed is left out (null), so it cannot fail the whole page. A failed
+ * attempt is tried once more first, because a short network blip is the usual cause.
+ */
+async function signPhoto(supabase: AppSupabaseClient, path: string): Promise<string | null> {
+  return (await trySignPhoto(supabase, path)) ?? (await trySignPhoto(supabase, path))
 }
 
 /**

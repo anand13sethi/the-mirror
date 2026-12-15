@@ -602,11 +602,12 @@ describe('daily check-ins', () => {
   })
 
   it('checks the value ranges', async () => {
+    // Sleep accepts any zero or positive number of hours (history_and_alerts); negative is refused.
     await expect(
       asUser(
         db,
         alice,
-        'insert into public.daily_checkins (user_id, sleep_hours) values ($1, 25)',
+        'insert into public.daily_checkins (user_id, sleep_hours) values ($1, -1)',
         [alice],
       ),
     ).rejects.toThrow(CHECK)

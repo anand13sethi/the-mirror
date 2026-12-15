@@ -69,9 +69,14 @@ These were not decided by the owner. Change them if they are wrong.
 
 ## Not built yet
 
-- **Notification to the author when a post is rated.** It waits for the notifications feature.
-- **Opening the post from the waiting list.** The list names the post and its author. It does not
-  link to it.
+- **Batched reads.** Each Showing Off post on the page makes its own read of its ratings. Batching
+  them into one read for the page is open (the database function already takes a list of posts).
+
+## The waiting list and the notification
+
+- The waiting list links to each post: "Go to post" jumps to the post in the feed on the page. A post
+  that is not among the newest on the page is not on the page, so its link does nothing until it is.
+- The author is told when a post is rated (kind `rating`, see [notifications.md](notifications.md)).
 
 ## Failure and privacy
 

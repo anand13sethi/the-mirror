@@ -26,5 +26,11 @@ describe('unconfiguredAuthService', () => {
       code: 'unconfigured',
     })
     await expect(unconfiguredAuthService.signOut()).rejects.toMatchObject({ code: 'unconfigured' })
+    await expect(
+      unconfiguredAuthService.requestPasswordReset({ email: 'a@b.test' }),
+    ).rejects.toMatchObject({ code: 'unconfigured' })
+    await expect(
+      unconfiguredAuthService.updatePassword({ password: 'pw-long-enough' }),
+    ).rejects.toMatchObject({ code: 'unconfigured' })
   })
 })

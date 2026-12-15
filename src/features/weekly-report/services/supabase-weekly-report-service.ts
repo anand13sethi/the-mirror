@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { AppError, toAppError } from '@/lib/errors'
 import { getSupabase } from '@/lib/supabase/client'
 import type { BodyChange, LatestReport, ReportMember } from '../types'
+import type { ReportHistoryService } from './report-history-service'
 import type { WeeklyReportService } from './weekly-report-service'
 
 // One stored member line. zod drops any key it does not list, so nothing else from the snapshot
@@ -31,6 +32,19 @@ function toMember(row: z.infer<typeof memberSchema>): ReportMember {
   }
 }
 
+type StoredReport = { week_start: string; published_at: string; payload: unknown }
+
+/** One stored snapshot as the app's report. A snapshot of an unknown shape is refused, safely. */
+function toReport(data: StoredReport): LatestReport {
+  const parsed = payloadSchema.safeParse(data.payload)
+  if (!parsed.success) throw new AppError('unknown', { cause: parsed.error })
+  return {
+    weekStart: data.week_start,
+    publishedAt: data.published_at,
+    members: parsed.data.map(toMember),
+  }
+}
+
 /**
  * Every read goes through a table or function that row level security limits to members and the
  * Ghost. The reports are stored snapshots; the body changes are read live. No call returns an
@@ -47,13 +61,7 @@ export const supabaseWeeklyReportService: WeeklyReportService = {
         .maybeSingle()
       if (error) throw error
       if (!data) return null
-      const parsed = payloadSchema.safeParse(data.payload)
-      if (!parsed.success) throw new AppError('unknown', { cause: parsed.error })
-      return {
-        weekStart: data.week_start,
-        publishedAt: data.published_at,
-        members: parsed.data.map(toMember),
-      }
+      return toReport(data)
     } catch (error) {
       throw toAppError(error)
     }
@@ -75,6 +83,23 @@ export const supabaseWeeklyReportService: WeeklyReportService = {
         waistOverallCm: row.waist_overall_change_cm,
         bodyFatOverallPct: row.body_fat_overall_change_pct,
       }))
+    } catch (error) {
+      throw toAppError(error)
+    }
+  },
+}
+
+/** The published reports, newest week first, for the Past weeks card. Read-only, like the above. */
+export const supabaseReportHistoryService: ReportHistoryService = {
+  async listReports(limit): Promise<LatestReport[]> {
+    try {
+      const { data, error } = await getSupabase()
+        .from('weekly_reports')
+        .select('week_start, payload, published_at')
+        .order('week_start', { ascending: false })
+        .limit(limit)
+      if (error) throw error
+      return (data ?? []).map(toReport)
     } catch (error) {
       throw toAppError(error)
     }

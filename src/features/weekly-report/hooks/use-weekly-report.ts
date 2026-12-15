@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import { canEnter, useAccess } from '@/features/access'
 import { useAuth } from '@/features/auth'
 import { toAppError } from '@/lib/errors'
+import { PAST_WEEKS_LIMIT } from '../components/past-weeks'
 import type { LatestReport } from '../types'
+import { useReportHistoryService } from './report-history-service-context'
 import { useWeeklyReportService } from './weekly-report-service-context'
 
 /** Query keys for this feature, scoped by user id so nothing carries over between people. */
@@ -11,6 +13,22 @@ export const weeklyReportKeys = {
   latest: (userId: string | null) => [...weeklyReportKeys.all(userId), 'latest'] as const,
   body: (userId: string | null, weekStart: string) =>
     [...weeklyReportKeys.all(userId), 'body', weekStart] as const,
+  history: (userId: string | null) => [...weeklyReportKeys.all(userId), 'history'] as const,
+}
+
+/**
+ * The published reports, newest first, for the Past weeks card. Nothing is read unless the person
+ * is signed in and `enabled` (the Progress screen passes it only for members).
+ */
+export function useReportHistory(enabled: boolean) {
+  const { user } = useAuth()
+  const service = useReportHistoryService()
+  const userId = user?.id ?? null
+  return useQuery({
+    queryKey: weeklyReportKeys.history(userId),
+    queryFn: () => service.listReports(PAST_WEEKS_LIMIT),
+    enabled: enabled && userId !== null,
+  })
 }
 
 /**

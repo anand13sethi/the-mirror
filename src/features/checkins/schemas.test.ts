@@ -18,17 +18,20 @@ describe('dailyCheckinSchema', () => {
     expect(dailyCheckinSchema.safeParse(blankDaily).success).toBe(true)
   })
 
-  it.each(['0', '6.9', '7', '7.', '.5', '24'])('accepts sleep of %s hours', (sleepHours) => {
-    expect(dailyCheckinSchema.safeParse({ ...blankDaily, sleepHours }).success).toBe(true)
-  })
+  it.each(['0', '6.9', '7', '7.', '.5', '24', '25', '99.99'])(
+    'accepts sleep of %s hours',
+    (sleepHours) => {
+      expect(dailyCheckinSchema.safeParse({ ...blankDaily, sleepHours }).success).toBe(true)
+    },
+  )
 
   it.each([
-    ['25', 'Sleep hours must be from 0 to 24.'],
+    ['100', 'Sleep hours must be from 0 to 99.99.'],
     ['-1', 'Sleep hours must be a number.'],
     ['abc', 'Sleep hours must be a number.'],
     ['1e2', 'Sleep hours must be a number.'],
     ['7.123', 'Sleep hours can have at most 2 decimal places.'],
-    ['24.01', 'Sleep hours must be from 0 to 24.'],
+    ['99.991', 'Sleep hours can have at most 2 decimal places.'],
   ])('rejects sleep of %s', (sleepHours, message) => {
     expect(messageFor(dailyCheckinSchema, { ...blankDaily, sleepHours })).toBe(message)
   })

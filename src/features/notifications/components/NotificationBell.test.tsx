@@ -92,14 +92,16 @@ describe('NotificationBell: the panel', () => {
     const user = userEvent.setup()
     await user.click(await bell('Notifications, 2 unread'))
     const panel = await screen.findByRole('dialog', { name: BELL_COPY.title })
-    expect(within(panel).getByText(notificationCopy('reaction', 'Bob'))).toBeInTheDocument()
-    expect(within(panel).getByText(notificationCopy('checkin_reminder', null))).toBeInTheDocument()
-    expect(within(panel).getByText(notificationCopy('comment', 'Cara'))).toBeInTheDocument()
+    expect(within(panel).getByText(notificationCopy('reaction', 'Bob', 'n1'))).toBeInTheDocument()
+    expect(
+      within(panel).getByText(notificationCopy('checkin_reminder', null, 'n2')),
+    ).toBeInTheDocument()
+    expect(within(panel).getByText(notificationCopy('comment', 'Cara', 'n3'))).toBeInTheDocument()
     expect(within(panel).getAllByText(BELL_COPY.unread)).toHaveLength(2)
     // The order is the service's order (the database sorts newest first); the panel keeps it.
     const items = within(panel).getAllByRole('listitem')
-    expect(items[0]).toHaveTextContent(notificationCopy('reaction', 'Bob'))
-    expect(items[1]).toHaveTextContent(notificationCopy('checkin_reminder', null))
+    expect(items[0]).toHaveTextContent(notificationCopy('reaction', 'Bob', 'n1'))
+    expect(items[1]).toHaveTextContent(notificationCopy('checkin_reminder', null, 'n2'))
   })
 
   it('shows the empty line when there is nothing to see', async () => {
@@ -185,7 +187,7 @@ describe('NotificationBell: failures', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(BELL_COPY.loadFailed)
     expect(document.body.textContent).not.toContain('secret server detail')
     await user.click(screen.getByRole('button', { name: BELL_COPY.retry }))
-    expect(await screen.findByText(notificationCopy('reaction', 'Bob'))).toBeInTheDocument()
+    expect(await screen.findByText(notificationCopy('reaction', 'Bob', 'n1'))).toBeInTheDocument()
   })
 
   it('uses the network message when the connection is down', async () => {

@@ -40,7 +40,25 @@ export const routes: RouteObject[] = [
                 lazy: () => import('@/routes/register'),
                 ...title('Register'),
               },
+              {
+                path: '/forgot-password',
+                lazy: () => import('@/routes/forgot-password'),
+                ...title('Forgot password'),
+              },
             ],
+          },
+        ],
+      },
+      {
+        // Public, but deliberately not under PublicOnly: the reset link signs the person in (the
+        // code exchange creates a session), and PublicOnly would send them on to /home before the
+        // new-password form could show.
+        Component: AuthLayout,
+        children: [
+          {
+            path: '/reset-password',
+            lazy: () => import('@/routes/reset-password'),
+            ...title('Reset password'),
           },
         ],
       },

@@ -5,6 +5,8 @@ import type { GhostService } from './ghost-service'
 
 export const RECENT_POSTS_LIMIT = 20
 
+const PHOTO_BUCKET = 'post-photos'
+
 function toKind(value: string): PostKind {
   return value === 'showing_off' || value === 'checkin' ? value : 'update'
 }
@@ -88,12 +90,26 @@ export const supabaseGhostService: GhostService = {
 
   async deletePost(postId) {
     try {
-      const { error, count } = await getSupabase()
+      const supabase = getSupabase()
+      // Read the photo path back from the deleted row, so the photo can be removed too.
+      const { data, error } = await supabase
         .from('posts')
-        .delete({ count: 'exact' })
+        .delete()
         .eq('id', postId)
+        .select('photo_path')
       if (error) throw error
-      if (count === 0) throw new AppError('not_found', { message: 'That post is already gone.' })
+      const removed = data ?? []
+      if (removed.length === 0) {
+        throw new AppError('not_found', { message: 'That post is already gone.' })
+      }
+      const photoPath = removed[0]?.photo_path
+      if (photoPath) {
+        try {
+          await supabase.storage.from(PHOTO_BUCKET).remove([photoPath])
+        } catch {
+          // The post is already gone. A photo left behind is private and can be cleared later.
+        }
+      }
     } catch (error) {
       throw toAppError(error)
     }

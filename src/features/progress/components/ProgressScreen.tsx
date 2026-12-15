@@ -13,12 +13,15 @@ import {
   useDailyCheckins,
   useWorkoutPostDays,
 } from '@/features/checkins'
+import { PastWeeksCard } from '@/features/weekly-report'
 import { toAppError } from '@/lib/errors'
+import { useBaselineEntry } from '../baseline-entry'
 import { BaselinePrompt } from './BaselinePrompt'
 import { BodyCard } from './BodyCard'
+import { CheckinHistoryCard } from './CheckinHistoryCard'
 import { TodayCheckinCard } from './TodayCheckinCard'
 import { WeekTargetsCard } from './WeekTargetsCard'
-import { countWeek } from '../summary'
+import { countWeek, joinBaseline } from '../summary'
 
 /**
  * The My Progress content: today's check-in, this week's targets, and the body section. Members
@@ -77,11 +80,17 @@ export function ProgressScreen() {
 }
 
 function ProgressContent() {
+  const { user } = useAuth()
   const today = istDay()
   const weekStart = istWeekStart(today)
   const daily = useDailyCheckins(true, weekStart)
   const workoutPosts = useWorkoutPostDays(true, weekStart)
   const body = useBodyCheckins(true)
+  // Called before any early return, so the entry state is kept while the screen re-renders.
+  const baselineEntry = useBaselineEntry(
+    user?.id ?? null,
+    body.data !== undefined && joinBaseline(body.data) !== undefined,
+  )
 
   const queries = [daily, workoutPosts, body]
   const failed = queries.find((query) => query.isError)
@@ -114,8 +123,10 @@ function ProgressContent() {
         prefillWorkout={workoutPosts.data.includes(today)}
       />
       <WeekTargetsCard counts={counts} />
-      <BaselinePrompt rows={body.data} />
-      <BodyCard rows={body.data} weekStart={weekStart} />
+      <BaselinePrompt entry={baselineEntry} />
+      <BodyCard rows={body.data} weekStart={weekStart} baselineEntry={baselineEntry} />
+      <CheckinHistoryCard today={today} />
+      <PastWeeksCard />
     </div>
   )
 }

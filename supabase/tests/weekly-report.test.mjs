@@ -428,6 +428,27 @@ describe('publishing', () => {
     expect(await storedStreak(WEEK, eve)).toBe(0)
   })
 
+  it('skips a week that was never published: the next report chains from the last one that was', async () => {
+    const fay = await createUser(db, { name: 'Fay', email: 'fay.fake@example.test' })
+    await makeMember(db, fay)
+    await seedWeek(fay, THREE_WEEKS_AGO, { workout: 3, steps: 3 })
+    await seedWeek(fay, LAST_WEEK, { workout: 3, steps: 3 })
+    // TWO_WEEKS_AGO has no data and is never published: it is skipped, not a miss.
+    expect(await publish(THREE_WEEKS_AGO)).toBe(true)
+    expect(await publish(LAST_WEEK)).toBe(true)
+    expect(await storedStreak(THREE_WEEKS_AGO, fay)).toBe(1)
+    expect(await storedStreak(LAST_WEEK, fay)).toBe(2)
+  })
+
+  it('starts a streak at 1 for the first qualifying week after a gap with no earlier snapshot', async () => {
+    const gus = await createUser(db, { name: 'Gus', email: 'gus.fake@example.test' })
+    await makeMember(db, gus)
+    await seedWeek(gus, LAST_WEEK, { workout: 3, steps: 3 })
+    // No snapshot exists before LAST_WEEK for Gus, so the streak falls back to the live count.
+    expect(await publish(LAST_WEEK)).toBe(true)
+    expect(await storedStreak(LAST_WEEK, gus)).toBe(1)
+  })
+
   it('refuses to publish a week that is not over yet, so nothing is ever early', async () => {
     const notOver = (await q('select public.week_start(public.ist_today() + 7)::text as w')).rows[0]
       .w
