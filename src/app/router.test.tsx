@@ -126,10 +126,11 @@ describe('app shell routes', () => {
     ).toBeInTheDocument()
   })
 
-  it('/ghost renders the notice for an admin, inside the shell, but is in no nav', async () => {
+  it('/ghost renders the members and accounts console for an admin, inside the shell, but is in no nav', async () => {
     renderAt('/ghost', { accessService: fakeAccessService(ADMIN) })
-    expect(await screen.findByRole('heading', { level: 1, name: 'The Ghost' })).toBeInTheDocument()
-    expect(screen.getByRole('note')).toHaveTextContent('No privileged actions are implemented')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Members and accounts' }),
+    ).toBeInTheDocument()
     for (const nav of screen.getAllByRole('navigation')) {
       expect(within(nav).queryByRole('link', { name: /ghost/i })).not.toBeInTheDocument()
     }
