@@ -10,8 +10,18 @@ import { TestProviders } from '@/test/TestProviders'
 import type { Proposal, WaitingAccount } from '../types'
 import { MembershipCard } from './MembershipCard'
 
-const DANA: WaitingAccount = { id: 'waiting-1', displayName: 'Dana', hasPendingProposal: false }
-const ELI: WaitingAccount = { id: 'waiting-2', displayName: 'Eli', hasPendingProposal: true }
+const DANA: WaitingAccount = {
+  id: 'waiting-1',
+  displayName: 'Dana',
+  signedUpAt: '2026-12-15T13:10:00Z',
+  hasPendingProposal: false,
+}
+const ELI: WaitingAccount = {
+  id: 'waiting-2',
+  displayName: 'Eli',
+  signedUpAt: '2026-12-15T14:00:00Z',
+  hasPendingProposal: true,
+}
 
 const OPEN: Proposal = {
   id: 'proposal-1',
@@ -87,6 +97,13 @@ describe('MembershipCard', () => {
     // Eli already has an open proposal: no second Propose button, just a mark.
     expect(screen.queryByRole('button', { name: 'Propose Eli' })).not.toBeInTheDocument()
     expect(screen.getByText('Proposed')).toBeInTheDocument()
+  })
+
+  it('shows when each waiting account signed up, and never an email', async () => {
+    renderCard(fakeMembershipService({ waiting: [DANA] }))
+    const time = await screen.findByText(/^Signed up /)
+    expect(time.closest('time')).toHaveAttribute('datetime', '2026-12-15T13:10:00Z')
+    expect(document.body.textContent).not.toMatch(/@/)
   })
 
   it('proposes the chosen account through the service', async () => {

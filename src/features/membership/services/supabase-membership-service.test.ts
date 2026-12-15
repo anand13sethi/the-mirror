@@ -29,7 +29,12 @@ describe('supabaseMembershipService', () => {
       ]),
     )
     expect(await supabaseMembershipService.listWaiting()).toEqual([
-      { id: 'a', displayName: 'Dana', hasPendingProposal: true },
+      {
+        id: 'a',
+        displayName: 'Dana',
+        signedUpAt: '2026-12-15T00:00:00Z',
+        hasPendingProposal: true,
+      },
     ])
     expect(rpc).toHaveBeenCalledWith('waiting_accounts')
   })

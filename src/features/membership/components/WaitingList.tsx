@@ -3,6 +3,18 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import type { WaitingAccount } from '../types'
 
+/** Local date and time, e.g. "15 Dec, 6:40 PM". Invalid input shows nothing rather than a bad date. */
+function formatSignup(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return 'at an unknown time'
+  return date.toLocaleString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+}
+
 type WaitingListProps = {
   accounts: WaitingAccount[]
   /** A member may propose someone who has no open proposal yet. */
@@ -34,8 +46,13 @@ export function WaitingList({
         <ul className="grid gap-2">
           {accounts.map((account) => (
             <li key={account.id} className="flex items-center justify-between gap-3">
-              <span className="min-w-0 truncate text-[14px] font-semibold">
-                {account.displayName}
+              <span className="min-w-0">
+                <span className="block truncate text-[14px] font-semibold">
+                  {account.displayName}
+                </span>
+                <time className="subtitle block text-[12px]" dateTime={account.signedUpAt}>
+                  Signed up {formatSignup(account.signedUpAt)}
+                </time>
               </span>
               <span className="flex shrink-0 items-center gap-2">
                 {account.hasPendingProposal && <Badge>Proposed</Badge>}

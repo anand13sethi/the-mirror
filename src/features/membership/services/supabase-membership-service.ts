@@ -20,6 +20,7 @@ export const supabaseMembershipService: MembershipService = {
       return (data ?? []).map((row) => ({
         id: row.id,
         displayName: row.display_name,
+        signedUpAt: row.created_at,
         hasPendingProposal: row.has_pending_proposal,
       }))
     } catch (error) {

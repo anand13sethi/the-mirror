@@ -8,6 +8,8 @@ export type ProposalStatus = 'pending' | 'approved' | 'rejected'
 export type WaitingAccount = {
   id: string
   displayName: string
+  /** When the account signed up (ISO timestamp). Shown so members can spot unfamiliar sign-ups. */
+  signedUpAt: string
   /** A member has already proposed them and the vote is still open. */
   hasPendingProposal: boolean
 }

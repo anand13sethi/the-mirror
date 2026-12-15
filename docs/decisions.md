@@ -479,7 +479,8 @@ yet ([verification.md](verification.md)). Pull request numbers refer to the squa
   - If the candidate becomes an admin while a proposal is open, the next vote closes the proposal as
     rejected (no membership, no error), so it cannot stay stuck as pending.
   - A member proposes a waiting account (a profile with no membership that is not an admin) by picking its
-    display name. Members see names, never emails. Only current members vote, one vote each. The Ghost does
+    display name. Members see names and the time each account signed up, never emails. The owner chose
+    showing the signup time so members can spot unfamiliar sign-ups. Only current members vote, one vote each. The Ghost does
     not vote and keeps `admin_admit_member` and `admin_remove_member`.
   - The vote function locks the proposal, decides in the same transaction, and inserts the membership when
     approved, so nobody is admitted twice.
