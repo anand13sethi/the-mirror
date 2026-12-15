@@ -19,10 +19,11 @@ Notifications are in-app, and members can also get them on their phone (web push
 | Someone comments on a post                   | The post's author                                                               | `comment`           | Activity |
 | A new membership proposal                    | Every current member except the proposer                                        | `proposal`          | Activity |
 | A membership decision (approved or rejected) | The proposer                                                                    | `decision`          | Activity |
+| A weekly report is published                 | Every current member with Activity notifications on                             | `weekly_report`     | Activity |
 | The 10 PM IST check-in reminder              | Members who have not saved today's (IST) check-in                               | `checkin_reminder`  | Nudges   |
 | The Monday 8 AM IST weigh-in reminder        | Members who have not saved this IST week's weekly entry (not the join baseline) | `weigh_in_reminder` | Nudges   |
 
-The weekly report (`weekly_report`) is in the kind list but has no trigger yet. See the judgement calls.
+A published weekly report notifies every current member with Activity notifications on. The trigger is `weekly_reports_notify` in `20261216100000_history_and_alerts.sql`, and `supabase/tests/history.test.mjs` covers it.
 
 Nobody is notified of their own action. A reaction or comment on your own post notifies no one.
 
@@ -95,7 +96,7 @@ Files: `supabase/migrations/20261216130000_web_push.sql`, `supabase/functions/se
 
 These were decided by me, not by the owner. Each one can be reversed.
 
-1. **The weekly report trigger is skipped.** The `weekly_reports` table is not on `main`; it is in the open `feat/weekly-report` branch. The `weekly_report` kind is already in the check constraint, so the report's PR can add its trigger without a constraint change.
+1. **The weekly report follows the Activity switch, not Nudges.** It is a news item about the group, not a reminder, so a member with Activity notifications off gets no weekly report notification.
 2. **A decision also notifies when an admission closes the proposal.** If the admin admits the candidate directly, the open proposal is closed as approved, and the proposer is told. The decision notification is written by the same trigger either way.
 3. **Decision copy does not say approved or rejected.** The line points to Home for the verdict, so a rejection is not announced in the bell.
 4. **Proposal copy does not name the candidate.** A notification stores no name for the person put up for a vote, so the copy says "someone".
@@ -112,7 +113,7 @@ These were decided by me, not by the owner. Each one can be reversed.
 
 ## Copy
 
-All notification copy is in `src/features/notifications/copy.ts`, marked **DRAFT COPY: owner to approve**. The tone is always roast: short, playful, never cruel, never about body shape. It names no one except the display name the database gives. The owner approves or edits that file before release.
+All notification copy is in `src/features/notifications/copy.ts`. The owner approved it on 16 Dec 2026. The tone is always roast: short, playful, never cruel, never about body shape. It names no one except the display name the database gives. To change a line, edit that file.
 
 ## Not built
 
@@ -141,7 +142,7 @@ email. The only name used is the actor's display name.
 
 - `supabase/migrations/20261215180000_notifications.sql`: the two tables, the policies, the grants, the triggers, the helper, the reminder functions, the two app functions and the guarded `pg_cron` block.
 - `supabase/tests/notifications.test.mjs`: the database tests (PGlite).
-- `src/features/notifications/`: `copy.ts` (the draft copy), `types/`, `services/` (the seam, the Supabase service, an inert one for unconfigured builds), `hooks/` (query keys and hooks, scoped by user id), `components/NotificationBell.tsx`, `components/NotificationPreferencesForm.tsx`, and the public entry `index.ts`.
+- `src/features/notifications/`: `copy.ts` (the approved copy), `types/`, `services/` (the seam, the Supabase service, an inert one for unconfigured builds), `hooks/` (query keys and hooks, scoped by user id), `components/NotificationBell.tsx`, `components/NotificationPreferencesForm.tsx`, and the public entry `index.ts`.
 - `src/components/layout/Topbar.tsx`: renders the bell beside the avatar.
 - `src/features/profile/components/PreferencesCard.tsx`: the card, now with the working switches.
 - `src/lib/supabase/database.types.ts`: the new tables and functions, in the generated shape.

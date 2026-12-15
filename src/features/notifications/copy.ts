@@ -3,7 +3,7 @@
 // and nothing mentions an email. The only name used is the display name the database already gives
 // (the actor's). Each kind has eleven lines, and one is picked at random for each notification.
 // The pick is random across notifications but fixed for one notification, so it does not change
-// every time the bell re-renders.
+// every time the bell re-renders. The owner approved this copy on 16 Dec 2026.
 
 import type { NotificationKind } from './types'
 
