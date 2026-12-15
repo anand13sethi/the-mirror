@@ -5,7 +5,7 @@ export function Component() {
   return (
     <>
       <PageHeader
-        eyebrow="Your data, without the motivational poster"
+        eyebrow="Your check-ins and targets"
         title="My Progress"
         subtitle="Track the things you can measure. Notice the things you can improve."
       />

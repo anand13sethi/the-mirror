@@ -38,8 +38,8 @@ export function ConfirmableAction({
     )
   }
   return (
-    <span className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-      {prompt && <span className="subtitle text-[12px]">{prompt}</span>}
+    <span className="flex min-w-0 basis-full flex-wrap items-center justify-end gap-2 sm:basis-auto">
+      {prompt && <span className="subtitle w-full text-[12px] sm:w-auto">{prompt}</span>}
       <Button
         size="sm"
         variant={tone === 'destructive' ? 'destructive' : 'default'}

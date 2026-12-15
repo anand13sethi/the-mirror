@@ -35,9 +35,12 @@ export function ListCard<T>({
         query.data.length === 0 ? (
           <p className="subtitle">{emptyText}</p>
         ) : (
-          <ul className="grid gap-3">
+          <ul className="grid divide-y divide-border">
             {query.data.map((item) => (
-              <li key={getKey(item)} className="flex items-center justify-between gap-3">
+              <li
+                key={getKey(item)}
+                className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+              >
                 {renderItem(item)}
               </li>
             ))}

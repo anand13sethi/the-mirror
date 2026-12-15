@@ -15,7 +15,7 @@ export function ProfilePage() {
       <PageHeader
         eyebrow="Your account"
         title="Profile"
-        subtitle="The public-facing version of your ongoing renovation project."
+        subtitle="Manage the name and preferences visible to your group."
       />
       <div className="grid gap-[15px] md:gap-[19px]">
         <DisplayNameCard />

@@ -21,13 +21,18 @@ type ReactionBarProps = {
 /** The six reactions with counts. A press toggles the signed-in person's own reaction. */
 export function ReactionBar({ reactions, canReact, busy, onToggle }: ReactionBarProps) {
   return (
-    <div role="group" aria-label="Reactions" className="flex flex-wrap gap-1.5">
+    <div role="group" aria-label="Reactions" aria-busy={busy} className="flex flex-wrap gap-1.5">
       {reactions.map(({ emoji, count, mine }) => (
         <Button
           key={emoji}
           type="button"
           size="sm"
-          variant={mine ? 'default' : 'secondary'}
+          variant="secondary"
+          className={
+            mine
+              ? 'border-primary bg-accent text-accent-foreground shadow-none hover:bg-accent'
+              : undefined
+          }
           aria-pressed={mine}
           aria-label={`${REACTION_NAMES[emoji]} reaction, ${count}`}
           disabled={!canReact || busy}

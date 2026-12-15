@@ -56,11 +56,11 @@ export function WeekTargetsCard({ counts }: { counts: WeekCounts }) {
         <p className="mb-3 text-[13px] text-muted-foreground">No check-ins saved this week yet.</p>
       )}
 
-      <ul className="grid gap-4">
+      <ul className="grid divide-y divide-border">
         {rows.map((row) => {
           const met = row.count >= row.of
           return (
-            <li key={row.key} className="grid gap-1">
+            <li key={row.key} className="grid gap-1 py-3 first:pt-0 last:pb-0">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-[14px] font-semibold">{row.label}</span>
                 <span className="text-[14px]">
