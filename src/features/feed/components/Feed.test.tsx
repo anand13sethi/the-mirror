@@ -180,6 +180,23 @@ describe('Feed', () => {
     expect(within(update).queryByRole('heading', { name: 'Ratings' })).not.toBeInTheDocument()
   })
 
+  it('reads the ratings of every Showing Off post on the page in one request', async () => {
+    const SECOND_SHOWING_OFF: FeedPost = {
+      ...SHOWING_OFF_POST,
+      id: 'post-5',
+      showingOffCategory: 'hair',
+    }
+    const ratingsService = fakeRatingsService()
+    renderFeed(fakeFeedService({ pages: [[SHOWING_OFF_POST, ALICE_POST, SECOND_SHOWING_OFF]] }), {
+      ratingsService,
+    })
+    await waitFor(() => expect(ratingsService.getSummaries).toHaveBeenCalled())
+    expect(ratingsService.getSummaries).toHaveBeenCalledTimes(1)
+    expect(ratingsService.getSummaries).toHaveBeenCalledWith({ postIds: ['post-3', 'post-5'] })
+    // Each panel is answered from the batch, so no post asks for its own summary.
+    expect(ratingsService.getSummary).not.toHaveBeenCalled()
+  })
+
   it('lists the Showing Off posts to rate above the feed, when there are some', async () => {
     const ratingsService = fakeRatingsService({
       pending: [{ postId: 'post-3', authorName: 'Bob', createdAt: '2026-12-15T09:00:00Z' }],

@@ -5,6 +5,6 @@
 export { PendingRatings } from './components/PendingRatings'
 export { RatingPanel } from './components/RatingPanel'
 export { RatingsServiceContext } from './hooks/ratings-service-context'
-export { ratingKeys } from './hooks/use-ratings'
+export { ratingKeys, useRatingSummaries } from './hooks/use-ratings'
 export type { RatingsService } from './services'
 export type { Averages, PendingRating, PostRatingSummary, Rater, Scores } from './types'

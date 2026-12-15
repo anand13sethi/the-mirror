@@ -12,44 +12,45 @@ yet ([verification.md](verification.md)). Pull request numbers refer to the squa
 
 ## Index
 
-| #    | Decision                                                              | Area             |
-| ---- | --------------------------------------------------------------------- | ---------------- |
-| D-01 | Vite 8, React 19, TypeScript 6                                        | Tooling          |
-| D-02 | ESLint 10 with flat config and type-aware rules                       | Tooling          |
-| D-03 | Node engines range                                                    | Tooling          |
-| D-04 | Exact dependency pins                                                 | Tooling          |
-| D-05 | Project-local isolation policy                                        | Tooling          |
-| D-06 | Cloudflare Workers static assets, not Pages                           | Deployment       |
-| D-07 | SPA fallback through `not_found_handling`                             | Deployment       |
-| D-08 | `robots.txt` allows crawling, `X-Robots-Tag` says noindex             | Deployment       |
-| D-09 | Publishable key, not the legacy anon key                              | Security         |
-| D-10 | Registration model: an account is not a membership                    | Security         |
-| D-11 | No group or member name is hardcoded                                  | Product          |
-| D-12 | Light theme only                                                      | Design           |
-| D-13 | Tailwind 4 with two breakpoints (641px and 901px)                     | Design           |
-| D-14 | Hand-written shadcn-style components, CLI on demand                   | Design           |
-| D-15 | Self-hosted Inter                                                     | Design           |
-| D-16 | Anonymized wireframe committed to the repository                      | Process          |
-| D-17 | Screenshot tooling with a project-local Chromium                      | Process          |
-| D-18 | React Router 8 in data mode with layout routes                        | App              |
-| D-19 | Supabase CLI 3.x as a dev dependency                                  | Tooling          |
-| D-20 | Environment validation without dependencies, plus a build guard       | Security         |
-| D-21 | `zod` only in the forms chunk, supabase-js in its own chunk           | App              |
-| D-22 | `AuthService` interface, provider driven only by `onAuthStateChange`  | Auth             |
-| D-23 | PKCE and the cross-device confirmation caveat                         | Auth             |
-| D-24 | No account enumeration                                                | Auth             |
-| D-25 | `next` sanitiser                                                      | Auth             |
-| D-26 | Passwords: 8 characters minimum, 72 bytes maximum                     | Auth             |
-| D-27 | One error type (`AppError`) and TanStack Query defaults               | App              |
-| D-28 | PWA: prompt-mode updates, no runtime caching, precache scope          | PWA              |
-| D-29 | Navigation fallback denylist is an explicit extension list            | PWA              |
-| D-30 | Stale chunks under Workers SPA mode: accept and mitigate              | PWA              |
-| D-31 | GitHub workflow                                                       | Process          |
-| D-32 | Documentation checks in CI                                            | Process          |
-| D-33 | Product decisions recorded (15 Dec 2026)                              | Product          |
-| D-34 | Database foundation: single group, RLS, no-edit check-ins             | Database         |
-| D-35 | Membership by proposal and vote                                       | Database         |
-| D-36 | One-year retention, sleep rule, roast copy and the remaining features | Database and app |
+| #    | Decision                                                                     | Area                            |
+| ---- | ---------------------------------------------------------------------------- | ------------------------------- |
+| D-01 | Vite 8, React 19, TypeScript 6                                               | Tooling                         |
+| D-02 | ESLint 10 with flat config and type-aware rules                              | Tooling                         |
+| D-03 | Node engines range                                                           | Tooling                         |
+| D-04 | Exact dependency pins                                                        | Tooling                         |
+| D-05 | Project-local isolation policy                                               | Tooling                         |
+| D-06 | Cloudflare Workers static assets, not Pages                                  | Deployment                      |
+| D-07 | SPA fallback through `not_found_handling`                                    | Deployment                      |
+| D-08 | `robots.txt` allows crawling, `X-Robots-Tag` says noindex                    | Deployment                      |
+| D-09 | Publishable key, not the legacy anon key                                     | Security                        |
+| D-10 | Registration model: an account is not a membership                           | Security                        |
+| D-11 | No group or member name is hardcoded                                         | Product                         |
+| D-12 | Light theme only                                                             | Design                          |
+| D-13 | Tailwind 4 with two breakpoints (641px and 901px)                            | Design                          |
+| D-14 | Hand-written shadcn-style components, CLI on demand                          | Design                          |
+| D-15 | Self-hosted Inter                                                            | Design                          |
+| D-16 | Anonymized wireframe committed to the repository                             | Process                         |
+| D-17 | Screenshot tooling with a project-local Chromium                             | Process                         |
+| D-18 | React Router 8 in data mode with layout routes                               | App                             |
+| D-19 | Supabase CLI 3.x as a dev dependency                                         | Tooling                         |
+| D-20 | Environment validation without dependencies, plus a build guard              | Security                        |
+| D-21 | `zod` only in the forms chunk, supabase-js in its own chunk                  | App                             |
+| D-22 | `AuthService` interface, provider driven only by `onAuthStateChange`         | Auth                            |
+| D-23 | PKCE and the cross-device confirmation caveat                                | Auth                            |
+| D-24 | No account enumeration                                                       | Auth                            |
+| D-25 | `next` sanitiser                                                             | Auth                            |
+| D-26 | Passwords: 8 characters minimum, 72 bytes maximum                            | Auth                            |
+| D-27 | One error type (`AppError`) and TanStack Query defaults                      | App                             |
+| D-28 | PWA: prompt-mode updates, no runtime caching, precache scope                 | PWA                             |
+| D-29 | Navigation fallback denylist is an explicit extension list                   | PWA                             |
+| D-30 | Stale chunks under Workers SPA mode: accept and mitigate                     | PWA                             |
+| D-31 | GitHub workflow                                                              | Process                         |
+| D-32 | Documentation checks in CI                                                   | Process                         |
+| D-33 | Product decisions recorded (15 Dec 2026)                                     | Product                         |
+| D-34 | Database foundation: single group, RLS, no-edit check-ins                    | Database                        |
+| D-35 | Membership by proposal and vote                                              | Database                        |
+| D-36 | One-year retention, sleep rule, roast copy and the remaining features        | Database and app                |
+| D-37 | Photo cleanup by a queue and a daily Edge Function, and batched rating reads | Database, Edge Function and app |
 
 ## Decision log
 
@@ -555,6 +556,35 @@ Each item lists options and a recommendation. Nothing here has been changed in t
     Progress screen already shows this week's targets).
 - **Status.** Accepted. **Reference.** `docs/database.md` (Retention), `src/features/notifications/copy.ts`,
   `supabase/tests/history.test.mjs`.
+
+### D-37 Photo cleanup by a queue and a daily Edge Function, and batched rating reads
+
+- **Context.** The one-year rule (D-36) left photo files in the `post-photos` bucket, because the
+  database cannot call the Storage API. Each Showing Off post also made its own rating read, so a page
+  of posts made one request per post.
+- **Decision.**
+  - **Queue:** migration `20261216120000_photo_cleanup.sql` records every deleted post's photo path in
+    `photo_removals`, from an after-delete trigger. Clients cannot read or write it.
+  - **Removal:** the `cleanup-photos` Edge Function removes the queued files in batches of 500 and forgets
+    them once removed. It is called daily by `.github/workflows/photo-cleanup.yml` with a shared secret
+    (`x-cleanup-secret`), and deployed with `--no-verify-jwt`. It refuses every call when no secret is set.
+    Edge Functions are free up to 500,000 invocations a month.
+  - **Ratings:** the feed reads every Showing Off post on the page in one `post_ratings_for` call, and
+    stores each answer under the post's own key. The rating panels wait for that read to settle, so they
+    do not ask again. If the batch fails, each panel reads its own post as before.
+  - **Home:** a "This week" card shows the caller's own targets, from the same data as Progress.
+- **Consequences.**
+  - Photos are removed within about a day of the post being deleted; a failed run is tried again.
+  - Owner steps: apply the migration, set `CLEANUP_SECRET` on the function and in GitHub, and deploy the
+    function (see [database.md](database.md#photo-cleanup)).
+  - Review: the migration, the function, the workflow and the batching were reviewed by a subagent on
+    `claude-sonnet-5-5-high`, as the owner asked. No blockers. Its should-fix items are done: removals and
+    deletes in groups of 100 in queue order, the rated post alone is read again after a rating, an
+    in-flight batch is cancelled and does not overwrite fresher answers, and the service role gets only
+    select and delete. Still open: orphans from before the queue (documented), and a cap on
+    `post_ratings_for` input size, which needs a new migration.
+- **Status.** Accepted. **Reference.** `supabase/functions/cleanup-photos/`,
+  `supabase/migrations/20261216120000_photo_cleanup.sql`, `src/features/ratings/hooks/use-ratings.ts`.
 
 ### O-01 Supabase email delivery (SMTP)
 

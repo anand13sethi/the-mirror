@@ -1,0 +1,42 @@
+name: Remove photos of deleted posts
+
+# Calls the cleanup-photos Edge Function once a day. The function removes the photo files of posts
+# that were deleted (by a member, the Ghost, the one-year purge, or an account deletion). It needs two
+# repository secrets, SUPABASE_URL and CLEANUP_SECRET, and the same CLEANUP_SECRET set on the function
+# (docs/database.md, "Photo cleanup"). Without the secret the function refuses the call.
+
+on:
+  schedule:
+    # 03:47 UTC every day (09:17 IST), an off-peak minute and not the same minute as keep-alive.
+    - cron: '47 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    name: cleanup-photos
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call cleanup-photos
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          CLEANUP_SECRET: ${{ secrets.CLEANUP_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_URL}" ] || [ -z "${CLEANUP_SECRET}" ]; then
+            echo "::error::Add the repository secrets SUPABASE_URL and CLEANUP_SECRET (docs/database.md)."
+            exit 1
+          fi
+          case "${SUPABASE_URL}" in
+            https://*) ;;
+            *) echo "::error::SUPABASE_URL must start with https://"; exit 1 ;;
+          esac
+          curl --silent --show-error --fail-with-body --max-time 60 --retry 3 --retry-delay 10 \
+            --request POST "${SUPABASE_URL%/}/functions/v1/cleanup-photos" \
+            --header "x-cleanup-secret: ${CLEANUP_SECRET}" \
+            --header "Content-Type: application/json" \
+            --data '{}'
+          echo

@@ -6,6 +6,7 @@ import { useAuth } from '@/features/auth'
 import { Feed } from '@/features/feed'
 import { MembershipCard } from '@/features/membership'
 import { useProfile } from '@/features/profile'
+import { ThisWeekCard } from '@/features/progress'
 import { LeaderboardCard, WeeklySummaryCard } from '@/features/weekly-report'
 
 function greeting(hour: number) {
@@ -55,6 +56,9 @@ export function Component() {
         <LeaderboardCard />
         <WeeklySummaryCard className="md:row-span-2" />
         <MembershipCard />
+      </div>
+      <div className="mt-[15px] md:mt-[19px]">
+        <ThisWeekCard />
       </div>
       <Feed className="mt-[15px] md:mt-[19px]" />
     </>

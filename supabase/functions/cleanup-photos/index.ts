@@ -1,0 +1,64 @@
+// Edge Function: removes the photo files of deleted posts. Called once a day by the photo-cleanup
+// GitHub Actions workflow, with the shared secret CLEANUP_SECRET in the x-cleanup-secret header. The
+// function is deployed with --no-verify-jwt (the workflow has no user session), so the secret is what
+// keeps strangers out. See docs/database.md, "Photo cleanup".
+//
+// Deno runtime: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
+import {
+  BATCH_SIZE,
+  PHOTO_BUCKET,
+  cleanupBatch,
+  secretMatches,
+  type CleanupStore,
+} from './cleanup.ts'
+
+const JSON_HEADERS = { 'Content-Type': 'application/json' }
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS })
+}
+
+Deno.serve(async (request: Request) => {
+  if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405)
+  if (!secretMatches(request.headers.get('x-cleanup-secret'), Deno.env.get('CLEANUP_SECRET'))) {
+    return json({ error: 'unauthorized' }, 401)
+  }
+
+  try {
+    const admin = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+      { auth: { persistSession: false, autoRefreshToken: false } },
+    )
+    const result = await cleanupBatch(storeFor(admin), BATCH_SIZE)
+    return json({ removed: result.removed })
+  } catch (error) {
+    // The detail stays in the function logs; the caller gets a fixed message.
+    console.error('cleanup-photos failed', error)
+    return json({ error: 'cleanup_failed' }, 500)
+  }
+})
+
+/** The queue and the bucket, through the service-role client. Oldest queued first. */
+function storeFor(admin: SupabaseClient): CleanupStore {
+  return {
+    async queuedPaths(limit) {
+      const { data, error } = await admin
+        .from('photo_removals')
+        .select('path')
+        .order('queued_at', { ascending: true })
+        .limit(limit)
+      if (error) throw error
+      return (data ?? []).map((row) => row.path)
+    },
+    async removeFiles(paths) {
+      const { error } = await admin.storage.from(PHOTO_BUCKET).remove(paths)
+      if (error) throw error
+    },
+    async forgetQueued(paths) {
+      const { error } = await admin.from('photo_removals').delete().in('path', paths)
+      if (error) throw error
+    },
+  }
+}

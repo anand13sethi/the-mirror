@@ -1,6 +1,6 @@
 import { toAppError } from '@/lib/errors'
 import { getSupabase } from '@/lib/supabase/client'
-import type { Json } from '@/lib/supabase/database.types'
+import type { Database, Json } from '@/lib/supabase/database.types'
 import type { PendingRating, PostRatingSummary, Rater, Scores } from '../types'
 import type { RatingsService } from './ratings-service'
 
@@ -30,6 +30,29 @@ function toRaters(value: Json): Rater[] {
   })
 }
 
+type SummaryRow = Database['public']['Functions']['post_ratings_for']['Returns'][number]
+
+/** One database row for a post, as the app's summary. Nothing here carries an email or an id of a rater. */
+function toSummary(row: SummaryRow): PostRatingSummary {
+  const mine: Scores | null =
+    row.my_face_skin === null || row.my_hair === null || row.my_presentation === null
+      ? null
+      : { faceSkin: row.my_face_skin, hair: row.my_hair, presentation: row.my_presentation }
+  return {
+    postId: row.post_id,
+    ratedCount: row.rated_count,
+    memberCount: row.member_count,
+    averages: {
+      faceSkin: toNumber(row.average_face_skin),
+      hair: toNumber(row.average_hair),
+      presentation: toNumber(row.average_presentation),
+    },
+    overall: toNumber(row.overall),
+    mine,
+    raters: toRaters(row.raters),
+  }
+}
+
 /**
  * Reads ratings through `post_ratings_for` and writes them through `rate_post`. Pending posts come
  * from `pending_ratings`. None of these selects an email, and none returns a rater's id.
@@ -42,24 +65,20 @@ export const supabaseRatingsService: RatingsService = {
       })
       if (error) throw error
       const row = (data ?? [])[0]
-      if (!row) return null
-      const mine: Scores | null =
-        row.my_face_skin === null || row.my_hair === null || row.my_presentation === null
-          ? null
-          : { faceSkin: row.my_face_skin, hair: row.my_hair, presentation: row.my_presentation }
-      return {
-        postId: row.post_id,
-        ratedCount: row.rated_count,
-        memberCount: row.member_count,
-        averages: {
-          faceSkin: toNumber(row.average_face_skin),
-          hair: toNumber(row.average_hair),
-          presentation: toNumber(row.average_presentation),
-        },
-        overall: toNumber(row.overall),
-        mine,
-        raters: toRaters(row.raters),
-      } satisfies PostRatingSummary
+      return row ? toSummary(row) : null
+    } catch (error) {
+      throw toAppError(error)
+    }
+  },
+
+  async getSummaries({ postIds }) {
+    if (postIds.length === 0) return []
+    try {
+      const { data, error } = await getSupabase().rpc('post_ratings_for', {
+        p_post_ids: postIds,
+      })
+      if (error) throw error
+      return (data ?? []).map(toSummary)
     } catch (error) {
       throw toAppError(error)
     }

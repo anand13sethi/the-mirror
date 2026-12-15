@@ -368,10 +368,49 @@ adds `purge_expired_history(p_today date)`, which runs every night.
 - **Returns** how many rows of each kind it removed, so a run can be checked.
 - **Clients cannot run it.** Its execute right is revoked from `public`, `anon` and `authenticated`.
 
-**Not done by this migration: photos.** The `post-photos` bucket keeps the photo files of expired
-posts. Removing a file is a Storage API call, and this migration does not make one. Until a cleanup
-runs (an open item), those files stay in the bucket, private and unlinked from any post. Deleting a
-post by hand (member or Ghost) removes its photo at the same time.
+**Photos** are removed by the photo cleanup below, which runs after the purge each day.
+
+## Photo cleanup
+
+Removing a file is a Storage API call, which the database cannot make. So the photo files of deleted
+posts are handled in two steps.
+
+1. **Queue (database).** Migration `20261216120000_photo_cleanup.sql` adds the table
+   `photo_removals(path)`. An after-delete trigger on `posts` writes each deleted post's `photo_path`
+   into it. Every way a post goes is covered: a member deletes it, the Ghost deletes it, the nightly
+   purge removes it, or its author's account is deleted (the posts cascade). Nobody can read or write
+   the table through the API; only the service role can.
+2. **Remove (Edge Function).** `supabase/functions/cleanup-photos` runs once a day. It removes the
+   queued files from the `post-photos` bucket, then forgets their queue rows. It works in batches of 500, removed in groups of 100, oldest first. A file that cannot be removed stays queued and is tried again the next day. A missing file is
+   not an error.
+
+**Schedule:** `.github/workflows/photo-cleanup.yml` calls the function every day at 03:47 UTC (09:17
+IST). The call carries the shared secret in the `x-cleanup-secret` header. The function refuses every
+call when no secret is set, and compares the secret in constant time. It is deployed with
+`--no-verify-jwt`, because the workflow has no user session.
+
+**Free plan:** Supabase Edge Functions are included in the free plan (500,000 invocations a month).
+One call a day is far below that.
+
+**Setup (owner, once):**
+
+```sh
+npm run supabase -- db push --remote --dry-run            # lists the queue migration, changes nothing
+npm run supabase -- db push --remote                      # applies it
+npm run supabase -- secrets set CLEANUP_SECRET=<a long random value> --project-ref <project-ref>
+npm run supabase -- functions deploy cleanup-photos --no-verify-jwt --project-ref <project-ref>
+```
+
+Then add the same value as the GitHub repository secret `CLEANUP_SECRET` (and `SUPABASE_URL`, which
+the keep-alive workflow already uses). Run the workflow once by hand (`workflow_dispatch`) and check
+that it answers `{"removed":...}`.
+
+**Not covered:** photos of posts deleted before this migration was applied were never queued, so no
+one removes them. The bucket can hold those orphans. Finding them means comparing the bucket with the
+`posts` table once, which is a separate, one-off job.
+
+**Checking it:** as the owner, in the SQL editor, `select count(*) from public.photo_removals;` should
+fall back to zero after a run. Anything left is queued for the next day.
 
 **What the rule changes:** a streak can only count back to the oldest week still kept, so a run
 longer than a year restarts its count at the oldest kept week. No score or target changes.

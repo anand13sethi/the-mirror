@@ -26,6 +26,9 @@ export function fakeRatingsService({ summaries = {}, pending = [] }: Data = {}) 
     getSummary: vi.fn<RatingsService['getSummary']>(({ postId }) =>
       Promise.resolve(summaries[postId] ?? emptyRatingSummary(postId)),
     ),
+    getSummaries: vi.fn<RatingsService['getSummaries']>(({ postIds }) =>
+      Promise.resolve(postIds.map((postId) => summaries[postId] ?? emptyRatingSummary(postId))),
+    ),
     ratePost: vi.fn<RatingsService['ratePost']>(() => Promise.resolve()),
     listPending: vi.fn<RatingsService['listPending']>(() => Promise.resolve(pending)),
   }
