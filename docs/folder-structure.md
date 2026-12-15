@@ -50,12 +50,18 @@ wireframe, icon PNGs and `package-lock.json` left out for readability), then ann
 │   │   │   ├── hooks/             auth-context.ts, use-auth.ts
 │   │   │   ├── services/          the ONLY code here that may import Supabase
 │   │   │   └── types/             AuthUser, AuthStatus, AuthChangeEvent, ...
-│   │   └── access/                who may see the group (membership gate, admin check)
-│   │       ├── index.ts           PUBLIC ENTRY: RequireAccess, RequireAdmin, useAccess, types
-│   │       ├── components/        RequireAccess, RequireAdmin, WaitingForApproval
-│   │       ├── hooks/             use-access.ts (TanStack Query), access-service-context.ts
-│   │       ├── services/          calls the is_member() and is_admin() functions
-│   │       └── types/             Access
+│   │   ├── access/                who may see the group (membership gate, admin check)
+│   │   │   ├── index.ts           PUBLIC ENTRY: RequireAccess, RequireAdmin, useAccess, types
+│   │   │   ├── components/        RequireAccess, RequireAdmin, WaitingForApproval
+│   │   │   ├── hooks/             use-access.ts (TanStack Query), access-service-context.ts
+│   │   │   ├── services/          calls the is_member() and is_admin() functions
+│   │   │   └── types/             Access
+│   │   └── membership/            proposals and votes (the Home card)
+│   │       ├── index.ts           PUBLIC ENTRY: MembershipCard, MembershipServiceContext, types
+│   │       ├── components/        MembershipCard, WaitingList, ProposalList, MemberList
+│   │       ├── hooks/             use-membership.ts (TanStack Query), membership-service-context.ts
+│   │       ├── services/          the RPCs: waiting_accounts, propose_member, vote_on_proposal, ...
+│   │       └── types/             WaitingAccount, Proposal, MembershipAction
 │   ├── components/                shared UI, no business logic
 │   │   ├── ui/                    shadcn-style primitives (button, card, input, ...) and the Toaster
 │   │   ├── common/                states (loading, empty, error), FormField, OfflineBanner, ...
@@ -72,8 +78,8 @@ wireframe, icon PNGs and `package-lock.json` left out for readability), then ann
 │   ├── styles/globals.css         Tailwind import, design tokens, base styles
 │   └── test/                      setup.ts, TestProviders.tsx, fake-auth-service.ts, fake-access-service.ts
 ├── supabase/                      config.jsonc, README.md, .gitignore
-│   ├── migrations/                the schema: 20261215120000_core_schema.sql (+ .gitkeep)
-│   └── tests/                     RLS tests on PGlite: supabase-shim.sql, harness.mjs, rls.test.mjs
+│   ├── migrations/                the schema: 20261215120000_core_schema.sql, 20261215150000_membership_votes.sql (+ .gitkeep)
+│   └── tests/                     RLS tests on PGlite: supabase-shim.sql, harness.mjs, rls.test.mjs, membership.test.mjs
 ├── README.md                      project overview, setup, scripts table, docs index
 ├── index.html                     HTML shell (icons, theme colour; the manifest link is injected at build)
 ├── vite.config.ts                 plugins, secret guard, vendor chunk, PWA config, Vitest config

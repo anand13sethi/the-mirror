@@ -48,6 +48,7 @@ yet ([verification.md](verification.md)). Pull request numbers refer to the squa
 | D-32 | Documentation checks in CI                                           | Process    |
 | D-33 | Product decisions recorded (15 Dec 2026)                             | Product    |
 | D-34 | Database foundation: single group, RLS, no-edit check-ins            | Database   |
+| D-35 | Membership by proposal and vote                                      | Database   |
 
 ## Decision log
 
@@ -460,6 +461,48 @@ yet ([verification.md](verification.md)). Pull request numbers refer to the squa
 - **Status.** Accepted; applied to the hosted project on 15 Dec 2026 (post-apply checks matched), the rest
   not verified live ([database.md](database.md#not-verified)). **Reference.** PR #11, #12;
   [database.md](database.md).
+
+### D-35 Membership by proposal and vote
+
+- **Context.** [D-33](#d-33-product-decisions-recorded-15-dec-2026) and the same-day decisions fix the join
+  flow: a person signs up and waits, a member proposes them, members vote, and the Ghost can also admit
+  directly. The owner decided the details below; two things were not decided and are marked as judgement calls.
+- **Decision.** Migration `supabase/migrations/20261215150000_membership_votes.sql`
+  ([database.md](database.md#membership-by-proposal-and-vote)):
+  - Tables `membership_proposals` (readable by members and the Ghost, no client writes) and
+    `proposal_votes` (no client access at all). Every change goes through `security definer` functions:
+    `waiting_accounts()`, `propose_member()`, `vote_on_proposal()` and `membership_proposal_list()`.
+  - **Individual votes are secret.** No client, member or Ghost, can read who voted how: `proposal_votes`
+    has no `select` privilege and no policy. Members and the Ghost see only the yes and no counts, and a
+    member also sees their own vote. This is our reading of "a vote"; the owner can revisit it (for
+    example to make votes visible) with a new migration that grants read on `proposal_votes`.
+  - If the candidate becomes an admin while a proposal is open, the next vote closes the proposal as
+    rejected (no membership, no error), so it cannot stay stuck as pending.
+  - A member proposes a waiting account (a profile with no membership that is not an admin) by picking its
+    display name. Members see names and the time each account signed up, never emails. The owner chose
+    showing the signup time so members can spot unfamiliar sign-ups. Only current members vote, one vote each. The Ghost does
+    not vote and keeps `admin_admit_member` and `admin_remove_member`.
+  - The vote function locks the proposal, decides in the same transaction, and inserts the membership when
+    approved, so nobody is admitted twice.
+  - **Judgement call 1: a vote can be changed until the proposal is decided.** The owner did not say whether
+    votes are final. Changing is allowed while pending, because a member may learn something new; after the
+    decision nothing changes.
+  - **Judgement call 2: the exact rule.** Approved when `yes * 2 > members`; rejected when
+    `no * 2 >= members`, with `members` the current member count and only current members' votes counted.
+    The owner fixed "more than half yes admits"; the rejection side and the tie handling are ours. With two
+    members, one no rejects, because yes can no longer win. With one member, that member's vote decides.
+  - The Home card replaces the placeholder: waiting names with Propose (members) or Admit (the Ghost),
+    proposals with yes and no counts and the caller's vote, recent decisions, and for the Ghost a member list
+    with Remove (asks to confirm).
+- **Consequences.**
+  - A rejected person can be proposed again; only one proposal per person can be open at a time.
+  - Admitting someone by any route closes their pending proposal (a trigger).
+  - Removing a member can change the counts of open proposals; they are re-checked on the next vote.
+  - The migration is not applied to the hosted project yet; the owner applies it.
+  - No notification for a new proposal yet (a later step, see [product-notes.md](product-notes.md#decisions-15-dec-2026-before-the-database)).
+- **Status.** Accepted; tested on PGlite and with fake services in the UI, not applied to the hosted
+  project and not verified live. **Reference.** [database.md](database.md#membership-by-proposal-and-vote),
+  [product-notes.md](product-notes.md#membership).
 
 ## Known limitations
 

@@ -1,4 +1,4 @@
-// Database types for supabase/migrations/20261215120000_core_schema.sql, written by hand in the exact
+// Database types for supabase/migrations (the core schema and membership votes), written by hand in the exact
 // shape `supabase gen types typescript` produces. `npm run db:types` regenerates this file from the
 // hosted database and can replace it without any change to the app (see docs/environment-setup.md).
 
@@ -140,6 +140,51 @@ export type Database = {
           },
         ]
       }
+      membership_proposals: {
+        Row: {
+          admitted_directly: boolean
+          candidate_id: string
+          created_at: string
+          decided_at: string | null
+          id: string
+          proposed_by: string | null
+          status: string
+        }
+        Insert: {
+          admitted_directly?: boolean
+          candidate_id: string
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          proposed_by?: string | null
+          status?: string
+        }
+        Update: {
+          admitted_directly?: boolean
+          candidate_id?: string
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          proposed_by?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'membership_proposals_candidate_id_fkey'
+            columns: ['candidate_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'membership_proposals_proposed_by_fkey'
+            columns: ['proposed_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       memberships: {
         Row: {
           admitted_by: string | null
@@ -242,6 +287,42 @@ export type Database = {
         }
         Relationships: []
       }
+      proposal_votes: {
+        Row: {
+          proposal_id: string
+          updated_at: string
+          vote: boolean
+          voter_id: string
+        }
+        Insert: {
+          proposal_id: string
+          updated_at?: string
+          vote: boolean
+          voter_id: string
+        }
+        Update: {
+          proposal_id?: string
+          updated_at?: string
+          vote?: boolean
+          voter_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'proposal_votes_proposal_id_fkey'
+            columns: ['proposal_id']
+            isOneToOne: false
+            referencedRelation: 'membership_proposals'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'proposal_votes_voter_id_fkey'
+            columns: ['voter_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       reactions: {
         Row: {
           created_at: string
@@ -310,6 +391,38 @@ export type Database = {
       keep_alive: {
         Args: never
         Returns: string
+      }
+      membership_proposal_list: {
+        Args: never
+        Returns: {
+          admitted_directly: boolean
+          candidate_name: string
+          created_at: string
+          decided_at: string | null
+          id: string
+          my_vote: boolean | null
+          no_count: number
+          proposer_name: string | null
+          status: string
+          yes_count: number
+        }[]
+      }
+      propose_member: {
+        Args: { candidate: string }
+        Returns: string
+      }
+      vote_on_proposal: {
+        Args: { proposal: string; yes: boolean }
+        Returns: string
+      }
+      waiting_accounts: {
+        Args: never
+        Returns: {
+          created_at: string
+          display_name: string
+          has_pending_proposal: boolean
+          id: string
+        }[]
       }
       week_start: {
         Args: { d: string }
