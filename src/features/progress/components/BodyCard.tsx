@@ -32,8 +32,11 @@ export function BodyCard({ rows, weekStart }: BodyCardProps) {
         </div>
       </CardHeader>
 
-      <div className="grid gap-5">
-        <section className="grid gap-2" aria-label="Latest weekly check-in">
+      <div className="grid divide-y divide-border">
+        <section
+          className="grid gap-2 py-3 first:pt-0 last:pb-0"
+          aria-label="Latest weekly check-in"
+        >
           <h3 className="text-[13px]">
             {latest
               ? `Latest weekly, week of ${formatShortDay(latest.weekStart)}`
@@ -42,7 +45,7 @@ export function BodyCard({ rows, weekStart }: BodyCardProps) {
           {latest ? <Measures row={latest} /> : <p className="subtitle">No weekly check-in yet.</p>}
         </section>
 
-        <section className="grid gap-2" aria-label="Baseline">
+        <section className="grid gap-2 py-3 first:pt-0 last:pb-0" aria-label="Baseline">
           <h3 className="text-[13px]">Baseline</h3>
           {baseline ? (
             <Measures row={baseline} />
@@ -62,7 +65,7 @@ export function BodyCard({ rows, weekStart }: BodyCardProps) {
           )}
         </section>
 
-        <section className="grid gap-3" aria-label="This week">
+        <section className="grid gap-3 py-3 first:pt-0 last:pb-0" aria-label="This week">
           <h3 className="text-[13px]">This week</h3>
           {thisWeek ? (
             <div>

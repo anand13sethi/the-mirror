@@ -97,6 +97,17 @@ describe('app shell routes', () => {
     ).toBeInTheDocument()
   })
 
+  it('/home has an Update pill in the page header that opens the composer', async () => {
+    const { router } = renderAt('/home')
+    await screen.findByRole('heading', { level: 1, name: /^Good / })
+    // Scoped to <main>: the sidebar and bottom nav also link to /update.
+    const pill = within(screen.getByRole('main')).getByRole('link', { name: 'Update' })
+    expect(pill).toHaveAttribute('href', '/update')
+    act(() => pill.click())
+    expect(await screen.findByRole('heading', { level: 1, name: 'Update' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/update')
+  })
+
   it('/home shows the Leaderboard, Week summary, Membership and Feed with no data in them', async () => {
     renderAt('/home')
     await screen.findByRole('heading', { level: 1, name: /^Good / })

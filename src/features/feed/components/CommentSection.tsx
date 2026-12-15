@@ -89,7 +89,7 @@ function CommentForm({ postId }: { postId: string }) {
           className="min-w-0 flex-1"
           {...register('body')}
         />
-        <SubmitButton pending={isSubmitting} pendingLabel="Sending…" size="sm">
+        <SubmitButton pending={isSubmitting} pendingLabel="Sending…" className="shrink-0">
           Comment
         </SubmitButton>
       </div>

@@ -1,15 +1,17 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { AccessServiceContext, type AccessService } from '@/features/access'
 import { AuthProvider, type AuthService } from '@/features/auth'
 import { ComposerServiceContext, type ComposerService } from '@/features/composer'
 import { FeedServiceContext, type FeedService } from '@/features/feed'
 import { MembershipServiceContext, type MembershipService } from '@/features/membership'
+import { NotificationServiceContext, type NotificationService } from '@/features/notifications'
 import { RatingsServiceContext, type RatingsService } from '@/features/ratings'
 import { fakeAccessService } from '@/test/fake-access-service'
 import { fakeComposerService } from '@/test/fake-composer-service'
 import { fakeFeedService } from '@/test/fake-feed-service'
 import { fakeMembershipService } from '@/test/fake-membership-service'
+import { fakeNotificationService } from '@/test/fake-notification-service'
 import { fakeRatingsService } from '@/test/fake-ratings-service'
 
 type Props = {
@@ -28,6 +30,8 @@ type Props = {
   composerService?: ComposerService
   /** Defaults to one with no ratings and nothing pending. */
   ratingsService?: RatingsService
+  /** Defaults to one with no notifications and both preferences on. */
+  notificationService?: NotificationService
 }
 
 const DEFAULT_ACCESS_SERVICE = fakeAccessService()
@@ -47,7 +51,10 @@ export function TestProviders({
   feedService = DEFAULT_FEED_SERVICE,
   composerService = DEFAULT_COMPOSER_SERVICE,
   ratingsService = DEFAULT_RATINGS_SERVICE,
+  notificationService,
 }: Props) {
+  // One fresh fake per render tree, so notification state and call counts never carry between tests.
+  const [fallbackNotificationService] = useState(() => fakeNotificationService())
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider service={service} isConfigured={isConfigured}>
@@ -55,7 +62,13 @@ export function TestProviders({
           <MembershipServiceContext value={membershipService}>
             <FeedServiceContext value={feedService}>
               <ComposerServiceContext value={composerService}>
-                <RatingsServiceContext value={ratingsService}>{children}</RatingsServiceContext>
+                <RatingsServiceContext value={ratingsService}>
+                  <NotificationServiceContext
+                    value={notificationService ?? fallbackNotificationService}
+                  >
+                    {children}
+                  </NotificationServiceContext>
+                </RatingsServiceContext>
               </ComposerServiceContext>
             </FeedServiceContext>
           </MembershipServiceContext>

@@ -37,7 +37,7 @@ export function PostCard({
   const canDelete = post.kind !== 'checkin' && post.authorId === userId
 
   return (
-    <li className="grid gap-3 rounded-lg border border-border p-[14px]">
+    <li className="grid gap-3 rounded-[15px] border border-border p-[14px] sm:rounded-xl">
       <div className="flex items-center gap-3">
         <Avatar name={authorName} />
         <div className="min-w-0 flex-1">
@@ -73,7 +73,7 @@ export function PostCard({
         onToggle={onReact}
       />
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Button
           type="button"
           size="sm"
@@ -86,7 +86,7 @@ export function PostCard({
 
         {canDelete &&
           (confirmingDelete ? (
-            <span className="flex items-center gap-2">
+            <span className="flex basis-full flex-wrap items-center justify-end gap-2">
               <span className="text-[12px] font-semibold">Delete this post?</span>
               <Button
                 type="button"

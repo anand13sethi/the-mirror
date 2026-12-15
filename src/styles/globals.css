@@ -19,19 +19,19 @@
   --secondary: #f0f1f3;
   --secondary-foreground: #17191f;
   --muted: #f0f1f3;
-  --muted-foreground: #777d89;
+  --muted-foreground: #686e79;
   --accent: #e9eaff;
-  --accent-foreground: #5a60c7;
-  --destructive: #bd4545;
+  --accent-foreground: #5459c2;
+  --destructive: #a83838;
   --destructive-foreground: #ffffff;
   --border: #e4e6ea;
-  --input: #e4e6ea;
+  --input: #8f949f;
   --ring: #5b63e6;
 
   /* Status colours (wireframe --good / --warn) with the soft pill backgrounds. */
-  --success: #16845b;
+  --success: #11734e;
   --success-soft: #e6f5ee;
-  --warning: #a56818;
+  --warning: #8a570f;
   --warning-soft: #fff2df;
   /* The wireframe has no soft red; this one is derived from --destructive. */
   --destructive-soft: #fbeaea;
@@ -85,7 +85,7 @@
 }
 
 /* BottomNav is hidden from the `sm` breakpoint (641px) up, so toasts drop back to the corner gap. */
-@media (min-width: 640px) {
+@media (min-width: 641px) {
   :root {
     --toast-offset-bottom: 24px;
   }

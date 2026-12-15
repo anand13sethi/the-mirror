@@ -1,6 +1,8 @@
-import { CalendarDays, Trophy } from 'lucide-react'
+import { CalendarDays, Plus, Trophy } from 'lucide-react'
+import { Link } from 'react-router'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { useAuth } from '@/features/auth'
 import { Feed } from '@/features/feed'
@@ -30,9 +32,18 @@ export function Component() {
   return (
     <>
       <PageHeader
+        className="flex-col items-start sm:flex-row"
         eyebrow={`${today(now)} · Your group`}
         title={`${greeting(now.getHours())}${firstName ? `, ${firstName}` : ''}.`}
-        subtitle="A little progress beats another elaborate excuse."
+        subtitle="See this week's group activity and membership updates."
+        actions={
+          <Button asChild className="mt-2 rounded-full px-4 sm:mt-0">
+            <Link to="/update">
+              <Plus aria-hidden="true" className="size-4" />
+              Update
+            </Link>
+          </Button>
+        }
       />
       {/* Top row: the leaderboard next to the weekly summary, stacked on phones. The membership
           card sits under the leaderboard. The leaderboard and week summary are placeholders: no numbers,
@@ -46,9 +57,10 @@ export function Component() {
             description="The weekly ranking will show here."
           />
         </Card>
-        <Card className="md:row-span-2">
+        <Card className="md:row-span-2 md:flex md:items-center">
           <EmptyState
             as="h2"
+            className="w-full"
             icon={CalendarDays}
             title="Week summary"
             description="The weekly report will show here."
