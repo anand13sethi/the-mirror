@@ -433,7 +433,9 @@ yet ([verification.md](verification.md)). Pull request numbers refer to the squa
   - **Check-ins reach the feed by trigger.** Saving a daily check-in creates its `checkin` post.
   - **Profiles table, no email.** A trigger on `auth.users` creates the profile from the trimmed
     display-name metadata, else the literal "Member" (never the email, because every member can read it;
-    the app's in-memory fallback, shown only to the user, still uses the email prefix)
+    the app's in-memory fallback, shown only to the user, still uses the email prefix). Accounts that
+    already exist when the migration is applied get their profile from a backfill in the same
+    migration, with the same name rule
     ([O-06](#o-06-profiles-table-as-the-source-of-truth-for-the-display-name)). Text is trimmed with a
     regexp-based `clean_text()` that also removes Unicode spaces and zero-width characters.
   - **Private `post-photos` bucket** (5 MB, jpeg, png, webp) with objects under `<user id>/`.

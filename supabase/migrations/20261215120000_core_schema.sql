@@ -224,6 +224,35 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
+-- Backfill: the trigger above only sees accounts created after it exists. Accounts that were already
+-- in auth.users when this migration is applied get their profile here, with the same name rule as
+-- handle_new_user() (trimmed display_name metadata, cut to 40, else the literal "Member", never the
+-- email). It does not depend on the trigger, skips accounts that already have a profile, and is safe
+-- to run again. supabase/tests/backfill.test.mjs extracts this statement by its two marker lines.
+-- backfill-profiles:begin
+insert into public.profiles (id, display_name)
+select
+  u.id,
+  coalesce(
+    nullif(
+      public.clean_text(left(coalesce(
+        public.clean_text(
+          case
+            when jsonb_typeof(u.raw_user_meta_data -> 'display_name') = 'string'
+              then u.raw_user_meta_data ->> 'display_name'
+          end
+        ),
+        ''
+      ), 40)),
+      ''
+    ),
+    'Member'
+  )
+from auth.users u
+where not exists (select 1 from public.profiles p where p.id = u.id)
+on conflict (id) do nothing;
+-- backfill-profiles:end
+
 -- The Ghost only administers: an account cannot be both an admin and a member.
 create function public.prevent_admin_member()
 returns trigger

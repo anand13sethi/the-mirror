@@ -21,7 +21,7 @@ rule stops an account from being both.
 
 | Table            | One row is                                | Notes                                                                                                                                                      |
 | ---------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `profiles`       | a person (one per auth user)              | `display_name` (1 to 40 characters, trimmed). **No email column**: email stays in `auth.users`. Created by a trigger on `auth.users`.                      |
+| `profiles`       | a person (one per auth user)              | `display_name` (1 to 40 characters, trimmed). **No email column**: email stays in `auth.users`. Created by a trigger on `auth.users`, plus a backfill.     |
 | `app_admins`     | a Ghost account                           | Written only by the owner with SQL. No client privileges at all.                                                                                           |
 | `memberships`    | a member of the single group              | `joined_at`, and `admitted_by` (the admin who admitted them, if any). Written only through the admin functions below.                                      |
 | `posts`          | a feed item                               | `kind` is `update`, `showing_off` or `checkin`. Category, photo and text rules are table constraints. Never edited.                                        |
@@ -105,6 +105,12 @@ functions and have no client privileges.
 `display_name` from the sign-up metadata when that is a non-blank string, and otherwise the literal
 "Member". It also cuts the name to 40 characters, so an over-long value can never make sign-up fail.
 
+The trigger only fires for accounts created after the migration. Accounts that already exist in
+`auth.users` when the migration is applied (for example the owner's test accounts) get their profile
+from a backfill statement in the same migration, right after the trigger. It applies the same name
+rule, skips any account that already has a profile, and does not depend on the trigger. Memberships,
+check-ins, and the Ghost admitting a member all need a profile, so this matters for those accounts.
+
 This differs on purpose from `toAuthUser` in `src/features/auth/services/supabase-auth-service.ts`,
 which falls back to the email's local part. That in-memory fallback is shown only to the signed-in
 user themselves, while a profile is visible to every member, so the database never puts any part of
@@ -143,7 +149,9 @@ try to apply it again (and fail, because it is not idempotent).
    `supabase/migrations/20261215120000_core_schema.sql` and run it once. Use this for every later
    migration too, in file order.
 
-Do not run the same migration twice (it is not idempotent).
+Do not run the same migration twice (it is not idempotent). Applying it once is enough for existing
+accounts: the profile backfill in the file creates a profile for every account already in
+`auth.users` that has none.
 
 ### Check it worked
 
@@ -245,7 +253,7 @@ schema with `buckets`, `objects` and `foldername()`, and the default privileges 
 tables and functions). Every migration file is then loaded unchanged. Each test runs SQL as a user
 with `set local role authenticated` plus `request.jwt.claims`, the way PostgREST does.
 
-**Covered:** the profile trigger and its fallbacks (including the "Member" fallback and Unicode trimming); blank text made of tabs, no-break spaces or zero-width characters; a non-member seeing only their own profile; member
+**Covered:** the profile trigger and its fallbacks (including the "Member" fallback and Unicode trimming); the profile backfill for accounts that existed before the migration (`supabase/tests/backfill.test.mjs`: seeds `auth.users` first, then runs the migration file cut at the backfill statement; name used, "Member" fallback, existing profile untouched, no email, second run changes nothing); blank text made of tabs, no-break spaces or zero-width characters; a non-member seeing only their own profile; member
 and admin reads; inserting as someone else; check-ins for today only, once a day, never edited, with a
 matching post; body check-ins (join and weekly uniqueness, current week only, ranges); post kind,
 category, photo and length constraints; no edits to posts, check-ins, comments or reactions; deletes
