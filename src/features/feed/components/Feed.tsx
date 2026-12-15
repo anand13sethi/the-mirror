@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { canEnter, useAccess } from '@/features/access'
 import { useAuth } from '@/features/auth'
+import { PendingRatings } from '@/features/ratings'
 import { toAppError } from '@/lib/errors'
 import { useFeedActions, useFeedPosts } from '../hooks/use-feed'
 import type { FeedPage, FeedPost } from '../types'
@@ -89,6 +90,7 @@ export function Feed({ className }: FeedProps) {
         <CardTitle>{TITLE}</CardTitle>
       </CardHeader>
       <div className="grid gap-4">
+        <PendingRatings enabled={role.isMember} />
         {actionError && <FormAlert message={toAppError(actionError).message} />}
         {list.length === 0 ? (
           <EmptyState

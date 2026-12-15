@@ -128,6 +128,18 @@ which falls back to the email's local part. That in-memory fallback is shown onl
 user themselves, while a profile is visible to every member, so the database never puts any part of
 an email in it.
 
+## Peer ratings (`post_ratings`)
+
+Migration `20261215190000_peer_ratings.sql`. Members rate Showing Off posts in three categories (Face & Skin, Hair, Presentation), each from 1 to 5. Individual ratings are readable only through functions, and every rating is attributed by name.
+
+- **Table `post_ratings`:** one row per post and rater, with the three scores. RLS is on and there are no policies; clients have no table privileges at all.
+- **Trigger guard:** rejects a rating on a post that is not Showing Off, a rating by the post's author, and a rating by a non-member. This holds for inserts and updates.
+- **`rate_post(post, face_skin, hair, presentation)`:** member only; upserts the caller's own rating. Raters may change their rating at any time (judgement call).
+- **`post_ratings_for(post_ids)`:** member or admin; one row per post with counts, category and overall averages, the caller's own scores, and the attributed rater list. Former members' ratings are not counted or shown.
+- **`pending_ratings(limit)`:** member only; up to 50 Showing Off posts the caller has not rated and did not write, newest first.
+
+Every function is security definer with an empty `search_path`, and is revoked from `public` and `anon`.
+
 ## Storage: `post-photos`
 
 A **private** bucket with a 5 MB file limit and the types `image/jpeg`, `image/png` and `image/webp`.

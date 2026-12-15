@@ -1,4 +1,4 @@
-// Database types for supabase/migrations (the core schema and membership votes), written by hand in the exact
+// Database types for supabase/migrations (the core schema, membership votes and peer ratings), written by hand in the exact
 // shape `supabase gen types typescript` produces. `npm run db:types` regenerates this file from the
 // hosted database and can replace it without any change to the app (see docs/environment-setup.md).
 
@@ -433,6 +433,51 @@ export type Database = {
           },
         ]
       }
+      post_ratings: {
+        Row: {
+          created_at: string
+          face_skin: number
+          hair: number
+          post_id: string
+          presentation: number
+          rater_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          face_skin: number
+          hair: number
+          post_id: string
+          presentation: number
+          rater_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          face_skin?: number
+          hair?: number
+          post_id?: string
+          presentation?: number
+          rater_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'post_ratings_post_id_fkey'
+            columns: ['post_id']
+            isOneToOne: false
+            referencedRelation: 'posts'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'post_ratings_rater_id_fkey'
+            columns: ['rater_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -529,6 +574,34 @@ export type Database = {
       wants_notification: {
         Args: { recipient: string; category: string }
         Returns: boolean
+      }
+      pending_ratings: {
+        Args: { p_limit?: number }
+        Returns: {
+          author_name: string
+          created_at: string
+          post_id: string
+        }[]
+      }
+      post_ratings_for: {
+        Args: { p_post_ids: string[] }
+        Returns: {
+          average_face_skin: number | null
+          average_hair: number | null
+          average_presentation: number | null
+          member_count: number
+          my_face_skin: number | null
+          my_hair: number | null
+          my_presentation: number | null
+          overall: number | null
+          post_id: string
+          rated_count: number
+          raters: Json
+        }[]
+      }
+      rate_post: {
+        Args: { p_face_skin: number; p_hair: number; p_post: string; p_presentation: number }
+        Returns: undefined
       }
     }
     Enums: {
