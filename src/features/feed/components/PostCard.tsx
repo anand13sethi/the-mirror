@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { RatingPanel } from '@/features/ratings'
 import { formatPostTime } from '../format'
 import { postCategoryLabel } from '../labels'
 import type { FeedPost, ReactionEmoji } from '../types'
@@ -122,6 +123,15 @@ export function PostCard({
             </Button>
           ))}
       </div>
+
+      {post.kind === 'showing_off' && (
+        <RatingPanel
+          postId={post.id}
+          authorId={post.authorId}
+          userId={userId}
+          canRate={canInteract}
+        />
+      )}
 
       {commentsOpen && <CommentSection postId={post.id} canComment={canInteract} />}
     </li>
