@@ -1,0 +1,238 @@
+import { focusManager, QueryClient } from '@tanstack/react-query'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it } from 'vitest'
+import { AppError } from '@/lib/errors'
+import { ADMIN, fakeAccessService, MEMBER, NON_MEMBER } from '@/test/fake-access-service'
+import { FakeAuthService, TEST_USER } from '@/test/fake-auth-service'
+import { fakeNotificationService } from '@/test/fake-notification-service'
+import { TestProviders } from '@/test/TestProviders'
+import { BELL_COPY, notificationCopy } from '../copy'
+import type { Notification } from '../types'
+import { NotificationBell } from './NotificationBell'
+
+const UNREAD_REACTION: Notification = {
+  id: 'n1',
+  kind: 'reaction',
+  subjectId: 'post-1',
+  actorName: 'Bob',
+  createdAt: '2026-12-15T10:00:00Z',
+  readAt: null,
+}
+const UNREAD_REMINDER: Notification = {
+  id: 'n2',
+  kind: 'checkin_reminder',
+  subjectId: null,
+  actorName: null,
+  createdAt: '2026-12-15T16:30:00Z',
+  readAt: null,
+}
+const READ_COMMENT: Notification = {
+  id: 'n3',
+  kind: 'comment',
+  subjectId: 'post-1',
+  actorName: 'Cara',
+  createdAt: '2026-12-14T09:00:00Z',
+  readAt: '2026-12-14T10:00:00Z',
+}
+const ALL = [UNREAD_REACTION, UNREAD_REMINDER, READ_COMMENT]
+
+type Options = {
+  access?: typeof MEMBER
+  isConfigured?: boolean
+}
+
+function renderBell(
+  service = fakeNotificationService({ notifications: ALL }),
+  { access = MEMBER, isConfigured = true }: Options = {},
+) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <TestProviders
+      service={new FakeAuthService(TEST_USER)}
+      queryClient={queryClient}
+      isConfigured={isConfigured}
+      accessService={fakeAccessService(access)}
+      notificationService={service}
+    >
+      <NotificationBell />
+    </TestProviders>,
+  )
+  return { service, queryClient }
+}
+
+/** The bell, once it has appeared (it waits for the signed-in member to be known). */
+const bell = (name: string | RegExp = /^Notifications/) => screen.findByRole('button', { name })
+
+afterEach(() => {
+  focusManager.setFocused(undefined)
+})
+
+describe('NotificationBell: the unread count', () => {
+  it('puts the unread count in its accessible name and on the badge', async () => {
+    renderBell()
+    const button = await bell('Notifications, 2 unread')
+    expect(button).toHaveTextContent('2')
+  })
+
+  it('has no count when nothing is unread', async () => {
+    renderBell(fakeNotificationService({ notifications: [READ_COMMENT] }))
+    expect(await bell('Notifications')).toBeInTheDocument()
+  })
+
+  it('is at least 44 pixels square, so it is easy to tap', async () => {
+    renderBell()
+    expect(await bell()).toHaveClass('size-11')
+  })
+})
+
+describe('NotificationBell: the panel', () => {
+  it('opens a list with the copy from copy.ts, newest first, and marks unread rows', async () => {
+    renderBell()
+    const user = userEvent.setup()
+    await user.click(await bell('Notifications, 2 unread'))
+    const panel = await screen.findByRole('dialog', { name: BELL_COPY.title })
+    expect(within(panel).getByText(notificationCopy('reaction', 'Bob'))).toBeInTheDocument()
+    expect(within(panel).getByText(notificationCopy('checkin_reminder', null))).toBeInTheDocument()
+    expect(within(panel).getByText(notificationCopy('comment', 'Cara'))).toBeInTheDocument()
+    expect(within(panel).getAllByText(BELL_COPY.unread)).toHaveLength(2)
+    // The order is the service's order (the database sorts newest first); the panel keeps it.
+    const items = within(panel).getAllByRole('listitem')
+    expect(items[0]).toHaveTextContent(notificationCopy('reaction', 'Bob'))
+    expect(items[1]).toHaveTextContent(notificationCopy('checkin_reminder', null))
+  })
+
+  it('shows the empty line when there is nothing to see', async () => {
+    renderBell(fakeNotificationService())
+    const user = userEvent.setup()
+    await user.click(await bell())
+    expect(await screen.findByText(BELL_COPY.empty)).toBeInTheDocument()
+  })
+
+  it('marks everything read, and the count goes away', async () => {
+    const service = fakeNotificationService({ notifications: ALL })
+    renderBell(service)
+    const user = userEvent.setup()
+    await user.click(await bell('Notifications, 2 unread'))
+    const panel = await screen.findByRole('dialog', { name: BELL_COPY.title })
+    await user.click(within(panel).getByRole('button', { name: BELL_COPY.markAllRead }))
+    await waitFor(() => expect(service.markAllRead).toHaveBeenCalledTimes(1))
+    expect(await bell('Notifications')).toBeInTheDocument()
+    expect(within(panel).queryByText(BELL_COPY.unread)).not.toBeInTheDocument()
+  })
+
+  it('disables mark-all-read when nothing is unread', async () => {
+    renderBell(fakeNotificationService({ notifications: [READ_COMMENT] }))
+    const user = userEvent.setup()
+    await user.click(await bell())
+    const panel = await screen.findByRole('dialog', { name: BELL_COPY.title })
+    expect(within(panel).getByRole('button', { name: BELL_COPY.markAllRead })).toBeDisabled()
+  })
+
+  it('shows a safe message, never the server text, when marking read fails', async () => {
+    const service = fakeNotificationService({ notifications: ALL })
+    service.markAllRead.mockRejectedValueOnce(new Error('secret server detail'))
+    renderBell(service)
+    const user = userEvent.setup()
+    await user.click(await bell())
+    const panel = await screen.findByRole('dialog', { name: BELL_COPY.title })
+    await user.click(within(panel).getByRole('button', { name: BELL_COPY.markAllRead }))
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      'Something went wrong. Please try again.',
+    )
+    expect(document.body.textContent).not.toContain('secret server detail')
+  })
+
+  it('closes on Escape and gives focus back to the bell', async () => {
+    renderBell()
+    const user = userEvent.setup()
+    const button = await bell()
+    await user.click(button)
+    await screen.findByRole('dialog')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(button).toHaveFocus()
+  })
+
+  it('opens from the keyboard', async () => {
+    renderBell()
+    const user = userEvent.setup()
+    const button = await bell()
+    await user.tab()
+    expect(button).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('dialog', { name: BELL_COPY.title })).toBeInTheDocument()
+  })
+
+  it('reads the list again when the window regains focus', async () => {
+    const service = fakeNotificationService({ notifications: ALL })
+    renderBell(service)
+    await bell()
+    await waitFor(() => expect(service.countUnread).toHaveBeenCalledTimes(1))
+    focusManager.setFocused(false)
+    focusManager.setFocused(true)
+    await waitFor(() => expect(service.countUnread.mock.calls.length).toBeGreaterThanOrEqual(2))
+  })
+})
+
+describe('NotificationBell: failures', () => {
+  it('shows a safe message and retries a list that failed to load', async () => {
+    const service = fakeNotificationService({ notifications: ALL })
+    service.listNotifications.mockRejectedValueOnce(new Error('secret server detail'))
+    renderBell(service)
+    const user = userEvent.setup()
+    await user.click(await bell())
+    expect(await screen.findByRole('alert')).toHaveTextContent(BELL_COPY.loadFailed)
+    expect(document.body.textContent).not.toContain('secret server detail')
+    await user.click(screen.getByRole('button', { name: BELL_COPY.retry }))
+    expect(await screen.findByText(notificationCopy('reaction', 'Bob'))).toBeInTheDocument()
+  })
+
+  it('uses the network message when the connection is down', async () => {
+    const service = fakeNotificationService({ notifications: ALL })
+    service.listNotifications.mockRejectedValueOnce(new AppError('network'))
+    renderBell(service)
+    const user = userEvent.setup()
+    await user.click(await bell())
+    expect(await screen.findByText(/reach the server/)).toBeInTheDocument()
+  })
+})
+
+describe('NotificationBell: who sees it and what it reads', () => {
+  it('shows nothing to the Ghost, who is not a member', async () => {
+    const service = fakeNotificationService({ notifications: ALL })
+    const { queryClient } = renderBell(service, { access: ADMIN })
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(screen.queryByRole('button', { name: /^Notifications/ })).not.toBeInTheDocument()
+    expect(service.countUnread).not.toHaveBeenCalled()
+    expect(service.listNotifications).not.toHaveBeenCalled()
+  })
+
+  it('shows nothing to a signed-in person who is not a member', async () => {
+    const service = fakeNotificationService({ notifications: ALL })
+    const { queryClient } = renderBell(service, { access: NON_MEMBER })
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(screen.queryByRole('button', { name: /^Notifications/ })).not.toBeInTheDocument()
+    expect(service.countUnread).not.toHaveBeenCalled()
+  })
+
+  it('makes no calls at all when Supabase is not configured', async () => {
+    const service = fakeNotificationService({ notifications: ALL })
+    const { queryClient } = renderBell(service, { isConfigured: false })
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(screen.queryByRole('button', { name: /^Notifications/ })).not.toBeInTheDocument()
+    expect(service.countUnread).not.toHaveBeenCalled()
+    expect(service.listNotifications).not.toHaveBeenCalled()
+    expect(service.markAllRead).not.toHaveBeenCalled()
+    expect(service.getPreferences).not.toHaveBeenCalled()
+  })
+
+  it('never shows an email, even in the panel', async () => {
+    renderBell()
+    const user = userEvent.setup()
+    await user.click(await bell())
+    await screen.findByRole('dialog')
+    expect(document.body.textContent).not.toContain(TEST_USER.email)
+    expect(document.body.textContent).not.toContain('@')
+  })
+})

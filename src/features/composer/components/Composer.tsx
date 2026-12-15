@@ -21,6 +21,7 @@ import {
   isUpdateCategory,
 } from '@/features/feed'
 import { AppError, toAppError } from '@/lib/errors'
+import { cn } from '@/lib/utils'
 import {
   composerSchema,
   POST_BODY_MAX_LENGTH,
@@ -154,7 +155,7 @@ export function Composer() {
   const isShowingOff = kind === 'showing_off'
 
   return (
-    <Card>
+    <Card className="max-w-[720px]">
       <form
         noValidate
         onSubmit={(event) => void handleSubmit(onSubmit)(event)}
@@ -165,7 +166,11 @@ export function Composer() {
             <Button
               key={item.value}
               type="button"
-              variant={kind === item.value ? 'default' : 'secondary'}
+              variant="secondary"
+              className={cn(
+                kind === item.value &&
+                  'border-primary bg-accent text-accent-foreground shadow-none hover:bg-accent',
+              )}
               aria-pressed={kind === item.value}
               onClick={() => selectKind(item.value)}
             >

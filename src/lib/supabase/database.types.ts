@@ -377,6 +377,80 @@ export type Database = {
         }
         Relationships: []
       }
+      notification_preferences: {
+        Row: {
+          activity: boolean
+          nudges: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          activity?: boolean
+          nudges?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          activity?: boolean
+          nudges?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'notification_preferences_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: true
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          id: string
+          kind: string
+          read_at: string | null
+          recipient_id: string
+          subject_id: string | null
+        }
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          read_at?: string | null
+          recipient_id: string
+          subject_id?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          read_at?: string | null
+          recipient_id?: string
+          subject_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'notifications_actor_id_fkey'
+            columns: ['actor_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'notifications_recipient_id_fkey'
+            columns: ['recipient_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -507,6 +581,34 @@ export type Database = {
           weight_kg: number | null
           weight_overall_change_kg: number | null
         }[]
+      }
+      mark_notifications_read: {
+        Args: never
+        Returns: number
+      }
+      notification_list: {
+        Args: never
+        Returns: {
+          actor_id: string | null
+          actor_name: string | null
+          created_at: string
+          id: string
+          kind: string
+          read_at: string | null
+          subject_id: string | null
+        }[]
+      }
+      send_checkin_reminders: {
+        Args: never
+        Returns: number
+      }
+      send_weigh_in_reminders: {
+        Args: never
+        Returns: number
+      }
+      wants_notification: {
+        Args: { recipient: string; category: string }
+        Returns: boolean
       }
     }
     Enums: {

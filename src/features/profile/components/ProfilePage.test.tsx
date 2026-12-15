@@ -4,23 +4,28 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { AppError } from '@/lib/errors'
 import { FakeAuthService, TEST_USER } from '@/test/fake-auth-service'
+import { fakeNotificationService } from '@/test/fake-notification-service'
 import { fakeProfileService } from '@/test/fake-profile-service'
 import { TestProviders } from '@/test/TestProviders'
 import { ProfileServiceContext } from '../hooks/profile-service-context'
 import { ProfilePage } from './ProfilePage'
 
-function renderPage(service = fakeProfileService()) {
+function renderPage(
+  service = fakeProfileService(),
+  notificationService = fakeNotificationService(),
+) {
   render(
     <TestProviders
       service={new FakeAuthService(TEST_USER)}
       queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      notificationService={notificationService}
     >
       <ProfileServiceContext value={service}>
         <ProfilePage />
       </ProfileServiceContext>
     </TestProviders>,
   )
-  return { service }
+  return { service, notificationService }
 }
 
 /** The display name field, once the profile has loaded. */
@@ -102,16 +107,25 @@ describe('ProfilePage: display name', () => {
 })
 
 describe('ProfilePage: preferences, privacy and sign-out', () => {
-  it('shows the preferences as disabled, with the coming-soon note', async () => {
-    renderPage()
+  it('shows the two preferences on by default, and saves a change for the signed-in person', async () => {
+    const { notificationService } = renderPage()
     await nameField()
-    const activity = screen.getByRole('switch', { name: 'Activity notifications' })
+    const activity = await screen.findByRole('switch', { name: 'Activity notifications' })
     const nudges = screen.getByRole('switch', { name: 'Accountability nudges' })
-    expect(activity).toBeDisabled()
-    expect(nudges).toBeDisabled()
+    expect(activity).toBeEnabled()
+    expect(activity).toBeChecked()
+    expect(nudges).toBeChecked()
     expect(screen.getByText('Group posts and milestones')).toBeInTheDocument()
     expect(screen.getByText('Reminders for your commitments')).toBeInTheDocument()
-    expect(screen.getByText('Notifications are coming soon')).toBeInTheDocument()
+    expect(screen.queryByText('Notifications are coming soon')).not.toBeInTheDocument()
+
+    const user = userEvent.setup()
+    await user.click(nudges)
+    expect(await screen.findByText('Preferences saved.')).toBeInTheDocument()
+    expect(notificationService.savePreferences).toHaveBeenCalledWith(TEST_USER.id, {
+      activity: true,
+      nudges: false,
+    })
   })
 
   it('shows the privacy line', async () => {

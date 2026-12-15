@@ -76,11 +76,11 @@ export function DailyCheckinForm({ day, prefillWorkout, onCancel }: DailyCheckin
       <fieldset className="grid gap-2">
         <legend className="text-[13px] font-semibold">Did you work out today?</legend>
         <div className="flex gap-2">
-          <label className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-[14px] font-semibold has-[:checked]:border-primary has-[:checked]:bg-accent">
+          <label className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-[14px] font-semibold has-[:checked]:border-primary has-[:checked]:bg-accent">
             <input type="radio" value="yes" className="accent-primary" {...register('workout')} />
             Yes
           </label>
-          <label className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-[14px] font-semibold has-[:checked]:border-primary has-[:checked]:bg-accent">
+          <label className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-[14px] font-semibold has-[:checked]:border-primary has-[:checked]:bg-accent">
             <input type="radio" value="no" className="accent-primary" {...register('workout')} />
             No
           </label>

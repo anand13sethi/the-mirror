@@ -15,8 +15,8 @@ export function BottomNav() {
           to={to}
           className={({ isActive }) =>
             cn(
-              'grid min-w-[55px] justify-items-center gap-[3px] rounded-lg text-[10px] text-muted-foreground outline-offset-2 outline-ring focus-visible:outline-2 focus-visible:outline-solid',
-              isActive && 'font-extrabold text-primary',
+              'grid min-h-11 min-w-[55px] justify-items-center gap-[3px] rounded-lg px-2 py-1 text-[10px] text-muted-foreground outline-offset-2 outline-ring focus-visible:outline-2 focus-visible:outline-solid',
+              isActive && 'bg-accent font-extrabold text-accent-foreground',
             )
           }
         >

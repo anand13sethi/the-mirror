@@ -1,4 +1,7 @@
+import { Plus } from 'lucide-react'
+import { Link } from 'react-router'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth'
 import { Feed } from '@/features/feed'
 import { MembershipCard } from '@/features/membership'
@@ -28,9 +31,18 @@ export function Component() {
   return (
     <>
       <PageHeader
+        className="flex-col items-start sm:flex-row"
         eyebrow={`${today(now)} · Your group`}
         title={`${greeting(now.getHours())}${firstName ? `, ${firstName}` : ''}.`}
-        subtitle="A little progress beats another elaborate excuse."
+        subtitle="See this week's group activity and membership updates."
+        actions={
+          <Button asChild className="mt-2 rounded-full px-4 sm:mt-0">
+            <Link to="/update">
+              <Plus aria-hidden="true" className="size-4" />
+              Update
+            </Link>
+          </Button>
+        }
       />
       {/* Top row: the leaderboard next to the week summary, stacked on phones. The membership
           card sits under the leaderboard. Both report cards show the latest published week. */}

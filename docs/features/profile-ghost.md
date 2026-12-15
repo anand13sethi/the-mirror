@@ -12,10 +12,7 @@ For any member, the page shows:
   line breaks and invisible marks at either end are trimmed, the same way the database trims them,
   and characters are counted the way Postgres counts them. An empty name is refused in the form. A
   name the database rejects shows a clear message, and any other failure shows generic copy.
-- **Preferences.** Two toggles, **Activity notifications** ("Group posts and milestones") and
-  **Accountability nudges** ("Reminders for your commitments"). Both are disabled, with the note
-  "Notifications are coming soon". Nothing is stored yet, so nothing pretends to work. There is no
-  roast-frequency setting; the owner removed it.
+- **Preferences.** Two switches, **Activity notifications** ("Group posts and milestones") and **Accountability nudges** ("Reminders for your commitments"). Both are on by default and save for this member. They control the bell's notifications; see [notifications.md](notifications.md). There is no roast-frequency setting; the owner removed it. The card is not shown to the Ghost, who is not a member.
 - **Privacy.** "Your email and private account details are never displayed to group members."
 - **Session.** A sign-out button (the existing `SignOutButton`). Sign out ends the session on this
   device.
@@ -32,7 +29,7 @@ name. Email is not read, and no screen shows it.
 
 Not built:
 
-- Storing preferences, or sending any notification.
+- OS push notifications and email (the owner's decisions: push later, email never). See [notifications.md](notifications.md).
 - The Home greeting still uses the name given at sign-up (it comes from the sign-in account). A
   changed display name appears on the profile and in group lists, but not in that greeting.
 
@@ -80,7 +77,7 @@ Not built:
 
 - `src/features/profile/`: the display-name rules, the Supabase mapping (including the database's
   rejection and rows that do not match), and the page (save, empty and over-long names, rejection
-  copy, disabled preferences, privacy line, sign-out, no email on the page).
+  copy, the preference switches and their saved state, privacy line, sign-out, no email on the page).
 - `src/features/ghost/`: the Supabase mapping (no email is selected, a database refusal of an
   admission becomes safe copy), and the console (lists, confirmation before Remove, Admit and Delete,
   refreshed lists, safe error text, no email, nothing shown to a non-admin).
