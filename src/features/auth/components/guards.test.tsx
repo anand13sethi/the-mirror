@@ -16,7 +16,7 @@ function renderAt(path: string, service: FakeAuthService) {
         Component: RequireAuth,
         children: [
           { path: '/home', element: <h1>Home page</h1> },
-          { path: '/group', element: <h1>Group page</h1> },
+          { path: '/progress', element: <h1>Progress page</h1> },
           { path: '/ghost', element: <h1>Ghost page</h1> },
         ],
       },
@@ -43,19 +43,19 @@ const where = () => currentRouter.state.location.pathname + currentRouter.state.
 describe('RequireAuth', () => {
   it('shows a loading state, without redirecting, until the session is known', async () => {
     const service = new FakeAuthService(TEST_USER, false)
-    renderAt('/group', service)
+    renderAt('/progress', service)
     expect(await screen.findByRole('status')).toBeInTheDocument()
-    expect(where()).toBe('/group')
-    expect(screen.queryByRole('heading', { name: 'Group page' })).not.toBeInTheDocument()
+    expect(where()).toBe('/progress')
+    expect(screen.queryByRole('heading', { name: 'Progress page' })).not.toBeInTheDocument()
     act(() => service.emit('INITIAL', TEST_USER))
-    expect(await screen.findByRole('heading', { name: 'Group page' })).toBeInTheDocument()
-    expect(where()).toBe('/group')
+    expect(await screen.findByRole('heading', { name: 'Progress page' })).toBeInTheDocument()
+    expect(where()).toBe('/progress')
   })
 
   it('sends a signed-out visitor to /login and remembers where they were going', async () => {
-    renderAt('/group?tab=scores', new FakeAuthService(null))
+    renderAt('/progress?tab=scores', new FakeAuthService(null))
     expect(await screen.findByRole('heading', { name: 'Login page' })).toBeInTheDocument()
-    expect(where()).toBe('/login?next=%2Fgroup%3Ftab%3Dscores')
+    expect(where()).toBe('/login?next=%2Fprogress%3Ftab%3Dscores')
   })
 
   it('does not add next for /home', async () => {
@@ -72,11 +72,11 @@ describe('RequireAuth', () => {
 
   it('redirects to /login when the session ends', async () => {
     const service = new FakeAuthService(TEST_USER)
-    renderAt('/group', service)
-    await screen.findByRole('heading', { name: 'Group page' })
+    renderAt('/progress', service)
+    await screen.findByRole('heading', { name: 'Progress page' })
     act(() => service.emit('SIGNED_OUT', null))
     expect(await screen.findByRole('heading', { name: 'Login page' })).toBeInTheDocument()
-    expect(where()).toBe('/login?next=%2Fgroup')
+    expect(where()).toBe('/login?next=%2Fprogress')
   })
 })
 
@@ -102,9 +102,9 @@ describe('PublicOnly', () => {
   })
 
   it('sends a signed-in user to a safe next', async () => {
-    renderAt('/login?next=%2Fgroup%3Ftab%3Dscores', new FakeAuthService(TEST_USER))
-    expect(await screen.findByRole('heading', { name: 'Group page' })).toBeInTheDocument()
-    expect(where()).toBe('/group?tab=scores')
+    renderAt('/login?next=%2Fprogress%3Ftab%3Dscores', new FakeAuthService(TEST_USER))
+    expect(await screen.findByRole('heading', { name: 'Progress page' })).toBeInTheDocument()
+    expect(where()).toBe('/progress?tab=scores')
   })
 
   it.each([
@@ -121,9 +121,9 @@ describe('PublicOnly', () => {
 
   it('moves on as soon as sign-in succeeds', async () => {
     const service = new FakeAuthService(null)
-    renderAt('/login?next=%2Fgroup', service)
+    renderAt('/login?next=%2Fprogress', service)
     await screen.findByRole('heading', { name: 'Login page' })
     act(() => service.emit('SIGNED_IN', TEST_USER))
-    expect(await screen.findByRole('heading', { name: 'Group page' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Progress page' })).toBeInTheDocument()
   })
 })

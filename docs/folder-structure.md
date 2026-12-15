@@ -39,17 +39,23 @@ wireframe, icon PNGs and `package-lock.json` left out for readability), then ann
 │   │   ├── preload-error.ts       reload guard for failed lazy chunks
 │   │   └── pwa/                   pwa-controller.ts (pure, tested), register-pwa.ts (wiring)
 │   ├── routes/                    one lazy page module per route; each exports `Component`
-│   │   ├── home.tsx, progress.tsx, group.tsx, profile.tsx, ghost.tsx
+│   │   ├── home.tsx, progress.tsx, update.tsx, profile.tsx, ghost.tsx
 │   │   ├── login.tsx, register.tsx, not-found.tsx
 │   │   └── design.tsx             development-only component preview
 │   ├── features/                  vertical slices; one folder per feature
-│   │   └── auth/
-│   │       ├── index.ts           PUBLIC ENTRY: AuthProvider, guards, SignOutButton, useAuth, types
-│   │       ├── forms.ts           second public entry (lazy): LoginForm, RegisterForm
-│   │       ├── components/        AuthProvider, RequireAuth, PublicOnly, LoginForm, ...
-│   │       ├── hooks/             auth-context.ts, use-auth.ts
-│   │       ├── services/          the ONLY code here that may import Supabase
-│   │       └── types/             AuthUser, AuthStatus, AuthChangeEvent, ...
+│   │   ├── auth/
+│   │   │   ├── index.ts           PUBLIC ENTRY: AuthProvider, guards, SignOutButton, useAuth, types
+│   │   │   ├── forms.ts           second public entry (lazy): LoginForm, RegisterForm
+│   │   │   ├── components/        AuthProvider, RequireAuth, PublicOnly, LoginForm, ...
+│   │   │   ├── hooks/             auth-context.ts, use-auth.ts
+│   │   │   ├── services/          the ONLY code here that may import Supabase
+│   │   │   └── types/             AuthUser, AuthStatus, AuthChangeEvent, ...
+│   │   └── access/                who may see the group (membership gate, admin check)
+│   │       ├── index.ts           PUBLIC ENTRY: RequireAccess, RequireAdmin, useAccess, types
+│   │       ├── components/        RequireAccess, RequireAdmin, WaitingForApproval
+│   │       ├── hooks/             use-access.ts (TanStack Query), access-service-context.ts
+│   │       ├── services/          calls the is_member() and is_admin() functions
+│   │       └── types/             Access
 │   ├── components/                shared UI, no business logic
 │   │   ├── ui/                    shadcn-style primitives (button, card, input, ...) and the Toaster
 │   │   ├── common/                states (loading, empty, error), FormField, OfflineBanner, ...
@@ -64,7 +70,7 @@ wireframe, icon PNGs and `package-lock.json` left out for readability), then ann
 │   │   └── avatar.ts, utils.ts
 │   ├── config/                    env-validation.ts (pure), env.ts, pwa-navigation.ts (shared with vite.config.ts)
 │   ├── styles/globals.css         Tailwind import, design tokens, base styles
-│   └── test/                      setup.ts, TestProviders.tsx, fake-auth-service.ts
+│   └── test/                      setup.ts, TestProviders.tsx, fake-auth-service.ts, fake-access-service.ts
 ├── supabase/                      config.jsonc, README.md, .gitignore
 │   ├── migrations/                the schema: 20261215120000_core_schema.sql (+ .gitkeep)
 │   └── tests/                     RLS tests on PGlite: supabase-shim.sql, harness.mjs, rls.test.mjs

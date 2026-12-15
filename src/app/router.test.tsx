@@ -5,7 +5,9 @@ import { createMemoryRouter, type RouteObject } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { PageError } from '@/app/PageError'
 import { routes } from '@/app/router'
+import type { AccessService } from '@/features/access'
 import type { AuthUser } from '@/features/auth'
+import { ADMIN, fakeAccessService, MEMBER, NON_MEMBER } from '@/test/fake-access-service'
 import { FakeAuthService, TEST_USER } from '@/test/fake-auth-service'
 import { TestProviders } from '@/test/TestProviders'
 
@@ -14,16 +16,30 @@ type RenderOptions = {
   user?: AuthUser | null
   isConfigured?: boolean
   routeTree?: RouteObject[]
+  /** Defaults to one that says the person is a member. */
+  accessService?: AccessService
+  queryClient?: QueryClient
 }
 
 function renderAt(
   path: string,
-  { user = TEST_USER, isConfigured = true, routeTree = routes }: RenderOptions = {},
+  {
+    user = TEST_USER,
+    isConfigured = true,
+    routeTree = routes,
+    accessService = fakeAccessService(MEMBER),
+    queryClient = new QueryClient(),
+  }: RenderOptions = {},
 ) {
   const service = new FakeAuthService(user)
   const router = createMemoryRouter(routeTree, { initialEntries: [path] })
   render(
-    <TestProviders service={service} queryClient={new QueryClient()} isConfigured={isConfigured}>
+    <TestProviders
+      service={service}
+      queryClient={queryClient}
+      isConfigured={isConfigured}
+      accessService={accessService}
+    >
       <RouterProvider router={router} />
     </TestProviders>,
   )
@@ -53,7 +69,7 @@ describe('app shell routes', () => {
   it.each([
     ['/home', /^Good (morning|afternoon|evening), Test\.$/, 'Home'],
     ['/progress', 'My Progress', 'Progress'],
-    ['/group', 'Your Group', 'Group'],
+    ['/update', 'Update', 'Update'],
     ['/profile', 'Profile', 'Profile'],
   ])('%s renders its title, breadcrumb and active nav item', async (path, title, page) => {
     renderAt(path)
@@ -81,6 +97,26 @@ describe('app shell routes', () => {
     ).toBeInTheDocument()
   })
 
+  it('/home shows the Leaderboard, Week summary, Membership and Feed placeholders only', async () => {
+    renderAt('/home')
+    await screen.findByRole('heading', { level: 1, name: /^Good / })
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    // Document order: the top row stacks on phones in this order, then the feed.
+    expect(headings).toEqual(['Leaderboard', 'Week summary', 'Membership', 'Feed'])
+    // No invented numbers: the placeholders hold no digits.
+    for (const card of document.querySelectorAll('[data-slot="card"]')) {
+      expect(card).not.toHaveTextContent(/\d/)
+    }
+  })
+
+  it('/update is a placeholder for the composer', async () => {
+    renderAt('/update')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Update' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Posting comes next' }),
+    ).toBeInTheDocument()
+  })
+
   it('/home greets late-night visitors with the evening greeting', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 11, 15, 1, 30))
@@ -90,15 +126,24 @@ describe('app shell routes', () => {
     ).toBeInTheDocument()
   })
 
-  it('/ghost renders the notice inside the shell, but is in no nav', async () => {
-    renderAt('/ghost')
+  it('/ghost renders the notice for an admin, inside the shell, but is in no nav', async () => {
+    renderAt('/ghost', { accessService: fakeAccessService(ADMIN) })
     expect(await screen.findByRole('heading', { level: 1, name: 'The Ghost' })).toBeInTheDocument()
-    expect(crumb('The Ghost')).toBeInTheDocument()
     expect(screen.getByRole('note')).toHaveTextContent('No privileged actions are implemented')
     for (const nav of screen.getAllByRole('navigation')) {
       expect(within(nav).queryByRole('link', { name: /ghost/i })).not.toBeInTheDocument()
     }
     expect(currentLinks()).toHaveLength(0)
+  })
+
+  it('/ghost shows nothing to a member who is not an admin, and does not name the page', async () => {
+    renderAt('/ghost')
+    // The shell only renders once the access answer has arrived.
+    await screen.findByRole('navigation', { name: 'Primary' })
+    expect(screen.getByRole('main').textContent).toBe('')
+    expect(within(screen.getByRole('main')).queryByRole('heading')).not.toBeInTheDocument()
+    expect(screen.queryByText(/ghost/i)).not.toBeInTheDocument()
+    expect(document.title).toBe('The Mirror')
   })
 
   it('has the expected landmarks and a skip link to <main>', async () => {
@@ -118,8 +163,8 @@ describe('app shell routes', () => {
     const { router } = renderAt('/home')
     await screen.findByRole('heading', { level: 1 })
     expect(document.body).toHaveFocus()
-    await act(() => router.navigate('/group'))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Your Group' })).toHaveFocus()
+    await act(() => router.navigate('/update'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Update' })).toHaveFocus()
   })
 
   it('keeps the document title in sync with the route', async () => {
@@ -164,7 +209,7 @@ describe('public routes', () => {
 })
 
 describe('guarded routes', () => {
-  it.each(['/home', '/progress', '/group', '/profile', '/ghost'])(
+  it.each(['/home', '/progress', '/update', '/profile', '/ghost'])(
     'sends a signed-out visitor from %s to /login',
     async (path) => {
       const { router } = renderAt(path, { user: null })
@@ -177,7 +222,7 @@ describe('guarded routes', () => {
   )
 
   it('sends everything to the not-configured card when Supabase is not configured', async () => {
-    const { router } = renderAt('/group', { user: null, isConfigured: false })
+    const { router } = renderAt('/update', { user: null, isConfigured: false })
     expect(
       await screen.findByRole('heading', { level: 1, name: /supabase isn.t configured/i }),
     ).toBeInTheDocument()
@@ -185,11 +230,11 @@ describe('guarded routes', () => {
   })
 
   it('returns to where the visitor was going after signing in', async () => {
-    const { router, service } = renderAt('/group', { user: null })
+    const { router, service } = renderAt('/update', { user: null })
     await screen.findByRole('heading', { level: 1, name: 'Sign in' })
     act(() => service.emit('SIGNED_IN', TEST_USER))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Your Group' })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/group')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Update' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/update')
   })
 
   it('shows the display name, never the email, in the shell', async () => {
@@ -282,5 +327,136 @@ describe('other routes', () => {
     expect(alert).toHaveTextContent('Something went wrong')
     expect(alert).not.toHaveTextContent('secret internal detail')
     expect(screen.getByRole('button', { name: 'Reload page' })).toBeInTheDocument()
+  })
+})
+
+describe('access gate', () => {
+  it('shows a non-member only the waiting page: no shell, no navigation, no group data', async () => {
+    renderAt('/home', { accessService: fakeAccessService(NON_MEMBER) })
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Waiting for approval' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+    expect(screen.queryByText('Leaderboard')).not.toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(TEST_USER.email)
+  })
+
+  it.each(['/home', '/progress', '/update', '/profile', '/ghost'])(
+    'holds a non-member back on %s, without redirecting',
+    async (path) => {
+      const { router } = renderAt(path, { accessService: fakeAccessService(NON_MEMBER) })
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Waiting for approval' }),
+      ).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe(path)
+    },
+  )
+
+  it('shows a member the shell and the home page', async () => {
+    renderAt('/home', { accessService: fakeAccessService(MEMBER) })
+    expect(await screen.findByRole('heading', { level: 1, name: /^Good / })).toBeInTheDocument()
+    expect(screen.getAllByRole('navigation')).toHaveLength(2)
+    expect(screen.queryByText('Waiting for approval')).not.toBeInTheDocument()
+  })
+
+  it('lets the Ghost (an admin, never a member) into the shell', async () => {
+    renderAt('/home', { accessService: fakeAccessService(ADMIN) })
+    expect(await screen.findByRole('heading', { level: 1, name: /^Good / })).toBeInTheDocument()
+    expect(screen.getAllByRole('navigation')).toHaveLength(2)
+  })
+
+  it('shows a loading state, and none of the shell, while membership is unknown', async () => {
+    const accessService = { getAccess: vi.fn(() => new Promise<never>(() => {})) }
+    renderAt('/home', { accessService })
+    await waitFor(() => expect(accessService.getAccess).toHaveBeenCalled())
+    expect(screen.getByText('Loading…')).toBeInTheDocument()
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
+  })
+
+  it('shows an error with a retry, and no shell, when membership cannot be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const accessService = fakeAccessService(MEMBER, new Error('secret internal detail'))
+    accessService.getAccess
+      .mockRejectedValueOnce(new Error('secret internal detail'))
+      .mockResolvedValue(MEMBER)
+    renderAt('/home', {
+      accessService,
+      queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+    })
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Something went wrong')
+    expect(alert).not.toHaveTextContent('secret internal detail')
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+    act(() => screen.getByRole('button', { name: 'Try again' }).click())
+    expect(await screen.findByRole('heading', { level: 1, name: /^Good / })).toBeInTheDocument()
+  })
+
+  it('lets a waiting person in after they press "Check again" once admitted', async () => {
+    const accessService = fakeAccessService(NON_MEMBER)
+    renderAt('/home', { accessService })
+    await screen.findByRole('heading', { level: 1, name: 'Waiting for approval' })
+    accessService.getAccess.mockResolvedValue(MEMBER)
+    act(() => screen.getByRole('button', { name: 'Check again' }).click())
+    expect(await screen.findByRole('heading', { level: 1, name: /^Good / })).toBeInTheDocument()
+  })
+
+  it('signing out from the waiting page returns to /login', async () => {
+    const { router } = renderAt('/home', { accessService: fakeAccessService(NON_MEMBER) })
+    const button = await screen.findByRole('button', { name: 'Sign out' })
+    act(() => button.click())
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+  })
+
+  it('does not ask the database when Supabase is not configured', async () => {
+    const accessService = fakeAccessService(MEMBER)
+    renderAt('/home', { user: null, isConfigured: false, accessService })
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /supabase isn.t configured/i }),
+    ).toBeInTheDocument()
+    expect(accessService.getAccess).not.toHaveBeenCalled()
+  })
+
+  it('does not ask the database for a signed-out visitor', async () => {
+    const accessService = fakeAccessService(MEMBER)
+    renderAt('/home', { user: null, accessService })
+    await screen.findByRole('heading', { level: 1, name: 'Sign in' })
+    expect(accessService.getAccess).not.toHaveBeenCalled()
+  })
+
+  it('does not throw a member out when a background refresh fails', async () => {
+    const accessService = fakeAccessService(MEMBER)
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    renderAt('/home', { accessService, queryClient })
+    await screen.findByRole('heading', { level: 1, name: /^Good / })
+    accessService.getAccess.mockRejectedValue(new Error('offline'))
+    await act(() => queryClient.refetchQueries({ queryKey: ['access'] }))
+    expect(screen.getByRole('heading', { level: 1, name: /^Good / })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows the waiting page, not the shell, when a member’s next check says non-member', async () => {
+    const accessService = fakeAccessService(MEMBER)
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { router } = renderAt('/home', { accessService, queryClient })
+    await screen.findByRole('heading', { level: 1, name: /^Good / })
+    expect(screen.getAllByRole('navigation')).toHaveLength(2)
+
+    // The answer changes (the membership was ended); the next check picks it up.
+    accessService.getAccess.mockResolvedValue(NON_MEMBER)
+    await act(() => queryClient.refetchQueries({ queryKey: ['access'] }))
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Waiting for approval' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: /^Good / })).not.toBeInTheDocument()
+    expect(screen.queryByText('Leaderboard')).not.toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/home')
   })
 })

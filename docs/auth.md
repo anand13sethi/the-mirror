@@ -12,7 +12,8 @@ the code follows, and how to test it. Setting up the Supabase project itself is 
 > checklist is in [Manual testing](#manual-testing-with-a-real-supabase-project).
 
 An **account is not a membership.** Signing up creates an identity and nothing else. Joining a
-group is a separate step (not built yet) and is where access to anything real is decided.
+group is a separate step (proposals and votes are not built yet); until it happens, a signed-in
+person sees only "Waiting for approval" (see [the access gate](#the-access-gate-membership)).
 
 ## Code map
 
@@ -97,10 +98,12 @@ then and every guard waits instead of redirecting too early.
 
 `RequireAuth` and `PublicOnly` are layout routes (they render `<Outlet />`):
 
-| Guard         | Wraps                                                 | Loading                        | Wrong state                                                             |
-| ------------- | ----------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------- |
-| `RequireAuth` | the app shell (home, progress, group, profile, ghost) | full-page loading, no redirect | signed out: `/login?next=<path+search>` (no `next` for `/` and `/home`) |
-| `PublicOnly`  | `/login` and `/register`                              | full-page loading, no redirect | signed in: the sanitised `next`, else `/home`                           |
+| Guard           | Wraps                                                  | Loading                        | Wrong state                                                             |
+| --------------- | ------------------------------------------------------ | ------------------------------ | ----------------------------------------------------------------------- |
+| `RequireAuth`   | the app shell (home, progress, update, profile, ghost) | full-page loading, no redirect | signed out: `/login?next=<path+search>` (no `next` for `/` and `/home`) |
+| `RequireAccess` | the same pages, inside `RequireAuth`                   | full-page loading              | not a member (and not the Ghost): "Waiting for approval", no redirect   |
+| `RequireAdmin`  | `/ghost`, inside `RequireAccess`                       | a loading state                | not the Ghost: renders nothing                                          |
+| `PublicOnly`    | `/login` and `/register`                               | full-page loading, no redirect | signed in: the sanitised `next`, else `/home`                           |
 
 `/design` (development only), the `/` redirect and the 404 page are not guarded. Guards are a
 convenience for the user interface, **not a security boundary**: anything sensitive is protected by
@@ -129,7 +132,37 @@ hostile inputs. This is defence in depth; it does not claim every possible brows
 covered, which is why `next` is only ever used as an in-app router path and never as a full URL.
 
 The login and register pages carry a valid `next` across to each other, so a person redirected from
-`/group` who decides to register still ends up on `/group`.
+`/progress` who decides to register still ends up on `/progress`.
+
+## The access gate (membership)
+
+Being signed in is not being in the group ([D-10](decisions.md#d-10-registration-model-an-account-is-not-a-membership)).
+After sign-in, `RequireAccess` (in `src/features/access/`) asks the database two yes/no questions
+through the functions `is_member()` and `is_admin()` (`select`ing no table: a signed-in non-member
+can read only their own profile, see [database.md](database.md#who-can-do-what)):
+
+| Answer              | What the person gets                                                                  |
+| ------------------- | ------------------------------------------------------------------------------------- |
+| member              | the app shell                                                                         |
+| admin (the Ghost)   | the app shell too: the Ghost is never a member, so it must not wait                   |
+| neither             | "Waiting for approval": calm copy, no group data, a "Check again" button and sign out |
+| unknown yet         | a full-page loading state; nothing of the shell is rendered                           |
+| the question failed | an error with a retry and sign out, and no shell                                      |
+
+Details:
+
+- The answer is cached per user with TanStack Query (`accessKeys.me(userId)`). A member's answer is
+  fresh for five minutes; a waiting person's for ten seconds, so returning to the tab or pressing
+  "Check again" asks again and admission shows up without signing in again. The auth provider clears
+  the cache on sign-out and when the user changes.
+- A failed background refresh keeps the last known answer, so a member is not thrown out by one
+  failed request. The gate fails closed: anything that is not a literal `true` counts as "no".
+- Without Supabase configuration nobody can sign in, so the gate steps aside and asks nothing.
+- This is a convenience for the interface. Row level security stays the real boundary: a non-member
+  gets no group data from the API whatever the interface shows. Neither answer ever comes from
+  `user_metadata`.
+- Not yet exercised against a real signed-in session (the tests use a fake service, and the service
+  has a test against a mocked client).
 
 ## Errors and user enumeration
 
@@ -172,8 +205,8 @@ because the reason varies with the project's settings. Server-side, set the mini
 - `displayName` is **display-only**. Never use it for authorisation, uniqueness or identity.
 - A role such as the **Ghost** must come from a database table protected by row level security (or
   from `app_metadata`, which only the server can write), never from `user_metadata`. The `/ghost`
-  route currently has `RequireAuth` only and no role logic; the real check belongs in the
-  database, and the UI check is a courtesy on top of it.
+  route is behind `RequireAdmin`, which asks the database (`is_admin()`) and shows nothing to
+  anyone else; that UI check is a courtesy on top of the database's own rules.
 
 ## Security notes
 
@@ -212,7 +245,7 @@ no runtime caching at all, and `scripts/check-dist.mjs` enforces that. See [pwa.
   `PASSWORD_RECOVERY` on purpose.
 - **One-time codes (OTP) / magic links.** Possible later; the `AuthService` interface is the place
   to add them.
-- Social login, a profiles table, groups and membership, and the Ghost role are all separate work.
+- Social login, proposals and votes, and the Ghost's admin UI are all separate work.
 
 ## Testing
 
@@ -245,8 +278,8 @@ Not possible until a project exists (see [environment-setup.md](environment-setu
 3. With confirmation on, check: the "Check your email" state; the link opening in the same browser
    (signed in) and a different one (the verified note, then sign in); registering the same address
    twice (identical result); wrong password (generic message); sign-out in one tab signing out the
-   other; a deleted user's session ending on the next refresh; `/group` while signed out going to
-   `/login?next=%2Fgroup` and back after signing in.
+   other; a deleted user's session ending on the next refresh; `/progress` while signed out going to
+   `/login?next=%2Fprogress` and back after signing in.
 4. Check **Redirect URLs** include `http://localhost:5173/**`, or confirmation links are rejected.
 
 ## Developing without Supabase

@@ -1,4 +1,4 @@
-import { Inbox } from 'lucide-react'
+import { CalendarDays, Inbox, Trophy, Vote } from 'lucide-react'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Card } from '@/components/ui/card'
@@ -32,12 +32,40 @@ export function Component() {
         title={`${greeting(now.getHours())}${firstName ? `, ${firstName}` : ''}.`}
         subtitle="A little progress beats another elaborate excuse."
       />
-      <Card>
+      {/* Top row: the leaderboard next to the weekly summary, stacked on phones. The membership
+          card sits under the leaderboard. Placeholders only: no numbers, no names. */}
+      <div className="grid gap-[15px] md:grid-cols-2 md:gap-[19px]">
+        <Card>
+          <EmptyState
+            as="h2"
+            icon={Trophy}
+            title="Leaderboard"
+            description="The weekly ranking will show here."
+          />
+        </Card>
+        <Card className="md:row-span-2">
+          <EmptyState
+            as="h2"
+            icon={CalendarDays}
+            title="Week summary"
+            description="The weekly report will show here."
+          />
+        </Card>
+        <Card>
+          <EmptyState
+            as="h2"
+            icon={Vote}
+            title="Membership"
+            description="Proposals and votes will show here."
+          />
+        </Card>
+      </div>
+      <Card className="mt-[15px] md:mt-[19px]">
         <EmptyState
           as="h2"
           icon={Inbox}
-          title="The feed is empty"
-          description="Updates from your group will land here. Until then, enjoy the peace and quiet."
+          title="Feed"
+          description="Updates from the group will show here."
         />
       </Card>
     </>

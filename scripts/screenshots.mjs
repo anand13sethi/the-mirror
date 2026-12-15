@@ -14,7 +14,15 @@ import { mkdirSync, rmSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const DEFAULT_ROUTES = ['/login', '/register', '/home', '/progress', '/group', '/profile', '/ghost']
+const DEFAULT_ROUTES = [
+  '/login',
+  '/register',
+  '/home',
+  '/progress',
+  '/update',
+  '/profile',
+  '/ghost',
+]
 const DEFAULT_WIDTHS = [390, 768, 1280]
 const DEFAULT_BASE_URL = 'http://localhost:5173'
 const DEFAULT_OUT = '.screenshots'
