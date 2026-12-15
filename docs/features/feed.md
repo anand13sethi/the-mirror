@@ -58,7 +58,7 @@ them again and remains the boundary.
 - With Supabase not configured, the feed shows its empty state and the composer says posting is not
   available. Neither makes a call.
 - Query keys are scoped by user id (`feedKeys`), so nothing carries over between people.
-- The feed does not show ratings. Showing Off posts have no rating controls.
+- Showing Off posts show the peer rating panel (see [ratings.md](ratings.md)). Update and check-in posts do not.
 - The Ghost reads the feed but cannot post, react or comment. For the Ghost, reactions are disabled, the
   comment box is hidden, and the composer shows "Only members can post". The database refuses the writes
   anyway.
@@ -66,7 +66,7 @@ them again and remains the boundary.
 ## Not covered yet
 
 - **Ghost delete** of any post. The database allows it; this feature leaves it out.
-- **Peer ratings** of Showing Off posts. A later feature.
+- **Rating notifications** to the author. They wait for the notifications feature to be merged.
 - **Group challenges.** Off by decision.
 - **Live updates.** The feed refreshes when the window regains focus, after your own actions, and when
   you press "Load more". Nothing is pushed.

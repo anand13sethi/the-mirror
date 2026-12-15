@@ -6,6 +6,7 @@ import { AppError } from '@/lib/errors'
 import { ADMIN, fakeAccessService, MEMBER } from '@/test/fake-access-service'
 import { FakeAuthService, TEST_USER } from '@/test/fake-auth-service'
 import { fakeFeedService } from '@/test/fake-feed-service'
+import { fakeRatingsService } from '@/test/fake-ratings-service'
 import { TestProviders } from '@/test/TestProviders'
 import type { FeedComment, FeedPost, ReactionEmoji, ReactionSummary } from '../types'
 import { REACTION_EMOJIS } from '../types'
@@ -86,11 +87,12 @@ type Options = {
   access?: typeof MEMBER
   accessError?: Error
   isConfigured?: boolean
+  ratingsService?: ReturnType<typeof fakeRatingsService>
 }
 
 function renderFeed(
   service = fakeFeedService({ pages: [[ALICE_POST, MY_POST]], comments: [BOB_COMMENT] }),
-  { access = MEMBER, accessError, isConfigured = true }: Options = {},
+  { access = MEMBER, accessError, isConfigured = true, ratingsService }: Options = {},
 ) {
   render(
     <TestProviders
@@ -99,6 +101,7 @@ function renderFeed(
       isConfigured={isConfigured}
       accessService={fakeAccessService(access, accessError)}
       feedService={service}
+      ratingsService={ratingsService}
     >
       <Feed />
     </TestProviders>,
@@ -163,7 +166,38 @@ describe('Feed', () => {
     await screen.findByText('Slept eight hours')
     expect(document.body).not.toHaveTextContent(/@/)
     expect(document.body).not.toHaveTextContent(TEST_USER.email)
-    expect(document.body).not.toHaveTextContent(/rating/i)
+  })
+
+  it('gives a Showing Off post a ratings panel, and no other post one', async () => {
+    renderFeed(fakeFeedService({ pages: [[ALICE_POST, SHOWING_OFF_POST]] }))
+    await screen.findByText('Grooming / Style')
+    expect(await screen.findAllByRole('heading', { name: 'Ratings' })).toHaveLength(1)
+    const showingOff = screen.getByText('Grooming / Style').closest('li')
+    if (!showingOff) throw new Error('post not found')
+    expect(within(showingOff).getByRole('button', { name: 'Save rating' })).toBeInTheDocument()
+    const update = screen.getByText('Ran five kilometres before work').closest('li')
+    if (!update) throw new Error('post not found')
+    expect(within(update).queryByRole('heading', { name: 'Ratings' })).not.toBeInTheDocument()
+  })
+
+  it('lists the Showing Off posts to rate above the feed, when there are some', async () => {
+    const ratingsService = fakeRatingsService({
+      pending: [{ postId: 'post-3', authorName: 'Bob', createdAt: '2026-12-15T09:00:00Z' }],
+    })
+    renderFeed(fakeFeedService({ pages: [[ALICE_POST]] }), { ratingsService })
+    const heading = await screen.findByRole('heading', { name: 'Waiting for your rating' })
+    expect(screen.getByText('Bob')).toBeInTheDocument()
+    const first = screen.getByText('Ran five kilometres before work')
+    expect(heading.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(ratingsService.listPending).toHaveBeenCalledWith({ limit: 5 })
+  })
+
+  it('hides the waiting list when nothing is waiting', async () => {
+    renderFeed(fakeFeedService({ pages: [[ALICE_POST]] }))
+    await screen.findByText('Ran five kilometres before work')
+    expect(
+      screen.queryByRole('heading', { name: 'Waiting for your rating' }),
+    ).not.toBeInTheDocument()
   })
 
   it('toggles your own reaction through the service', async () => {
