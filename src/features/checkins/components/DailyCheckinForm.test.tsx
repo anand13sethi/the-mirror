@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fakeCheckinService } from '@/test/fake-checkin-service'
 import { FakeAuthService, TEST_USER } from '@/test/fake-auth-service'
 import { TestProviders } from '@/test/TestProviders'
@@ -11,13 +11,16 @@ import { DailyCheckinForm } from './DailyCheckinForm'
 
 const DAY = '2026-12-15'
 
-function renderForm({ prefillWorkout = false } = {}) {
+function renderForm({
+  prefillWorkout = false,
+  onSaved,
+}: { prefillWorkout?: boolean; onSaved?: () => void } = {}) {
   const service = fakeCheckinService()
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <TestProviders service={new FakeAuthService(TEST_USER)} queryClient={queryClient}>
       <CheckinServiceContext value={service}>
-        <DailyCheckinForm day={DAY} prefillWorkout={prefillWorkout} />
+        <DailyCheckinForm day={DAY} prefillWorkout={prefillWorkout} onSaved={onSaved} />
       </CheckinServiceContext>
     </TestProviders>,
   )
@@ -90,6 +93,26 @@ describe('DailyCheckinForm', () => {
     )
   })
 
+  it('tells its parent once it has saved, so a sheet can close', async () => {
+    const onSaved = vi.fn()
+    renderForm({ onSaved })
+    await ready()
+    await userEvent.type(sleepField(), '7.5')
+    await userEvent.click(screen.getByRole('button', { name: 'Save check-in' }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ sleepHours: 7.5 }))
+  })
+
+  it('does not tell its parent when the save fails', async () => {
+    const onSaved = vi.fn()
+    const service = renderForm({ onSaved })
+    service.saveDailyCheckin.mockRejectedValueOnce(new AppError('network'))
+    await ready()
+    await userEvent.click(screen.getByRole('button', { name: 'Save check-in' }))
+    await screen.findByRole('alert')
+    expect(onSaved).not.toHaveBeenCalled()
+  })
+
   it('saves the typed values, with the day it was given', async () => {
     const service = renderForm()
     await ready()
@@ -160,7 +183,7 @@ describe('DailyCheckinForm', () => {
   it('says it cannot be edited once saved, and shows no email', async () => {
     renderForm()
     await ready()
-    expect(screen.getByText(/cannot be edited after you save it/)).toBeInTheDocument()
+    expect(screen.getByText(/cannot be edited once saved/)).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent('@')
   })
 })

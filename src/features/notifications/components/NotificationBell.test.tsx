@@ -69,15 +69,17 @@ afterEach(() => {
 })
 
 describe('NotificationBell: the unread count', () => {
-  it('puts the unread count in its accessible name and on the badge', async () => {
+  it('puts the unread count in its accessible name and shows a quiet dot, not a number', async () => {
     renderBell()
     const button = await bell('Notifications, 2 unread')
-    expect(button).toHaveTextContent('2')
+    expect(within(button).getByTestId('unread-dot')).toBeInTheDocument()
+    expect(button).not.toHaveTextContent('2')
   })
 
-  it('has no count when nothing is unread', async () => {
+  it('has no dot when nothing is unread', async () => {
     renderBell(fakeNotificationService({ notifications: [READ_COMMENT] }))
-    expect(await bell('Notifications')).toBeInTheDocument()
+    const button = await bell('Notifications')
+    expect(within(button).queryByTestId('unread-dot')).not.toBeInTheDocument()
   })
 
   it('is at least 44 pixels square, so it is easy to tap', async () => {
@@ -102,6 +104,20 @@ describe('NotificationBell: the panel', () => {
     const items = within(panel).getAllByRole('listitem')
     expect(items[0]).toHaveTextContent(notificationCopy('reaction', 'Bob', 'n1'))
     expect(items[1]).toHaveTextContent(notificationCopy('checkin_reminder', null, 'n2'))
+  })
+
+  it('marks unread rows with weight as well as the dot and the word, and leaves read rows plain', async () => {
+    renderBell()
+    const user = userEvent.setup()
+    await user.click(await bell('Notifications, 2 unread'))
+    const panel = await screen.findByRole('dialog', { name: BELL_COPY.title })
+    const unreadLine = within(panel).getByText(notificationCopy('reaction', 'Bob', 'n1'))
+    const readLine = within(panel).getByText(notificationCopy('comment', 'Cara', 'n3'))
+    expect(unreadLine).toHaveClass('font-semibold')
+    expect(readLine).not.toHaveClass('font-semibold')
+    expect(
+      within(unreadLine.closest('li') as HTMLElement).getByText(BELL_COPY.unread),
+    ).toBeInTheDocument()
   })
 
   it('shows the empty line when there is nothing to see', async () => {
@@ -177,6 +193,46 @@ describe('NotificationBell: the panel', () => {
   })
 })
 
+describe('NotificationBell: notification settings', () => {
+  async function openSettings() {
+    const user = userEvent.setup()
+    await user.click(await bell())
+    const panel = await screen.findByRole('dialog', { name: BELL_COPY.title })
+    await user.click(within(panel).getByRole('button', { name: 'Notification settings' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Notification settings' })
+    return { user, sheet }
+  }
+
+  it('opens a sheet with both preference switches, and the panel closes behind it', async () => {
+    renderBell()
+    const { sheet } = await openSettings()
+    expect(
+      await within(sheet).findByRole('switch', { name: 'Activity notifications' }),
+    ).toBeChecked()
+    expect(within(sheet).getByRole('switch', { name: 'Accountability nudges' })).toBeChecked()
+    expect(screen.queryByRole('dialog', { name: BELL_COPY.title })).not.toBeInTheDocument()
+  })
+
+  it('saves a change for the signed-in member', async () => {
+    const { service } = renderBell()
+    const { user, sheet } = await openSettings()
+    await user.click(await within(sheet).findByRole('switch', { name: 'Accountability nudges' }))
+    expect(await within(sheet).findByText('Preferences saved.')).toBeInTheDocument()
+    expect(service.savePreferences).toHaveBeenCalledWith(TEST_USER.id, {
+      activity: true,
+      nudges: false,
+    })
+  })
+
+  it('closes on Escape and gives focus back to the bell', async () => {
+    renderBell()
+    const { user } = await openSettings()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await bell()).toHaveFocus()
+  })
+})
+
 describe('NotificationBell: failures', () => {
   it('shows a safe message and retries a list that failed to load', async () => {
     const service = fakeNotificationService({ notifications: ALL })
@@ -201,7 +257,7 @@ describe('NotificationBell: failures', () => {
 })
 
 describe('NotificationBell: who sees it and what it reads', () => {
-  it('shows nothing to the Ghost, who is not a member', async () => {
+  it('shows nothing to the admin, who is not a member', async () => {
     const service = fakeNotificationService({ notifications: ALL })
     const { queryClient } = renderBell(service, { access: ADMIN })
     await waitFor(() => expect(queryClient.isFetching()).toBe(0))

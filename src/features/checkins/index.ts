@@ -2,7 +2,9 @@
 // them, and the IST day helpers. The database decides what may be saved (today only, once, no
 // edits); the forms only ask.
 export { BodyCheckinForm } from './components/BodyCheckinForm'
+export { CheckinCard } from './components/CheckinCard'
 export { DailyCheckinForm } from './components/DailyCheckinForm'
+export { baselineOf, weeklyOf } from './body-weeks'
 export { CheckinServiceContext } from './hooks/checkin-service-context'
 export {
   checkinKeys,

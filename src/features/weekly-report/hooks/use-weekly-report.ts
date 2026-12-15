@@ -11,8 +11,6 @@ import { useWeeklyReportService } from './weekly-report-service-context'
 export const weeklyReportKeys = {
   all: (userId: string | null) => ['weekly-report', userId] as const,
   latest: (userId: string | null) => [...weeklyReportKeys.all(userId), 'latest'] as const,
-  body: (userId: string | null, weekStart: string) =>
-    [...weeklyReportKeys.all(userId), 'body', weekStart] as const,
   history: (userId: string | null) => [...weeklyReportKeys.all(userId), 'history'] as const,
 }
 
@@ -80,19 +78,4 @@ export function useLatestReportView(): ReportView {
   if (latest.isPending) return { status: 'pending' }
   if (!latest.data) return { status: 'empty' }
   return { status: 'ready', report: latest.data }
-}
-
-/** Body changes for the report's week, read live. Runs only once a report is on screen. */
-export function useBodyChanges(weekStart: string | null) {
-  const { user } = useAuth()
-  const service = useWeeklyReportService()
-  const userId = user?.id ?? null
-  return useQuery({
-    queryKey: weeklyReportKeys.body(userId, weekStart ?? ''),
-    queryFn: () => {
-      if (weekStart === null) throw new Error('No report week to read.')
-      return service.bodyChanges(weekStart)
-    },
-    enabled: weekStart !== null && userId !== null,
-  })
 }

@@ -15,16 +15,11 @@ describe('navigation', () => {
     )
     const sidebar = within(screen.getByRole('navigation', { name: 'Primary' }))
     const bottom = within(screen.getByRole('navigation', { name: 'Primary (mobile)' }))
-    expect(NAV_ITEMS.map(({ label }) => label)).toEqual([
-      'Home',
-      'My Progress',
-      'Update',
-      'Profile',
-    ])
+    expect(NAV_ITEMS.map(({ label }) => label)).toEqual(['Home', 'Progress', 'Update', 'Profile'])
     expect(NAV_ITEMS.map(({ to }) => to)).toEqual(['/home', '/progress', '/update', '/profile'])
-    for (const { to, label, shortLabel } of NAV_ITEMS) {
+    for (const { to, label } of NAV_ITEMS) {
       expect(sidebar.getByRole('link', { name: label })).toHaveAttribute('href', to)
-      expect(bottom.getByRole('link', { name: shortLabel ?? label })).toHaveAttribute('href', to)
+      expect(bottom.getByRole('link', { name: label })).toHaveAttribute('href', to)
     }
     expect(sidebar.getAllByRole('link')).toHaveLength(NAV_ITEMS.length)
     expect(bottom.getAllByRole('link')).toHaveLength(NAV_ITEMS.length)
@@ -47,6 +42,22 @@ describe('navigation', () => {
     expect(document.querySelector('a[href="/ghost"]')).toBeNull()
     // The Ghost is not a space in the UI: the sidebar does not even mention it.
     expect(screen.queryByText(/ghost/i)).not.toBeInTheDocument()
+  })
+
+  it('marks the current page with aria-current and gives every item the same weight', () => {
+    render(
+      <MemoryRouter initialEntries={['/update']}>
+        <BottomNav />
+      </MemoryRouter>,
+    )
+    const bottom = within(screen.getByRole('navigation', { name: 'Primary (mobile)' }))
+    expect(bottom.getByRole('link', { name: 'Update' })).toHaveAttribute('aria-current', 'page')
+    expect(bottom.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current')
+    // Update is an ordinary item: it shares the same classes as the others, not a special button.
+    const classes = bottom.getAllByRole('link').map((link) => link.className.split(' ').sort())
+    const common = classes[0]!.filter((name) => classes.every((list) => list.includes(name)))
+    expect(common).toContain('min-h-11')
+    expect(common).toContain('min-w-11')
   })
 
   it('does not hardcode a group name', () => {

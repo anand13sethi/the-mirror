@@ -29,10 +29,10 @@ export function SignOutButton() {
   }
 
   return (
-    <div className="grid justify-items-end gap-1">
+    <div className="grid justify-items-start gap-2">
       <SubmitButton
         variant="secondary"
-        size="sm"
+        className="px-6"
         pending={pending}
         pendingLabel="Signing out…"
         type="button"
@@ -41,7 +41,7 @@ export function SignOutButton() {
         Sign out
       </SubmitButton>
       {error && (
-        <p role="alert" className="text-[12px] font-semibold text-destructive">
+        <p role="alert" className="text-[13px] font-semibold text-destructive">
           {error}
         </p>
       )}

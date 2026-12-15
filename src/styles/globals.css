@@ -1,78 +1,107 @@
 @import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/newsreader/wght.css';
 @import 'tailwindcss';
 
 /*
- * Design tokens. Source of truth for the look: docs/wireframes/the-mirror-wireframes.html.
- * Every value below is copied from that file's CSS; see docs/design.md for the mapping table.
+ * Design tokens: the paper-and-ink look. Source of truth: docs/design.md (the palette comes from the
+ * owner's prototypes in docs/design-explorations). Two values differ from the brief on purpose, so
+ * small text reaches WCAG AA: muted text (#5f665f instead of #747b75) and clay text (#8a5646).
+ * The brief's lighter muted tone stays as `--muted-soft` for decoration only, never for text.
  * Light only. To add dark mode later: add a `.dark { ... }` block overriding the variables in
  * `:root` and a `@custom-variant dark (&:is(.dark *));` line (see docs/design.md).
  */
 :root {
-  --background: #f4f5f7;
-  --foreground: #17191f;
-  --card: #ffffff;
-  --card-foreground: #17191f;
-  --popover: #ffffff;
-  --popover-foreground: #17191f;
-  --primary: #5b63e6;
-  --primary-foreground: #ffffff;
-  --secondary: #f0f1f3;
-  --secondary-foreground: #17191f;
-  --muted: #f0f1f3;
-  --muted-foreground: #686e79;
-  --accent: #e9eaff;
-  --accent-foreground: #5459c2;
-  --destructive: #a83838;
-  --destructive-foreground: #ffffff;
-  --border: #e4e6ea;
-  --input: #8f949f;
-  --ring: #5b63e6;
+  /* The palette from the brief. */
+  --paper: #f7f7f2;
+  --outer: #dfe1dc;
+  --surface: #fcfcf8;
+  --soft: #e9ebe3;
+  --ink: #252a27;
+  --divider: #d2d6cd;
+  --moss: #687560;
+  --clay: #9c6555;
+  --blue: #596781;
+  --brass: #c8ab76;
+  /* Decoration only (dots, hairlines on dark). Not for text: it is below AA on paper. */
+  --muted-soft: #747b75;
 
-  /* Status colours (wireframe --good / --warn) with the soft pill backgrounds. */
-  --success: #11734e;
-  --success-soft: #e6f5ee;
-  --warning: #8a570f;
-  --warning-soft: #fff2df;
-  /* The wireframe has no soft red; this one is derived from --destructive. */
-  --destructive-soft: #fbeaea;
-  /* Neutral pill and the soft indigo callout. */
-  --pill: #f1f2f5;
-  --pill-foreground: #676d78;
-  --notice: #f1f2ff;
-  --notice-foreground: #5359b7;
+  /* Semantic roles (shadcn names, so the primitives keep working). */
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--ink);
+  --primary-foreground: var(--paper);
+  --secondary: var(--soft);
+  --secondary-foreground: var(--ink);
+  --muted: var(--soft);
+  /* AA on paper (5.5:1), surface and soft (4.9:1). */
+  --muted-foreground: #5f665f;
+  --accent: var(--soft);
+  /* Moss, darkened for text on paper and soft (6:1). */
+  --accent-foreground: #4b5845;
+  --destructive: #8a4535;
+  --destructive-foreground: #fcfcf8;
+  --border: var(--divider);
+  /* Form field outlines need 3:1 against the surface (WCAG 1.4.11), unlike hairline dividers. */
+  --input: #80877c;
+  --ring: var(--blue);
 
-  /* Dark navigation sidebar. */
-  --sidebar: #111318;
-  --sidebar-foreground: #aeb2be;
-  --sidebar-muted-foreground: #9297a5;
-  --sidebar-footer-foreground: #9ca1ae;
-  --sidebar-label-foreground: #9b9eaa;
-  --sidebar-accent: #262936;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #2c303b;
-  --sidebar-primary: #5b63e6;
-  --sidebar-primary-foreground: #ffffff;
-  /* Lighter than --ring: indigo on near-black is too dim for a focus ring. */
-  --sidebar-ring: #a9adff;
+  /* Status colours: text tones that pass AA, with soft backgrounds. */
+  --success: #4b5845;
+  --success-soft: #e1e7da;
+  --warning: #75592a;
+  --warning-soft: #f1e8d3;
+  --destructive-soft: #f0e0da;
+  /* Neutral pill and the quiet callout. */
+  --pill: var(--soft);
+  --pill-foreground: #5f665f;
+  --notice: #e4e8ee;
+  --notice-foreground: #3f4d66;
+  /* Clay as text (5.6:1 on paper). */
+  --clay-text: #8a5646;
+
+  /* The dark sidebar, the pill navigation and the check-in surface share the ink. */
+  --sidebar: var(--ink);
+  --sidebar-foreground: #c3c8bf;
+  --sidebar-muted-foreground: #aab0a6;
+  --sidebar-footer-foreground: #aab0a6;
+  --sidebar-label-foreground: #aab0a6;
+  --sidebar-accent: #343a36;
+  --sidebar-accent-foreground: var(--paper);
+  --sidebar-border: #3a413c;
+  --sidebar-primary: var(--brass);
+  --sidebar-primary-foreground: var(--ink);
+  --sidebar-ring: var(--brass);
+  /* The check-in card once the day is logged. */
+  --checkin-done: #3e4c3b;
 
   /* Avatar palette (background / initials colour). */
-  --avatar-indigo: #dcdcff;
-  --avatar-indigo-foreground: #454bc0;
-  --avatar-peach: #f7e7d8;
-  --avatar-peach-foreground: #94613a;
-  --avatar-green: #e4f0e9;
-  --avatar-green-foreground: #38785a;
-  --avatar-purple: #eee5f6;
-  --avatar-purple-foreground: #78549a;
+  --avatar-moss: #dde3d6;
+  --avatar-moss-foreground: #44513e;
+  --avatar-clay: #ecdad3;
+  --avatar-clay-foreground: #7b4637;
+  --avatar-blue: #dce1ea;
+  --avatar-blue-foreground: #3d4b65;
+  --avatar-brass: #eee3cb;
+  --avatar-brass-foreground: #6a5022;
 
   /* Layout (used with arbitrary-value utilities such as `max-w-(--content-max-width)`). */
   --content-max-width: 1120px;
-  --sidebar-width: 250px;
-  --sidebar-width-sm: 205px;
-  --topbar-height: 76px;
-  --topbar-height-mobile: 62px;
-  /* Toasts sit above the phone BottomNav (about 52px tall plus the home-indicator inset). */
-  --toast-offset-bottom: calc(64px + env(safe-area-inset-bottom));
+  /* Side padding of the page, header and sections. */
+  --gutter: 20px;
+  --sidebar-width: 220px;
+  --topbar-height: 64px;
+  /* The floating pill navigation: width, height and its distance from the bottom edge. */
+  --pill-nav-width: 318px;
+  --pill-nav-height: 52px;
+  --pill-nav-gap: 10px;
+  /* Toasts sit above the pill (its height, gap and the home-indicator inset). */
+  --toast-offset-bottom: calc(
+    var(--pill-nav-height) + var(--pill-nav-gap) + 12px + env(safe-area-inset-bottom)
+  );
 
   /* z-index scale. Anything new slots between these; nothing else uses z-index. */
   --z-topbar: 5;
@@ -80,14 +109,20 @@
   --z-modal: 20;
   --z-toast: 30;
 
-  /* Base radius = controls (buttons, icon buttons). Cards and modals have their own steps below. */
-  --radius: 12px;
+  /* Base radius = controls. Cards, sheets and the pill have their own steps below. */
+  --radius: 14px;
 }
 
-/* BottomNav is hidden from the `sm` breakpoint (641px) up, so toasts drop back to the corner gap. */
-@media (min-width: 641px) {
+/* The pill navigation is hidden from the `md` breakpoint (901px) up, so toasts drop back to the corner gap. */
+@media (min-width: 901px) {
   :root {
     --toast-offset-bottom: 24px;
+  }
+}
+
+@media (min-width: 641px) {
+  :root {
+    --gutter: clamp(28px, 4.5vw, 52px);
   }
 }
 
@@ -120,6 +155,18 @@
   --color-pill-foreground: var(--pill-foreground);
   --color-notice: var(--notice);
   --color-notice-foreground: var(--notice-foreground);
+  --color-paper: var(--paper);
+  --color-outer: var(--outer);
+  --color-surface: var(--surface);
+  --color-soft: var(--soft);
+  --color-ink: var(--ink);
+  --color-moss: var(--moss);
+  --color-clay: var(--clay);
+  --color-clay-text: var(--clay-text);
+  --color-blue: var(--blue);
+  --color-brass: var(--brass);
+  --color-muted-soft: var(--muted-soft);
+  --color-checkin-done: var(--checkin-done);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-muted-foreground: var(--sidebar-muted-foreground);
@@ -131,42 +178,75 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-ring: var(--sidebar-ring);
-  --color-avatar-indigo: var(--avatar-indigo);
-  --color-avatar-indigo-foreground: var(--avatar-indigo-foreground);
-  --color-avatar-peach: var(--avatar-peach);
-  --color-avatar-peach-foreground: var(--avatar-peach-foreground);
-  --color-avatar-green: var(--avatar-green);
-  --color-avatar-green-foreground: var(--avatar-green-foreground);
-  --color-avatar-purple: var(--avatar-purple);
-  --color-avatar-purple-foreground: var(--avatar-purple-foreground);
+  --color-avatar-moss: var(--avatar-moss);
+  --color-avatar-moss-foreground: var(--avatar-moss-foreground);
+  --color-avatar-clay: var(--avatar-clay);
+  --color-avatar-clay-foreground: var(--avatar-clay-foreground);
+  --color-avatar-blue: var(--avatar-blue);
+  --color-avatar-blue-foreground: var(--avatar-blue-foreground);
+  --color-avatar-brass: var(--avatar-brass);
+  --color-avatar-brass-foreground: var(--avatar-brass-foreground);
 }
 
 @theme {
   --font-sans:
     'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
     'Segoe UI', sans-serif;
+  /* Greetings, headings, weekly insights and report moments. Georgia is the offline fallback. */
+  --font-display: 'Newsreader Variable', Newsreader, Georgia, 'Times New Roman', serif;
 
   /*
-   * Breakpoints. The wireframe is desktop-first (`max-width: 900px` tablet, `max-width: 640px`
-   * phone); Tailwind is mobile-first (`min-width`), so the thresholds are one pixel above. Only
-   * `sm` and `md` exist: Tailwind's default `lg`/`xl`/`2xl` are removed so they can't be used by
-   * accident. Up to 640px = phone, 641-900px = tablet, 901px and up = desktop.
+   * Breakpoints. Tailwind is mobile-first (`min-width`), so the thresholds are one pixel above the
+   * design's: up to 640px = phone, 641-900px = tablet, 901px and up = desktop. Only `sm` and `md`
+   * exist: Tailwind's default `lg`/`xl`/`2xl` are removed so they can't be used by accident.
    */
   --breakpoint-*: initial;
   --breakpoint-sm: 641px;
   --breakpoint-md: 901px;
 
-  /* Radii: sm = tag, md = inputs, lg = controls (--radius), xl = cards, 2xl = modals. */
-  --radius-sm: 7px;
-  --radius-md: 10px;
+  /* Radii: sm = tag, md = inputs, lg = controls (--radius), xl = sheets, card = the signature surface. */
+  --radius-sm: 8px;
+  --radius-md: 12px;
   --radius-lg: var(--radius);
-  --radius-xl: 18px;
-  --radius-2xl: 22px;
+  --radius-xl: 20px;
+  --radius-2xl: 28px;
+  --radius-card: 24px 24px 24px 10px;
+  --radius-pill: 999px;
 
-  /* Shadows, exactly as the wireframe: card, modal, and the primary button's indigo glow. */
-  --shadow-card: 0 2px 8px rgba(20, 24, 40, 0.025);
-  --shadow-modal: 0 14px 40px rgba(20, 24, 40, 0.09);
-  --shadow-primary: 0 5px 14px rgba(91, 99, 230, 0.2);
+  /* Soft shadows only. The pill and sheets get a deeper one. */
+  --shadow-card: 0 8px 24px rgba(37, 42, 39, 0.07);
+  --shadow-float: 0 12px 30px rgba(37, 42, 39, 0.22);
+  --shadow-modal: 0 24px 60px rgba(37, 42, 39, 0.24);
+
+  /* Interaction speed: 150 to 220 ms, colour and opacity (sheets also rise a few pixels). */
+  --default-transition-duration: 180ms;
+  --animate-fade-in: fade-in 180ms ease-out;
+  --animate-fade-out: fade-out 150ms ease-in forwards;
+  --animate-sheet-in: sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-sheet-out: sheet-out 160ms ease-in forwards;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes sheet-in {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+  @keyframes sheet-out {
+    to {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
 }
 
 @layer base {
@@ -179,7 +259,7 @@
   }
 
   body {
-    @apply bg-background font-sans text-[15px]/[1.45] text-foreground antialiased;
+    @apply bg-background font-sans text-[15px]/[1.5] text-foreground antialiased md:bg-outer;
     margin: 0;
   }
 
@@ -195,31 +275,63 @@
     cursor: pointer;
   }
 
+  /* Editorial serif for the moments that matter; sans for everything you operate. */
   h1 {
-    @apply mt-[5px] mb-[5px] text-[25px] font-bold tracking-[-0.04em] sm:text-[30px];
+    @apply mt-[5px] mb-[6px] font-display text-[clamp(30px,6vw,42px)]/[1.06] font-medium tracking-[-0.025em];
   }
 
   h2 {
-    @apply mb-[14px] text-[18px] font-bold tracking-[-0.02em];
+    @apply mb-[12px] font-display text-[22px]/[1.15] font-medium tracking-[-0.015em];
   }
 
   h3 {
-    @apply mb-[7px] text-[15px] font-bold;
+    @apply mb-[6px] text-[15px] font-semibold;
+  }
+
+  /* One strong, consistent focus style everywhere. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* Calm motion: no looping or decorative animation, and none at all when the person asks for less. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
-/* Small uppercase label above page titles and card sections. */
+/* Small uppercase label above titles. Used sparingly. */
 @utility eyebrow {
   text-transform: uppercase;
-  letter-spacing: 0.12em;
-  font-size: 10px;
-  font-weight: 800;
+  letter-spacing: 0.1em;
+  font-size: 11px;
+  font-weight: 600;
   color: var(--muted-foreground);
 }
 
 /* Secondary line under a title. */
 @utility subtitle {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted-foreground);
+}
+
+/* The signature surface: soft, rounded, with one tighter corner. No border. */
+@utility surface {
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+/* A quieter surface for secondary panels: a tonal change instead of a shadow. */
+@utility surface-soft {
+  background: var(--soft);
+  border-radius: var(--radius-card);
 }

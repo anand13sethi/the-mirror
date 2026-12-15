@@ -1,4 +1,4 @@
-export const AVATAR_TONES = ['indigo', 'peach', 'green', 'purple'] as const
+export const AVATAR_TONES = ['moss', 'clay', 'blue', 'brass'] as const
 export type AvatarTone = (typeof AVATAR_TONES)[number]
 
 /** Deterministic soft colour for a seed (FNV-1a hash), so a person keeps their colour everywhere. */

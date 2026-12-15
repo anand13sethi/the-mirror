@@ -429,7 +429,7 @@ The purge can be run by hand at any time; running it twice changes nothing the s
 
 ## Web push (phone notifications)
 
-Members can turn on phone notifications in the Preferences card. The design is in
+Members can turn on phone notifications in the notification settings (opened from the bell). The design is in
 [D-38](decisions.md#d-38-phone-notifications-by-web-push-a-database-trigger-and-an-edge-function) and
 the behaviour in [features/notifications.md](features/notifications.md#phone-notifications-web-push).
 

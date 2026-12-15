@@ -1,19 +1,21 @@
 # Check-ins
 
-The daily check-in, the weekly body check-in and the join baseline, and the My Progress screen that shows them. Code lives in `src/features/checkins/` (the data and the forms) and `src/features/progress/` (the screen and the counts). The route `src/routes/progress.tsx` only renders the screen.
+The daily check-in, the weekly body check-in and the join baseline, and the Progress screen that shows them. Code lives in `src/features/checkins/` (the data and the forms) and `src/features/progress/` (the screen and the counts). The route `src/routes/progress.tsx` only renders the screen.
 
 The database is the authority: [database.md](../database.md) describes the tables, the checks and the row level security. The owner's rules are in [product-notes.md](../product-notes.md).
 
 ## What exists
 
-- **Today's check-in card.** Opens a short form (sleep hours, workout yes or no, steps in thousands). Once saved, it shows the saved values and cannot be edited or saved again. Saving also posts a check-in post to the feed, which the database does.
-- **This week.** Three targets with the caller's own counts for the IST week (Monday to Sunday):
+- **Today's check-in card (Home).** A dark, soft surface: "Tonight · 10 PM IST", "Close the loop.", and one **Check in** button that opens the short form (sleep hours, workout yes or no, steps in thousands) in a sheet. Once saved the sheet closes, a calm toast says "Logged for Tuesday.", and the card turns deep moss and says what was logged (a blank reads "not logged", never zero). It cannot be edited or saved again. Saving also posts a check-in post to the feed, which the database does. If yesterday has no check-in the card says "Yesterday was not logged. Today still counts." The database accepts a check-in for today only, so yesterday cannot be filled in later.
+- **This week (Home and Progress).** Three targets with the caller's own counts for the IST week (Monday to Sunday), as quiet rows with dots, the count over the target in the serif, and the status in words ("Target met", "2 to go"). Each row is also one sentence for a screen reader. Progress adds day-by-day dots with the actual values and a plain-language line for each:
   - Sleep: 7 hours or more, every day.
   - Workout: yes on 3 or more days. A workout post on a day counts as a yes for that day.
   - Steps: 8 thousand or more on 3 or more days.
-  - A blank counts as a miss. "Target met" appears when a target is reached.
-- **Body.** The latest weekly entry and the baseline. A blank shows "not logged" and is never scored. A "Log this week" form adds this week's entry, once.
-- **Baseline prompt.** Shown until the baseline is saved or hidden on this device. "Skip for now" hides it for the current visit only; it returns on the next visit. "Hide on this device" hides it on this device. The Body card's "Add baseline" button opens the same form while no baseline is saved, even after the prompt is hidden.
+  - A blank counts as a miss. The count shown is capped at the target; "Target met" appears when it is reached.
+- **Body check-in (Progress).** Private to the person ("Only you can see this. It is never in the leaderboard."). The latest weekly entry and the starting baseline for weight, waist and body fat; a blank shows "Not logged" and is never scored. An action adds this week's values, once (the form is the Metrics mode on Update).
+- **Body trends (Progress).** A calm private line chart for each measure, with the weekly and overall change in words. No red or green: a change is not good or bad here.
+- **Check-in history (Progress).** The last weeks, newest first, each "Complete", "In progress" or "Incomplete" with the missing days named, and the week's targets and streak from the published report when there is one. "See every day" lists each saved day of the last 365 days.
+- **Baseline prompt.** Shown until the baseline is saved or hidden on this device. "Skip for now" hides it for the current visit only; it returns on the next visit. "Hide on this device" hides it on this device. The body check-in's "Add baseline" button opens the same form while no baseline is saved, even after the prompt is hidden.
 - **Empty and error states.** Nothing saved yet, no weekly entry, no baseline, and a safe message with a retry when a read fails. Non-members see a members-only message instead of the screen.
 
 ## What it reads and writes

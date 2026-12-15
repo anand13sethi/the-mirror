@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   addDays,
@@ -13,7 +13,7 @@ import { ADMIN, fakeAccessService, MEMBER } from '@/test/fake-access-service'
 import { FakeAuthService, TEST_USER } from '@/test/fake-auth-service'
 import { fakeCheckinService } from '@/test/fake-checkin-service'
 import { TestProviders } from '@/test/TestProviders'
-import { ThisWeekCard } from './ThisWeekCard'
+import { HomeWeekProgress } from './HomeWeekProgress'
 
 // Pinned clock, as in ProgressScreen.test.tsx: "this week" is the one under test on every run.
 const PINNED_NOW = new Date('2026-12-15T10:00:00+05:30')
@@ -34,7 +34,7 @@ function renderCard({
       accessService={fakeAccessService(access)}
     >
       <CheckinServiceContext value={checkins}>
-        <ThisWeekCard />
+        <HomeWeekProgress />
       </CheckinServiceContext>
     </TestProviders>,
   )
@@ -45,7 +45,7 @@ beforeEach(() => {
   vi.setSystemTime(PINNED_NOW)
 })
 
-describe('ThisWeekCard', () => {
+describe('HomeWeekProgress', () => {
   it('shows nothing to a non-member, and reads no check-ins', () => {
     const { checkins } = renderCard({ access: ADMIN })
     expect(screen.queryByRole('heading', { name: 'This week' })).not.toBeInTheDocument()
@@ -61,16 +61,27 @@ describe('ThisWeekCard', () => {
       workoutDays: [dayAt(3)],
     })
     await screen.findByRole('heading', { name: 'This week' })
-    const sleep = (await screen.findByText('Sleep', { selector: 'span' })).closest('li')
-    const workout = (await screen.findByText('Workout', { selector: 'span' })).closest('li')
-    if (!sleep || !workout) throw new Error('target rows not rendered')
-    expect(within(sleep).getByText('1 of 7 days')).toBeInTheDocument()
-    expect(within(workout).getByText('2 of 3 days')).toBeInTheDocument()
+    expect(
+      screen.getByText(/Sleep: 1 of 7 nights with 7 hours of sleep or more\. 6 to go\./),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Workout: 2 of 3 days with a workout\. 1 to go\./)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Steps: 2 of 3 days with 8 thousand steps or more\. 1 to go\./),
+    ).toBeInTheDocument()
+  })
+
+  it('never shows more than the target, but says when it is met', async () => {
+    renderCard({ workoutDays: [dayAt(0), dayAt(1), dayAt(2), dayAt(3)] })
+    expect(
+      await screen.findByText(/Workout: 3 of 3 days with a workout\. Target met\./),
+    ).toBeInTheDocument()
   })
 
   it('says so when nothing is logged this week yet', async () => {
     renderCard()
-    expect(await screen.findByText('No check-ins saved this week yet.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Nothing logged yet this week. Monday has no memory.'),
+    ).toBeInTheDocument()
   })
 
   it('shows the error with a retry when the check-ins cannot be read', async () => {
@@ -86,7 +97,7 @@ describe('ThisWeekCard', () => {
         accessService={fakeAccessService(MEMBER)}
       >
         <CheckinServiceContext value={checkins}>
-          <ThisWeekCard />
+          <HomeWeekProgress />
         </CheckinServiceContext>
       </TestProviders>,
     )

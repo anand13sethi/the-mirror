@@ -2,7 +2,10 @@
 
 > Docs index: [README](../README.md#docs-index). Related: [design](design.md), [wireframes](wireframes/README.md), [decisions](decisions.md#d-17-screenshot-tooling-with-a-project-local-chromium).
 
-UI changes are reviewed against the anonymized wireframe ([wireframes/](wireframes/)). A local screenshot script captures both the wireframe and the running app at phone, tablet and desktop widths so they can be compared side by side. It is local-only: it is not part of CI and there are no end-to-end tests.
+UI changes are reviewed in two ways, both local-only (neither is part of CI, and there are no end-to-end tests):
+
+1. **The preview harness** (current): `/preview.html` renders the real signed-in routes with sample data and no backend, so every screen and state can be photographed at any width. See [the preview harness](#the-preview-harness).
+2. **The wireframe comparison** (original): a script captures the old anonymized wireframe ([wireframes/](wireframes/)) next to the running app. The wireframe is the indigo first design and is superseded by the [paper-and-ink redesign](design.md); the script is kept for the login and register pages, which it still covers.
 
 Supported on macOS and Linux (the install script uses a POSIX `VAR=value command` assignment). On Linux the headless shell may need system libraries; installing them (`playwright install-deps`) is a system-level change and is deliberately not scripted here.
 
@@ -69,6 +72,20 @@ Compare `wireframe/home-390.png` with `app/home-390.png`, and so on.
 These are screenshot artifacts, not layout bugs, in both the wireframe and the app.
 
 The wireframe asks for the Inter font but does not bundle it, so its screenshots can differ between machines with and without Inter installed. The app will self-host Inter.
+
+## The preview harness
+
+`preview.html` (repository root) and `src/dev/` are a dev-only entry: `src/dev/preview.tsx` mounts the real route tree in a memory router with plain-object services (`src/dev/preview-services.ts`) and sample people and posts (`src/dev/preview-data.ts`). It is not part of the production build (`vite build` uses `index.html` only) and the sample data never leaves the machine. Open it with `npm run dev`, then `http://localhost:5173/preview.html?p=/home`.
+
+Query flags: `p` (the route), `checked=1` (today's check-in already saved), `empty=1` (no posts, no report), `members=1` (people at the door and open votes), `nobody=1` (a non-member).
+
+```sh
+# With `npm run dev` running and `npm run screenshots:install` done once
+node scripts/preview-screenshots.mjs                              # all four pages at 320, 375, 430, 768, 1280
+node scripts/preview-screenshots.mjs --pages "/home?checked=1" --widths 375 --viewport --tag done
+```
+
+Output goes to `.screenshots/preview/` (gitignored). The script reports page errors, console errors and any horizontal overflow, which is a layout bug at every width.
 
 ## Privacy
 

@@ -22,7 +22,7 @@ export function OfflineBanner({
       {!online && (
         <div
           className={cn(
-            'flex items-center gap-2 rounded-lg bg-warning-soft px-[14px] py-3 text-[12px] font-semibold text-warning',
+            'flex items-center gap-2 rounded-lg bg-warning-soft px-4 py-3 text-[13px] font-medium text-warning',
             bannerClassName,
           )}
         >

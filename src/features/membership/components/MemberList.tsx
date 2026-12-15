@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { MemberSummary } from '../types'
+import { ListHeading } from './ListHeading'
 
 type MemberListProps = {
   members: MemberSummary[]
@@ -8,22 +9,20 @@ type MemberListProps = {
   onRemove: (userId: string) => void
 }
 
-/** The Ghost's list of members, each with Remove. Removing asks once more before it acts. */
+/** The admin's list of members, each with Remove. Removing asks once more before it acts. */
 export function MemberList({ members, busy, onRemove }: MemberListProps) {
   const [confirming, setConfirming] = useState<string | null>(null)
   const headingId = useId()
   return (
     <section aria-labelledby={headingId}>
-      <h3 id={headingId} className="mb-2 text-[13px]">
-        Members
-      </h3>
+      <ListHeading id={headingId}>Members</ListHeading>
       {members.length === 0 ? (
         <p className="subtitle">No members yet.</p>
       ) : (
-        <ul className="grid gap-2">
+        <ul className="divide-y divide-border">
           {members.map((member) => (
-            <li key={member.id} className="flex items-center justify-between gap-3">
-              <span className="min-w-0 truncate text-[14px] font-semibold">
+            <li key={member.id} className="flex items-center justify-between gap-3 py-3">
+              <span className="min-w-0 truncate text-[15px] font-semibold">
                 {member.displayName}
               </span>
               {confirming === member.id ? (

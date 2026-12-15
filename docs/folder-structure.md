@@ -22,16 +22,19 @@ wireframe, icon PNGs and `package-lock.json` left out for readability), then ann
 │   ├── logo.svg, favicon.svg      brand mark (favicon.svg is on a dark fill)
 │   ├── pwa-icon.svg               generator source art (not precached)
 │   └── pwa-*.png, maskable-*.png, apple-touch-icon-*.png, favicon.ico   generated icons, committed
+├── preview.html                   dev-only screen harness (not in the production build)
 ├── scripts/                       Node scripts behind the npm scripts (see below)
 │   ├── check-dist.mjs             post-build guard
 │   ├── check-docs.mjs             docs hygiene check
 │   ├── db-types.mjs               regenerate database.types.ts from the hosted DB
 │   ├── preview-cf.mjs             local Workers emulator wrapper (state kept in .wrangler/)
-│   ├── screenshots.mjs            local visual-review tool
+│   ├── preview-screenshots.mjs    screenshots of the real screens through preview.html (local)
+│   ├── screenshots.mjs            local visual-review tool for the wireframe comparison
 │   └── supabase.mjs               project-local Supabase CLI wrapper (state kept in .cache/)
 ├── src/
 │   ├── main.tsx                   entry: preload-error guard, PWA registration, render <App />
 │   ├── env.d.ts                   Vite and PWA client types, VITE_* typings
+│   ├── dev/                       preview.tsx, preview-data.ts, preview-services.ts: the harness's sample data and plain-object services (dev only)
 │   ├── app/                       composition, not features
 │   │   ├── App.tsx                provider tree
 │   │   ├── router.tsx             the route tree
@@ -56,17 +59,17 @@ wireframe, icon PNGs and `package-lock.json` left out for readability), then ann
 │   │   │   ├── hooks/             use-access.ts (TanStack Query), access-service-context.ts
 │   │   │   ├── services/          calls the is_member() and is_admin() functions
 │   │   │   └── types/             Access
-│   │   └── membership/            proposals and votes (the Home card)
-│   │       ├── index.ts           PUBLIC ENTRY: MembershipCard, MembershipServiceContext, types
-│   │       ├── components/        MembershipCard, WaitingList, ProposalList, MemberList
+│   │   └── membership/            proposals and votes (a notice on Home, the circle sheet)
+│   │       ├── index.ts           PUBLIC ENTRY: MembershipNotice, MembershipSheet, MembershipServiceContext, types
+│   │       ├── components/        MembershipNotice, MembershipSheet, InviteBlock, WaitingList, ProposalList, MemberList
 │   │       ├── hooks/             use-membership.ts (TanStack Query), membership-service-context.ts
 │   │       ├── services/          the RPCs: waiting_accounts, propose_member, vote_on_proposal, ...
 │   │       └── types/             WaitingAccount, Proposal, MembershipAction
 │   ├── components/                shared UI, no business logic
-│   │   ├── ui/                    shadcn-style primitives (button, card, input, ...) and the Toaster
+│   │   ├── ui/                    shadcn-style primitives (button, card, input, sheet, popover, ...), use-return-focus.ts and the Toaster
 │   │   ├── common/                states (loading, empty, error), FormField, OfflineBanner, ...
 │   │   ├── layout/                AppShell, AuthLayout, CenteredPage, Topbar, PageHeader, BrandMark
-│   │   └── navigation/            Sidebar, BottomNav, nav-items.ts (the one list of destinations)
+│   │   └── navigation/            Sidebar, BottomNav (the floating pill), nav-items.ts (the one list of destinations)
 │   ├── hooks/                     app-wide hooks (use-online-status.ts)
 │   ├── lib/                       shared helpers, none tied to a feature or to React components
 │   │   ├── errors.ts              AppError and error mapping
@@ -157,7 +160,7 @@ Example: a `groups` feature. Names are illustrative; nothing named `groups` exis
    `src/app/router.tsx` with `lazy: () => import('@/routes/<page>')` and `handle: { title }`, inside
    `RequireAuth` (and `AppShell` if it is a signed-in page). Keep pages thin.
 8. **Navigation.** If it is a primary destination, add it to `src/components/navigation/nav-items.ts`
-   (the sidebar and phone bottom nav both render that list).
+   (the sidebar and the pill navigation both render that list).
 9. **Database first.** Any table the feature reads needs RLS enabled with policies before the UI
    relies on it, in a migration under `supabase/migrations/`. Regenerate `database.types.ts`
    (`npm run db:types`).

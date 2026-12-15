@@ -1,13 +1,14 @@
+import { Expand, ImageOff, MessageCircle } from 'lucide-react'
 import { useState } from 'react'
 import { Avatar } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { RatingPanel } from '@/features/ratings'
+import { cn } from '@/lib/utils'
 import { formatPostTime } from '../format'
 import { postCategoryLabel } from '../labels'
 import type { FeedPost, ReactionEmoji } from '../types'
-import { CommentSection } from './CommentSection'
-import { ReactionBar } from './ReactionBar'
+import { MediaViewer } from './MediaViewer'
+import { PostSheet } from './PostSheet'
+import { ReactionPopover } from './ReactionPopover'
 
 type PostCardProps = {
   post: FeedPost
@@ -20,9 +21,122 @@ type PostCardProps = {
   onPhotoError: () => void
   /** False while the feed is still reading the ratings of its Showing Off posts in one request. */
   ratingsReady?: boolean
+  /** A static look at the card (the Update page's live preview): nothing opens, nothing is saved. */
+  preview?: boolean
 }
 
-/** One post in the feed: who, when, what, the photo, reactions, comments and (for its author) delete. */
+// Every card has the same outer size, photo or not. The media sits on top and takes whatever the
+// lower surface leaves; text, reactions and comments sit in that surface, which overlaps it a
+// little. It is a minimum, not a fixed height, so larger text sizes grow the card instead of
+// clipping it.
+const CARD_HEIGHT = 'min-h-[468px] sm:min-h-[480px]'
+
+/** The quiet line every post carries. Check-ins also say where the body numbers are. */
+function audienceLabel(post: FeedPost): string {
+  if (post.kind === 'checkin') return 'Visible to the circle · Body metrics stay private'
+  if (post.kind === 'showing_off')
+    return 'Visible to the circle · Feedback is voluntary and attributed'
+  return 'Visible to the circle'
+}
+
+/** The greeting-card quote on a soft colour field: how a text-only post looks. */
+function QuoteField({ post, onOpen }: { post: FeedPost; onOpen?: () => void }) {
+  const checkin = post.kind === 'checkin'
+  const content = (
+    <>
+      <span
+        aria-hidden="true"
+        className="absolute top-4 left-4 rounded-pill bg-paper/80 px-3 py-1.5 text-[12px] leading-none font-medium text-checkin-done"
+      >
+        {postCategoryLabel(post)}
+      </span>
+      <span
+        className={cn(
+          'line-clamp-6 px-6 font-display tracking-[-0.02em] text-checkin-done',
+          checkin ? 'text-[24px]/[1.2]' : 'text-[28px]/[1.12] sm:text-[30px]/[1.12]',
+        )}
+      >
+        {post.body || 'A quiet one.'}
+      </span>
+    </>
+  )
+  const field = cn(
+    'relative flex min-h-[200px] flex-1 items-center justify-start pt-14 pb-10',
+    checkin ? 'bg-soft' : 'bg-success-soft',
+  )
+  if (!onOpen) return <div className={field}>{content}</div>
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      // The name holds the quote itself, so a screen reader hears the post, not just "open".
+      aria-label={`Open ${post.authorName ?? 'Former member'}'s post, ${postCategoryLabel(post)}: ${post.body || 'A quiet one.'}`}
+      className={cn(field, 'w-full cursor-pointer text-left')}
+    >
+      {content}
+    </button>
+  )
+}
+
+/** The photo, cropped for the card (portrait friendly). Tapping it opens the original fullscreen. */
+function PhotoField({
+  post,
+  onOpen,
+  onPhotoError,
+}: {
+  post: FeedPost
+  onOpen?: () => void
+  onPhotoError: () => void
+}) {
+  const authorName = post.authorName ?? 'Former member'
+  const alt = post.body
+    ? `Photo from ${authorName}: ${post.body.slice(0, 120)}`
+    : `Photo from ${authorName}`
+  const label = (
+    <span className="absolute top-4 left-4 rounded-pill bg-ink/60 px-3 py-1.5 text-[12px] leading-none font-medium text-paper backdrop-blur-sm">
+      {postCategoryLabel(post)}
+    </span>
+  )
+  const image = (
+    <>
+      <img
+        src={post.photoUrl ?? undefined}
+        alt={alt}
+        loading="lazy"
+        onError={onPhotoError}
+        // Faces and subjects tend to sit in the upper part of a portrait: crop towards the top.
+        className="absolute inset-0 size-full object-cover object-[50%_28%]"
+      />
+      {label}
+      <span
+        aria-hidden="true"
+        className="absolute right-4 bottom-8 inline-flex items-center gap-1.5 rounded-pill bg-ink/60 px-3 py-1.5 text-[12px] leading-none font-medium text-paper backdrop-blur-sm"
+      >
+        <Expand className="size-3.5" strokeWidth={2} />
+        Tap to view
+      </span>
+    </>
+  )
+  const field = 'relative min-h-[220px] flex-1 overflow-hidden bg-soft'
+  if (!onOpen) return <div className={field}>{image}</div>
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`View photo from ${authorName} fullscreen`}
+      className={cn(field, 'w-full cursor-zoom-in')}
+    >
+      {image}
+    </button>
+  )
+}
+
+/**
+ * One post in the feed. Every card has the same outer size: the photo (or, for a text-only post, a
+ * soft colour field with the text set large) fills the top, and a lower surface holds who, what,
+ * reactions, comments and who can see it. Anything longer (the whole text, comments, ratings,
+ * delete) opens in a sheet, so the feed stays an even rhythm.
+ */
 export function PostCard({
   post,
   userId,
@@ -32,115 +146,134 @@ export function PostCard({
   onDelete,
   onPhotoError,
   ratingsReady = true,
+  preview = false,
 }: PostCardProps) {
-  const [confirmingDelete, setConfirmingDelete] = useState(false)
-  const [commentsOpen, setCommentsOpen] = useState(false)
+  const [viewerOpen, setViewerOpen] = useState(false)
+  const [sheetOpen, setSheetOpen] = useState(false)
   const authorName = post.authorName ?? 'Former member'
-  // Check-in posts stay: the record of a check-in cannot be undone by its author.
-  const canDelete = post.kind !== 'checkin' && post.authorId === userId
+  const hasPhoto = post.photoUrl !== null
+  const photoMissing = post.photoPath !== null && post.photoUrl === null
+  const isOwn = post.authorId === userId
+  const openSheet = preview ? undefined : () => setSheetOpen(true)
 
   return (
-    <li
-      id={`post-${post.id}`}
-      className="grid scroll-mt-4 gap-3 rounded-[15px] border border-border p-[14px] sm:rounded-xl"
+    <article
+      aria-label={preview ? 'Preview of your post' : `Post by ${authorName}`}
+      className={cn('relative flex flex-col overflow-hidden surface', CARD_HEIGHT)}
     >
-      <div className="flex items-center gap-3">
-        <Avatar name={authorName} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[14px] font-bold">{authorName}</p>
-          <p className="subtitle text-[12px]">
-            <time dateTime={post.createdAt}>{formatPostTime(post.createdAt)}</time>
-          </p>
-        </div>
-        <Badge variant={post.kind === 'showing_off' ? 'tag' : 'neutral'} className="shrink-0">
-          {postCategoryLabel(post)}
-        </Badge>
-      </div>
-
-      {post.body && <p className="text-[14px] whitespace-pre-line">{post.body}</p>}
-
-      {post.photoUrl && (
-        <img
-          src={post.photoUrl}
-          alt={`Photo from ${authorName}`}
-          loading="lazy"
-          onError={onPhotoError}
-          className="max-h-[480px] w-full rounded-lg object-cover"
+      {hasPhoto ? (
+        <PhotoField
+          post={post}
+          onPhotoError={onPhotoError}
+          onOpen={preview ? undefined : () => setViewerOpen(true)}
         />
+      ) : photoMissing ? (
+        <div className="relative flex min-h-[200px] flex-1 flex-col items-center justify-center gap-2 bg-soft pb-8 text-muted-foreground">
+          <ImageOff aria-hidden="true" className="size-6" strokeWidth={1.5} />
+          <p className="text-[13px]">Photo unavailable</p>
+        </div>
+      ) : (
+        <QuoteField post={post} onOpen={openSheet} />
       )}
-      {post.photoPath && !post.photoUrl && (
-        <p className="subtitle text-[12px]">Photo unavailable</p>
-      )}
 
-      <ReactionBar
-        reactions={post.reactions}
-        canReact={canInteract}
-        busy={busy}
-        onToggle={onReact}
-      />
+      <div className="relative -mt-6 grid flex-none gap-2.5 rounded-t-[24px] bg-card px-5 pt-4 pb-3 sm:px-6">
+        <div className="flex items-center gap-3">
+          <Avatar name={authorName} size="sm" />
+          <p className="min-w-0 flex-1 truncate text-[14px] font-medium">
+            {authorName}
+            {isOwn && !preview && <span className="font-normal text-muted-foreground"> · you</span>}
+          </p>
+          <time dateTime={post.createdAt} className="shrink-0 text-[12px] text-muted-foreground">
+            {preview ? 'Just now' : formatPostTime(post.createdAt)}
+          </time>
+        </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          aria-expanded={commentsOpen}
-          onClick={() => setCommentsOpen((open) => !open)}
-        >
-          {commentsOpen ? 'Hide comments' : `Comments (${post.commentCount})`}
-        </Button>
+        {hasPhoto && post.body && (
+          <button
+            type="button"
+            onClick={openSheet}
+            disabled={preview}
+            className="text-left disabled:cursor-default"
+          >
+            <span className="line-clamp-2 font-display text-[19px]/[1.25] tracking-[-0.01em]">
+              {post.body}
+            </span>
+          </button>
+        )}
 
-        {canDelete &&
-          (confirmingDelete ? (
-            <span className="flex basis-full flex-wrap items-center justify-end gap-2">
-              <span className="text-[12px] font-semibold">Delete this post?</span>
-              <Button
-                type="button"
-                size="sm"
-                variant="destructive"
-                disabled={busy}
-                aria-label="Confirm delete"
-                onClick={() => {
-                  setConfirmingDelete(false)
-                  onDelete()
-                }}
-              >
-                Delete
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => setConfirmingDelete(false)}
-              >
-                Cancel
-              </Button>
+        <div className="-mx-2 flex items-center gap-1">
+          {preview ? (
+            <span className="px-3 text-[13px] text-muted-foreground">
+              Reactions and comments appear here.
             </span>
           ) : (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              disabled={busy}
-              aria-label="Delete post"
-              onClick={() => setConfirmingDelete(true)}
-            >
-              Delete
-            </Button>
-          ))}
+            <>
+              <ReactionPopover
+                reactions={post.reactions}
+                canReact={canInteract}
+                busy={busy}
+                onToggle={onReact}
+              />
+              <button
+                type="button"
+                onClick={() => setSheetOpen(true)}
+                aria-label={`Comments, ${post.commentCount}`}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-pill px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-soft hover:text-foreground"
+              >
+                <MessageCircle aria-hidden="true" className="size-[18px]" strokeWidth={1.75} />
+                <span aria-hidden="true" className="tabular-nums">
+                  {post.commentCount}
+                </span>
+              </button>
+              {post.kind === 'showing_off' && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  className="ml-auto"
+                  onClick={() => setSheetOpen(true)}
+                >
+                  {isOwn ? 'See reviews' : 'Review'}
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+
+        <p className="text-[12px]/[1.35] text-muted-foreground">{audienceLabel(post)}</p>
       </div>
 
-      {post.kind === 'showing_off' && (
-        <RatingPanel
-          postId={post.id}
-          authorId={post.authorId}
-          userId={userId}
-          canRate={canInteract}
-          summaryReady={ratingsReady}
+      {!preview && hasPhoto && post.photoUrl && (
+        <MediaViewer
+          open={viewerOpen}
+          onOpenChange={setViewerOpen}
+          src={post.photoUrl}
+          alt={`Photo from ${authorName}${post.body ? `: ${post.body.slice(0, 120)}` : ''}`}
+          author={authorName}
+          when={formatPostTime(post.createdAt)}
+          caption={post.body}
         />
       )}
-
-      {commentsOpen && <CommentSection postId={post.id} canComment={canInteract} />}
-    </li>
+      {!preview && (
+        <PostSheet
+          post={post}
+          open={sheetOpen}
+          onOpenChange={setSheetOpen}
+          userId={userId}
+          canInteract={canInteract}
+          busy={busy}
+          onDelete={onDelete}
+          ratingsReady={ratingsReady}
+          onViewPhoto={
+            hasPhoto
+              ? () => {
+                  setSheetOpen(false)
+                  setViewerOpen(true)
+                }
+              : undefined
+          }
+        />
+      )}
+    </article>
   )
 }

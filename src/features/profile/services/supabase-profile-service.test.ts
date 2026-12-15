@@ -20,16 +20,28 @@ beforeEach(() => {
 })
 
 describe('supabaseProfileService.getProfile', () => {
-  it('reads only the id and display name of the caller', async () => {
-    const query = queryFor({ data: { id: 'user-1', display_name: 'Dana' }, error: null })
-    from.mockReturnValue(query)
+  it('reads only the id and display name of the caller, and the date they joined', async () => {
+    const profile = queryFor({ data: { id: 'user-1', display_name: 'Dana' }, error: null })
+    const membership = queryFor({ data: { joined_at: '2026-10-05T09:00:00Z' }, error: null })
+    from.mockReturnValueOnce(profile).mockReturnValueOnce(membership)
     expect(await supabaseProfileService.getProfile('user-1')).toEqual({
       id: 'user-1',
       displayName: 'Dana',
+      memberSince: '2026-10-05T09:00:00Z',
     })
-    expect(from).toHaveBeenCalledWith('profiles')
-    expect(query.select).toHaveBeenCalledWith('id, display_name')
-    expect(query.eq).toHaveBeenCalledWith('id', 'user-1')
+    expect(from).toHaveBeenNthCalledWith(1, 'profiles')
+    expect(profile.select).toHaveBeenCalledWith('id, display_name')
+    expect(profile.eq).toHaveBeenCalledWith('id', 'user-1')
+    expect(from).toHaveBeenNthCalledWith(2, 'memberships')
+    expect(membership.select).toHaveBeenCalledWith('joined_at')
+    expect(membership.eq).toHaveBeenCalledWith('user_id', 'user-1')
+  })
+
+  it('has no join date for someone who is not a member', async () => {
+    from
+      .mockReturnValueOnce(queryFor({ data: { id: 'user-1', display_name: 'Dana' }, error: null }))
+      .mockReturnValueOnce(queryFor({ data: null, error: null }))
+    expect((await supabaseProfileService.getProfile('user-1')).memberSince).toBeNull()
   })
 
   it('reports a missing profile as not found', async () => {

@@ -6,7 +6,10 @@ import { Topbar } from '@/components/layout/Topbar'
 import { BottomNav } from '@/components/navigation/BottomNav'
 import { Sidebar } from '@/components/navigation/Sidebar'
 
-/** Layout route for the signed-in app: sidebar, topbar, content, and the phone bottom nav. */
+/**
+ * Layout route for the signed-in app. Desktop: the dark rail and the content on paper, centred on
+ * the muted outer background. Phone and tablet: a quiet header and the floating pill footer.
+ */
 export function AppShell() {
   const mainRef = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
@@ -28,20 +31,20 @@ export function AppShell() {
   }, [pathname])
 
   return (
-    <div className="min-h-dvh sm:grid sm:grid-cols-[var(--sidebar-width-sm)_minmax(0,1fr)] md:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]">
+    <div className="min-h-dvh bg-background md:mx-auto md:grid md:max-w-[1440px] md:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]">
       <a
         href="#main"
-        className="sr-only rounded-lg bg-card px-4 py-2 font-bold shadow-modal outline-offset-2 outline-ring focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-(--z-toast) focus:px-4 focus:py-2 focus-visible:outline-2 focus-visible:outline-solid"
+        className="sr-only rounded-pill bg-ink px-4 py-2 font-semibold text-primary-foreground shadow-modal outline-offset-2 outline-ring focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-(--z-toast) focus-visible:outline-2 focus-visible:outline-solid"
       >
         Skip to content
       </a>
       <Sidebar />
       <div className="min-w-0">
         <Topbar />
-        {/* Between the topbar and the page. Takes no space while online. */}
+        {/* Between the header and the page. Takes no space while online. */}
         <OfflineBanner
-          className="mx-auto max-w-(--content-max-width) px-[15px] sm:px-[clamp(18px,4vw,48px)]"
-          bannerClassName="mt-3"
+          className="mx-auto max-w-(--content-max-width) px-(--gutter)"
+          bannerClassName="mb-2"
         />
         <main id="main" ref={mainRef} tabIndex={-1}>
           <PageContainer>

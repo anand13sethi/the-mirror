@@ -1,4 +1,4 @@
-import type { BodyChange, LatestReport } from '../types'
+import type { LatestReport } from '../types'
 
 /**
  * The seam between the UI and the database for the weekly report. Implementations throw `AppError`
@@ -8,6 +8,4 @@ import type { BodyChange, LatestReport } from '../types'
 export type WeeklyReportService = {
   /** The most recently published report, or null when none is published yet. */
   latestReport(): Promise<LatestReport | null>
-  /** Body changes for the week that starts on `weekStart`, read live. */
-  bodyChanges(weekStart: string): Promise<BodyChange[]>
 }

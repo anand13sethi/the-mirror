@@ -26,7 +26,8 @@ export function formatScore(value: number | null): string {
 export function formatWhen(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return 'Unknown time'
-  return date.toLocaleString(undefined, {
+  return date.toLocaleString('en-GB', {
+    hour12: true,
     day: 'numeric',
     month: 'short',
     hour: 'numeric',

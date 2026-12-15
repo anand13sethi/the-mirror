@@ -1,75 +1,96 @@
+import { useState } from 'react'
 import { ErrorState } from '@/components/common/ErrorState'
 import { LoadingState } from '@/components/common/LoadingState'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { Card, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { useAccess } from '@/features/access'
 import { SignOutButton } from '@/features/auth'
+import { MembershipSheet } from '@/features/membership'
 import { toAppError } from '@/lib/errors'
 import { useProfile } from '../hooks/use-profile'
-import { DisplayNameForm } from './DisplayNameForm'
-import { PreferencesCard } from './PreferencesCard'
+import { ProfileHero } from './ProfileHero'
 
-/** The profile page: the display name, preferences, the privacy line and sign-out. */
+/**
+ * The profile page, kept short on purpose: who you are, one way to invite someone good, and the
+ * account (status, sign-out, the privacy line). Notification settings live behind the bell.
+ */
 export function ProfilePage() {
   return (
-    <>
-      <PageHeader
-        eyebrow="Your account"
-        title="Profile"
-        subtitle="Manage the name and preferences visible to your group."
-      />
-      <div className="grid gap-[15px] md:gap-[19px]">
-        <DisplayNameCard />
-        <PreferencesCard />
-        <Card>
-          <CardHeader>
-            <CardTitle>Privacy</CardTitle>
-          </CardHeader>
-          <p className="subtitle">
-            Your email and private account details are never displayed to group members.
-          </p>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Session</CardTitle>
-          </CardHeader>
-          <div className="flex items-center justify-between gap-4">
-            <p className="subtitle text-[12px]">Sign out ends the session on this device.</p>
-            <SignOutButton />
-          </div>
-        </Card>
+    <div className="grid gap-8 md:gap-10">
+      <Identity />
+      <div className="grid gap-8 md:grid-cols-2 md:gap-6">
+        <InviteSection />
+        <AccountSection />
       </div>
-    </>
+    </div>
   )
 }
 
-function DisplayNameCard() {
+function Identity() {
   const profile = useProfile()
   // Decide on the data first: a failed background refresh keeps the last known name on screen.
-  if (!profile.data) {
-    return (
+  if (profile.data) return <ProfileHero profile={profile.data} />
+  return (
+    <>
+      <PageHeader title="Profile" className="mb-0 sm:mb-0" />
       <Card>
-        <CardHeader>
-          <CardTitle>Display name</CardTitle>
-        </CardHeader>
         {profile.isError ? (
           <ErrorState
-            as="h3"
-            title="Your name couldn't be loaded"
+            as="h2"
+            title="Your profile couldn't be loaded"
             message={toAppError(profile.error).message}
             onRetry={() => void profile.refetch()}
+            className="px-0 py-4"
           />
         ) : (
           <LoadingState label="Loading your profile…" />
         )}
       </Card>
-    )
-  }
+    </>
+  )
+}
+
+function InviteSection() {
+  const [open, setOpen] = useState(false)
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Display name</CardTitle>
-      </CardHeader>
-      <DisplayNameForm initialName={profile.data.displayName} />
+    <Card variant="soft" className="flex flex-col items-start gap-4">
+      <div>
+        <h2 className="mb-1">Invite someone good.</h2>
+        <p className="subtitle text-[15px]">
+          Invitations still follow group approval: they sign up, the circle votes.
+        </p>
+      </div>
+      <Button onClick={() => setOpen(true)}>Start an invite</Button>
+      <MembershipSheet open={open} onOpenChange={setOpen} />
     </Card>
+  )
+}
+
+/** What the viewer is, in plain words. Never the word "Ghost". Nothing while unknown or for neither. */
+function statusLabel(role: { isMember: boolean; isAdmin: boolean } | undefined) {
+  if (role?.isMember) return 'Active member'
+  if (role?.isAdmin) return 'Administrator'
+  return null
+}
+
+function AccountSection() {
+  const status = statusLabel(useAccess().data)
+  return (
+    <section aria-labelledby="account-heading" className="grid content-start gap-4">
+      <h2 id="account-heading" className="mb-0">
+        Account
+      </h2>
+      {status && (
+        <div className="flex items-center justify-between gap-3 border-y border-border py-3.5">
+          <span className="text-[15px]">Membership</span>
+          <span className="text-[15px] font-semibold">{status}</span>
+        </div>
+      )}
+      <SignOutButton />
+      <p className="subtitle text-[13px]">
+        Your email and private account details are never shown to the group.
+      </p>
+    </section>
   )
 }

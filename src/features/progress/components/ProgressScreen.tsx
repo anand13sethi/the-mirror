@@ -13,19 +13,18 @@ import {
   useDailyCheckins,
   useWorkoutPostDays,
 } from '@/features/checkins'
-import { PastWeeksCard } from '@/features/weekly-report'
 import { toAppError } from '@/lib/errors'
 import { useBaselineEntry } from '../baseline-entry'
-import { BaselinePrompt } from './BaselinePrompt'
-import { BodyCard } from './BodyCard'
-import { CheckinHistoryCard } from './CheckinHistoryCard'
-import { TodayCheckinCard } from './TodayCheckinCard'
-import { WeekTargetsCard } from './WeekTargetsCard'
-import { countWeek, joinBaseline } from '../summary'
+import { BodyCheckinPanel } from './BodyCheckinPanel'
+import { BodyTrends } from './BodyTrends'
+import { CheckinHistory } from './CheckinHistory'
+import { WeekSection } from './WeekSection'
+import { countWeek, joinBaseline, weekDayStates } from '../summary'
 
 /**
- * The My Progress content: today's check-in, this week's targets, and the body section. Members
- * only; the database enforces it, and this screen only avoids asking for data it cannot have.
+ * The Progress content: this week against the targets, the private body check-in and trends, and
+ * the check-in history. Today's check-in lives on Home. Members only; the database enforces it,
+ * and this screen only avoids asking for data it cannot have.
  */
 export function ProgressScreen() {
   const { isConfigured, user } = useAuth()
@@ -108,25 +107,27 @@ function ProgressContent() {
   }
   if (!daily.data || !workoutPosts.data || !body.data) return <PageLoading />
 
+  const weekDays = istWeekDays(weekStart)
   const counts = countWeek({
     daily: daily.data,
     workoutPostDays: workoutPosts.data,
-    weekDays: istWeekDays(weekStart),
+    weekDays,
   })
-  const savedToday = daily.data.find((row) => row.day === today)
+  const days = weekDayStates({
+    daily: daily.data,
+    workoutPostDays: workoutPosts.data,
+    weekDays,
+    today,
+  })
 
   return (
-    <div className="grid gap-[15px] md:grid-cols-2 md:gap-[19px]">
-      <TodayCheckinCard
-        day={today}
-        saved={savedToday}
-        prefillWorkout={workoutPosts.data.includes(today)}
-      />
-      <WeekTargetsCard counts={counts} />
-      <BaselinePrompt entry={baselineEntry} />
-      <BodyCard rows={body.data} weekStart={weekStart} baselineEntry={baselineEntry} />
-      <CheckinHistoryCard today={today} />
-      <PastWeeksCard />
+    <div className="grid gap-12 sm:gap-14">
+      <div className="grid gap-12 sm:grid-cols-2 sm:items-start sm:gap-8 md:gap-14">
+        <WeekSection counts={counts} days={days} />
+        <BodyCheckinPanel rows={body.data} weekStart={weekStart} baselineEntry={baselineEntry} />
+      </div>
+      <BodyTrends rows={body.data} />
+      <CheckinHistory today={today} />
     </div>
   )
 }

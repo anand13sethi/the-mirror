@@ -34,7 +34,7 @@ Everything the shell needs, listed at build time (27 entries, about 960 KiB):
   lazy route chunk, so any route works offline), `logo.svg`, `favicon.*`, the icon PNGs
   and `manifest.webmanifest`. `pwa-icon.svg` (the icon generator's source art, not referenced by the
   manifest or `index.html`) is excluded with `globIgnores`.
-- Inter variable font, **Latin and Latin Extended subsets only** (about 133 kB).
+- Inter variable font and Newsreader variable font (the serif for headings), **Latin and Latin Extended subsets only**. Both are in the precache so the app looks the same offline.
 - Navigations are answered with the precached `/index.html`, then React Router renders the route.
   This is how deep links work offline. The exceptions are the denylist in
   `src/config/pwa-navigation.ts`: anything under `/assets/`, and paths ending in a known static-file
@@ -118,7 +118,7 @@ appears.
 Name "The Mirror", `start_url` `/home`, `scope` and `id` `/`, `display: standalone`, theme `#111318`
 (the dark sidebar colour), background `#f4f5f7`. Icons: 192 and 512 (`any`) and a 512 `maskable`.
 
-Icons are generated from `public/pwa-icon.svg` (the brand mark on its dark rounded square) with
+Icons are generated from `public/pwa-icon.svg` (the "reflection" mark on its dark rounded square) with
 `@vite-pwa/assets-generator`; the PNGs and `favicon.ico` are **committed**, so a normal build
 needs no image tooling. To regenerate after changing the SVG or `pwa-assets.config.ts`:
 
@@ -126,7 +126,7 @@ needs no image tooling. To regenerate after changing the SVG or `pwa-assets.conf
 npm run pwa:assets
 ```
 
-The maskable icon pads the mark to the central 80% safe zone on `#111318`; the iOS icon
+The maskable icon pads the mark to the central 80% safe zone on the ink `#252a27`; the iOS icon
 (`apple-touch-icon-180x180.png`) is opaque and full-bleed. The generator uses `sharp`, which is
 already in `node_modules` (through `wrangler`); it writes only into the project.
 

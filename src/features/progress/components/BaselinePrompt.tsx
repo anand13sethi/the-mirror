@@ -1,41 +1,38 @@
+import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
-import { Card, CardHeader, CardTitle } from '@/components/ui/card'
-import { BodyCheckinForm } from '@/features/checkins'
 import type { BaselineEntry } from '../baseline-entry'
 
+/** The Update page's Metrics mode hosts the form. Progress only points at it. */
+export const METRICS_PATH = '/update?mode=metrics'
+
 /**
- * The join baseline prompt, and the one place the baseline form opens from the prompt. It shows until
- * the baseline is saved or hidden on this device. Skipping is allowed and the prompt comes back on
- * the next visit. Every field is optional.
+ * A compact, kind prompt for the join baseline. It shows until the baseline is saved or hidden on
+ * this device. "Skip for now" hides it for this visit only. Opening the form is a link to the
+ * Update page; there is no inline form here.
  */
 export function BaselinePrompt({ entry }: { entry: BaselineEntry }) {
   if (!entry.promptShown) return null
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="grid gap-0.5">
-          <CardTitle>Add your baseline</CardTitle>
-          <p className="subtitle">
-            Record your weight, waist and body fat once, as a starting point. Every field is
-            optional.
-          </p>
-        </div>
-      </CardHeader>
-
-      {entry.formOpen ? (
-        <BodyCheckinForm isJoin onCancel={entry.closeForm} />
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={entry.openForm}>Add baseline</Button>
-          <Button variant="secondary" onClick={entry.skip}>
-            Skip for now
-          </Button>
-          <Button variant="ghost" onClick={entry.hide}>
-            Hide on this device
-          </Button>
-        </div>
-      )}
-    </Card>
+    <div className="grid gap-3 border-t border-border/70 pt-5">
+      <div>
+        <h3 className="mb-0.5 text-[15px]">Add a starting point</h3>
+        <p className="subtitle">
+          Weight, waist and body fat, once, so later weeks have something to compare with. Every
+          field is optional.
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild size="sm">
+          <Link to={METRICS_PATH}>Add a starting point</Link>
+        </Button>
+        <Button variant="ghost" size="sm" onClick={entry.skip}>
+          Skip for now
+        </Button>
+        <Button variant="ghost" size="sm" onClick={entry.hide}>
+          Hide on this device
+        </Button>
+      </div>
+    </div>
   )
 }

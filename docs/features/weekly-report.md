@@ -20,7 +20,7 @@ Status: the database part (migration `20261215170000_weekly_report.sql`, its tes
 Migration: `supabase/migrations/20261215170000_weekly_report.sql`. Tests: `supabase/tests/weekly-report.test.mjs` (PGlite).
 
 - `weekly_reports` (one row per week, `week_start` a Monday, `payload` a JSON array with one element per member, `published_at`). Row level security is on. Members and the Ghost can read it; clients have no insert, update or delete, and no policy for them.
-- `weekly_report_body(p_week)`: the body readings for the week, read live from `body_checkins`, with the weekly and overall changes. Members and the Ghost only. A missing reading is null, never a miss. It is the only read function a client can call.
+- `weekly_report_body(p_week)`: the caller's **own** body readings for the week, read live from `body_checkins`, with the weekly and overall changes. Members and the Ghost may call it, but it returns only the caller's row (migration `20261216140000_weekly_body_own_only.sql`; before that it returned every member's, which broke the rule that body metrics are private). The Ghost has no body row and gets none. A missing reading is null, never a miss. The app does not call it today: the report shows day counts only. It is the only read function a client can call.
 - `publish_weekly_report(p_week)`: stores the snapshot, including each member's streak. It is idempotent (a second call stores nothing and returns false). It refuses a week that is not over yet (before 23:00 IST on its Sunday) and a date that is not a Monday. No client can call it.
 - The streak is fixed at publish time and chains from the stored snapshots. For each member: a week that misses the streak condition (workout days under 3, or steps days under 3) stores 0; a week that qualifies stores the streak in the latest earlier snapshot that contains the member, plus 1; a member with no earlier snapshot uses `streak_for`, once. Unsaved fields at publish time count as misses. Later edits and deletes never change a stored snapshot.
 - `streak_for(p_user, p_week)`: the streak ending at `p_week`, looking back at most 104 weeks, counted from live data. Internal. It is used only as the fallback above, and as a helper.
@@ -32,12 +32,12 @@ Migration: `supabase/migrations/20261215170000_weekly_report.sql`. Tests: `supab
 
 Feature: `src/features/weekly-report/`.
 
-- `LeaderboardCard` (Home, top row, first): rank, name, targets hit and streak for the latest published week. Ties on targets are broken by streak; people level on both share a rank.
-- `WeeklySummaryCard` (Home, top row, second, spans two rows on tablet and up): for each member, the streak, the score, the three day counts against their targets, and the body changes (this week and since joining).
-- Both cards show the same states: "not logged" for blank readings in the body table; an empty state when nothing is published, when Supabase is not configured (nothing is called), or when the person is not a member; a safe error with a retry for anything else.
-- The cards read only the latest published snapshot, plus the body changes for that week.
+- `LeaderboardCard` (Home, beside the week's progress on one surface): avatar, name, targets hit (for example 3/3) and, when there is one, the streak, for the latest published week. It says "Ranked by consistency, not body metrics." Ties on targets are broken by streak; people level on both share a rank. Each row is also one sentence for a screen reader (rank, name, "3 of 3 targets hit").
+- `WeeklyReportSheet` (opened by "The week in full" under the leaderboard): for each member, the streak, the score and the three day counts against their targets, in a sheet so Home stays calm. A blank counts as a miss, and the sheet says so.
+- Both show the same states: an empty state when nothing is published, when Supabase is not configured (nothing is called), or when the person is not a member; a safe error with a retry for anything else.
+- They read only the latest published snapshot. **No body metrics appear anywhere in the report**: not in the leaderboard, not in the sheet, not in the snapshot.
 
-The layout is one column on phones and two from `md` up. Membership and the feed are unchanged.
+Home puts the week's progress and the leaderboard side by side from `md` up and stacks them on phones. Membership and the feed sit below.
 
 ## Judgement calls
 
@@ -47,19 +47,19 @@ These are decisions made without the owner's answer. Each one is easy to change.
 2. Not in the feed. The report shows in the Home top row only. Nothing is inserted into `posts`.
 3. Publishing never runs early. The publish function itself refuses a week before its Sunday 23:00 IST, for every caller, not just the schedule. The owner asked for this as a rule; the check is in the database.
 4. Body baseline for the first week. A member with no earlier weekly entry measures this week against the join baseline. A member who has earlier entries but skipped last Monday gets no weekly change (null), not a change against the join baseline. The overall change is always against the join baseline.
-5. The body columns in the RPC include last Monday's values (`prev_*`), which are the weekly baseline. They are shown in the database only; the cards show the changes.
+5. The body columns in the RPC include last Monday's values (`prev_*`), which are the weekly baseline. They are shown in the database only; the app does not show body changes in the report.
 6. Snapshot names. Display names are stored when the report is published. A later rename does not change an old report.
 7. Streaks are stored with the snapshot and chain from earlier snapshots (see the database section). The streak on Home is the one stored when that week was published, so neither the week in progress nor later data changes it. A week with no published report is skipped: the streak carries on from the latest earlier snapshot. This is the owner's decision (15 Dec 2026).
 8. Score rounding: the score is rounded to the nearest whole percent, with halves rounded up.
 9. `service_role` also loses execute on the new functions, which is stricter than the existing pattern. The publish function is reached only through pg_cron, which runs as the database owner.
 10. "Names only" on the leaderboard is read as "no emails and no other personal data". The card also shows each person's targets hit and streak, because the ranking depends on them.
 11. The schedule is written in UTC because pg_cron reads cron expressions in UTC. If the hosted project's pg_cron is set up to another zone, the expression must change.
-12. Members removed after publish. A member removed from the group after a week was published keeps their row in that week's snapshot. Their body changes are read live and joined to current memberships, so that week's body table shows "not logged" for them. Kept as is; the SQL is unchanged.
+12. Members removed after publish. A member removed from the group after a week was published keeps their row in that week's snapshot. Their body changes are read live and joined to current memberships, so they have none. Kept as is.
 
 ## Not built
 
 - No feed post for the report (judgement call 2).
-- No group history page. The Past weeks card on My Progress shows only the signed-in member's own line for each of the last 52 published weeks; other members' past weeks are not shown anywhere.
+- No group history page. The check-in history on Progress shows only the signed-in member's own line for each of the last 52 published weeks; other members' past weeks are not shown anywhere.
 - No week-in-progress card on Home. The live counts are calculated only inside the database (`weekly_metrics_for`); no client function or app call reads them.
 - No notifications or reminders.
 - No recalculation of a report after it is published. Publishing is one-shot by design.

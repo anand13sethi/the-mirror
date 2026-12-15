@@ -2,12 +2,13 @@ import { useId } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import type { Proposal } from '../types'
+import { ListHeading } from './ListHeading'
 
 type ProposalListProps = {
   title: string
   emptyText?: string
   proposals: Proposal[]
-  /** Only members vote; the Ghost sees the counts without the buttons. */
+  /** Only members vote; the admin sees the counts without the buttons. */
   canVote: boolean
   busy: boolean
   onVote: (proposalId: string, yes: boolean) => void
@@ -24,13 +25,11 @@ export function ProposalList({
   const headingId = useId()
   return (
     <section aria-labelledby={headingId}>
-      <h3 id={headingId} className="mb-2 text-[13px]">
-        {title}
-      </h3>
+      <ListHeading id={headingId}>{title}</ListHeading>
       {proposals.length === 0 ? (
         <p className="subtitle">{emptyText}</p>
       ) : (
-        <ul className="grid gap-3">
+        <ul className="divide-y divide-border">
           {proposals.map((proposal) => (
             <ProposalRow
               key={proposal.id}
@@ -68,16 +67,16 @@ function ProposalRow({
 }) {
   const decided = proposal.status !== 'pending'
   return (
-    <li className="grid gap-2">
+    <li className="grid gap-2.5 py-3.5">
       <div className="flex items-center justify-between gap-3">
-        <span className="min-w-0 truncate text-[14px] font-semibold">{proposal.candidateName}</span>
+        <span className="min-w-0 truncate text-[15px] font-semibold">{proposal.candidateName}</span>
         {decided && (
           <Badge variant={proposal.status === 'approved' ? 'success' : 'neutral'}>
             {decisionLabel(proposal)}
           </Badge>
         )}
       </div>
-      <p className="subtitle">
+      <p className="subtitle text-[13px]">
         Proposed by {proposal.proposerName ?? 'a former member'} · Yes {proposal.yesCount} · No{' '}
         {proposal.noCount}
       </p>

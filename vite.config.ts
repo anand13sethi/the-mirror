@@ -42,8 +42,8 @@ function pwa(): Plugin[] {
       start_url: '/home',
       scope: '/',
       display: 'standalone',
-      theme_color: '#111318',
-      background_color: '#f4f5f7',
+      theme_color: '#f7f7f2',
+      background_color: '#f7f7f2',
       lang: 'en',
       categories: ['lifestyle', 'health'],
       icons: [
@@ -65,6 +65,8 @@ function pwa(): Plugin[] {
         '**/*.{js,css,html,svg,png,ico}',
         'assets/inter-latin-wght-normal-*.woff2',
         'assets/inter-latin-ext-wght-normal-*.woff2',
+        'assets/newsreader-latin-wght-normal-*.woff2',
+        'assets/newsreader-latin-ext-wght-normal-*.woff2',
       ],
       // Generator source art: not referenced by the manifest or index.html, so offline never needs it.
       // push-sw.js is loaded by importScripts below, not precached as part of the app shell.

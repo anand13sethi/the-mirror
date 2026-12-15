@@ -26,12 +26,12 @@ export function EmptyState({
       {Icon && (
         <span
           aria-hidden="true"
-          className="mb-3 grid size-12 place-items-center rounded-full bg-accent text-accent-foreground"
+          className="mb-3 grid size-12 place-items-center rounded-full bg-soft text-accent-foreground"
         >
           <Icon className="size-5" />
         </span>
       )}
-      <Heading className="mb-1 text-[15px] tracking-normal">{title}</Heading>
+      <Heading className="mb-1 font-display text-[19px] tracking-normal">{title}</Heading>
       {description && <p className="subtitle max-w-xs">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>

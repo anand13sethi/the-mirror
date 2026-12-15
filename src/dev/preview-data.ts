@@ -1,0 +1,217 @@
+// Dev-only sample data for /preview.html. Fictional people and numbers; nothing here is real.
+import { addDays, istDay, istWeekStart } from '@/features/checkins'
+import type { BodyCheckin, DailyCheckin } from '@/features/checkins'
+import type { FeedPost, ReactionEmoji } from '@/features/feed'
+import type { LatestReport, ReportMember } from '@/features/weekly-report'
+import type { Notification } from '@/features/notifications'
+
+export const ME = { id: 'me', email: 'aditi@example.test', displayName: 'Aditi Rao' }
+
+/** A soft, abstract portrait picture as an SVG data URL (800 by 1000), so no image files are needed. */
+export function portrait(top: string, bottom: string, accent: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs><rect width="800" height="1000" fill="url(#g)"/><circle cx="560" cy="250" r="110" fill="${accent}" opacity=".55"/><path d="M0 760 C200 640 340 700 520 620 S720 600 800 640 V1000 H0Z" fill="${accent}" opacity=".35"/><path d="M0 860 C220 780 380 840 560 770 S740 760 800 790 V1000 H0Z" fill="#252a27" opacity=".28"/><ellipse cx="300" cy="470" rx="70" ry="82" fill="#252a27" opacity=".4"/><path d="M170 800 C170 640 230 570 300 570 S430 640 430 800Z" fill="#252a27" opacity=".4"/></svg>`
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
+}
+
+const EMOJIS: ReactionEmoji[] = ['🔥', '💪', '👏', '😂', '💀', '🙌']
+
+function reactions(counts: number[], mine: ReactionEmoji[] = []): FeedPost['reactions'] {
+  return EMOJIS.map((emoji, index) => ({
+    emoji,
+    count: counts[index] ?? 0,
+    mine: mine.includes(emoji),
+  }))
+}
+
+function hoursAgo(hours: number): string {
+  return new Date(Date.now() - hours * 3_600_000).toISOString()
+}
+
+export function feedPosts(): FeedPost[] {
+  const base = {
+    showingOffCategory: null,
+    photoPath: null,
+  } as const
+  return [
+    {
+      ...base,
+      id: 'p1',
+      kind: 'update',
+      authorId: 'u-rohan',
+      authorName: 'Rohan Mehta',
+      createdAt: hoursAgo(2),
+      updateCategory: 'workout',
+      body: 'Legs, finally. Squats were humbling, the stairs afterwards were worse.',
+      photoUrl: portrait('#c9d3c0', '#8f9c86', '#f3efe2'),
+      reactions: reactions([4, 3, 2, 1, 0, 1], ['🔥']),
+      commentCount: 3,
+    },
+    {
+      ...base,
+      id: 'p2',
+      kind: 'update',
+      authorId: 'u-isha',
+      authorName: 'Isha Nair',
+      createdAt: hoursAgo(5),
+      updateCategory: 'general',
+      body: 'Three days in a row of leaving the phone outside the bedroom. Sleep is suspiciously good.',
+      photoUrl: null,
+      photoPath: null,
+      reactions: reactions([1, 0, 3, 2, 0, 0]),
+      commentCount: 1,
+    },
+    {
+      ...base,
+      id: 'p3',
+      kind: 'showing_off',
+      authorId: 'u-kabir',
+      authorName: 'Kabir Shah',
+      createdAt: hoursAgo(9),
+      updateCategory: null,
+      showingOffCategory: 'lifestyle_presentation',
+      body: 'New jacket, same excuses.',
+      photoUrl: portrait('#d9c2b8', '#a77d6c', '#f6ebe2'),
+      reactions: reactions([2, 0, 1, 3, 1, 0]),
+      commentCount: 0,
+    },
+    {
+      ...base,
+      id: 'p4',
+      kind: 'checkin',
+      authorId: 'u-maya',
+      authorName: 'Maya Iyer',
+      createdAt: hoursAgo(14),
+      updateCategory: null,
+      body: 'Sleep 7.5 hours, worked out, 9k steps.',
+      photoUrl: null,
+      reactions: reactions([0, 1, 2, 0, 0, 0]),
+      commentCount: 0,
+    },
+    {
+      ...base,
+      id: 'p5',
+      kind: 'update',
+      authorId: 'me',
+      authorName: 'Aditi Rao',
+      createdAt: hoursAgo(26),
+      updateCategory: 'walking',
+      body: 'Walked the long way home. 11k steps and one very smug podcast.',
+      photoUrl: portrait('#c8d0dc', '#7f8ea6', '#f2f0e8'),
+      reactions: reactions([0, 2, 4, 0, 0, 2], ['👏']),
+      commentCount: 2,
+    },
+  ]
+}
+
+function member(
+  userId: string,
+  displayName: string,
+  sleepDays: number,
+  workoutDays: number,
+  stepsDays: number,
+  streak: number,
+): ReportMember {
+  const targetsHit = Number(sleepDays >= 7) + Number(workoutDays >= 3) + Number(stepsDays >= 3)
+  return {
+    userId,
+    displayName,
+    sleepDays,
+    workoutDays,
+    stepsDays,
+    targetsHit,
+    score: Math.round((targetsHit / 3) * 100),
+    streak,
+  }
+}
+
+export function reports(): LatestReport[] {
+  const monday = istWeekStart(istDay())
+  const weeks = [1, 2, 3, 4, 5, 6]
+  return weeks.map((back, index) => ({
+    weekStart: addDays(monday, -7 * back),
+    publishedAt: new Date(Date.now() - back * 7 * 86_400_000).toISOString(),
+    members: [
+      member('me', 'Aditi Rao', 6 - (index % 2), 3, 3 - (index % 3 === 2 ? 1 : 0), 4 - index),
+      member('u-rohan', 'Rohan Mehta', 7, 4, 4, 6),
+      member('u-isha', 'Isha Nair', 5, 3, 2, 1),
+      member('u-kabir', 'Kabir Shah', 4, 2, 3, 0),
+      member('u-maya', 'Maya Iyer', 7, 3, 3, 3),
+    ].map((row) => ({ ...row, streak: Math.max(0, row.streak) })),
+  }))
+}
+
+/** Daily check-ins for the last `weeks` weeks. Today is only included when `includeToday`. */
+export function dailyCheckins(weeks: number, includeToday: boolean): DailyCheckin[] {
+  const today = istDay()
+  const rows: DailyCheckin[] = []
+  for (let back = weeks * 7; back >= 0; back -= 1) {
+    const day = addDays(today, -back)
+    if (day === today && !includeToday) continue
+    // Leave a few gaps so "not logged" is visible, including one day last week.
+    if (back === 9 || back === 17 || back === 30) continue
+    const seed = back % 5
+    rows.push({
+      id: `d-${day}`,
+      day,
+      sleepHours: [7.5, 6.5, 8, 7, 5.5][seed] ?? 7,
+      workout: [true, false, true, true, false][seed] ?? null,
+      stepsK: [9, 6.5, 11, 8.5, 4][seed] ?? null,
+    })
+  }
+  return rows
+}
+
+export function bodyCheckins(): BodyCheckin[] {
+  const monday = istWeekStart(istDay())
+  const rows: BodyCheckin[] = [
+    {
+      id: 'b-join',
+      weekStart: addDays(monday, -49),
+      isJoin: true,
+      weightKg: 82.4,
+      waistCm: 91,
+      bodyFatPct: 24.1,
+    },
+  ]
+  const weights = [82.1, 81.8, 81.9, 81.2, 80.9, 80.7]
+  weights.forEach((weightKg, index) => {
+    rows.push({
+      id: `b-${index}`,
+      weekStart: addDays(monday, -7 * (weights.length - index)),
+      isJoin: false,
+      weightKg,
+      waistCm: index === 2 ? null : 90.6 - index * 0.4,
+      bodyFatPct: index % 2 === 0 ? 23.8 - index * 0.2 : null,
+    })
+  })
+  return rows
+}
+
+export function notifications(): Notification[] {
+  return [
+    {
+      id: 'n1',
+      kind: 'reaction',
+      subjectId: 'p5',
+      actorName: 'Rohan Mehta',
+      createdAt: hoursAgo(1),
+      readAt: null,
+    },
+    {
+      id: 'n2',
+      kind: 'checkin_reminder',
+      subjectId: null,
+      actorName: null,
+      createdAt: hoursAgo(3),
+      readAt: null,
+    },
+    {
+      id: 'n3',
+      kind: 'weekly_report',
+      subjectId: null,
+      actorName: null,
+      createdAt: hoursAgo(60),
+      readAt: hoursAgo(50),
+    },
+  ]
+}

@@ -2,9 +2,9 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import type * as React from 'react'
 import { cn } from '@/lib/utils'
 
-// `tag` is the uppercase indigo label (wireframe `.tag`); the rest are the status pills (`.pill`).
+// Quiet status pills. Meaning is always in the words too, never in the colour alone.
 const badgeVariants = cva(
-  'inline-flex items-center rounded-full px-[9px] py-[5px] text-[10px] font-bold whitespace-nowrap',
+  'inline-flex items-center rounded-pill px-2.5 py-1 text-[12px]/none font-medium whitespace-nowrap',
   {
     variants: {
       variant: {
@@ -12,7 +12,8 @@ const badgeVariants = cva(
         success: 'bg-success-soft text-success',
         warning: 'bg-warning-soft text-warning',
         destructive: 'bg-destructive-soft text-destructive',
-        tag: 'rounded-sm bg-accent px-2 font-extrabold tracking-[0.06em] text-accent-foreground uppercase',
+        // A small uppercase label: use sparingly.
+        tag: 'bg-soft px-2.5 text-[11px] font-semibold tracking-[0.08em] text-accent-foreground uppercase',
       },
     },
     defaultVariants: { variant: 'neutral' },

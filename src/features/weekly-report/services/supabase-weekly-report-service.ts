@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { AppError, toAppError } from '@/lib/errors'
 import { getSupabase } from '@/lib/supabase/client'
-import type { BodyChange, LatestReport, ReportMember } from '../types'
+import type { LatestReport, ReportMember } from '../types'
 import type { ReportHistoryService } from './report-history-service'
 import type { WeeklyReportService } from './weekly-report-service'
 
@@ -62,27 +62,6 @@ export const supabaseWeeklyReportService: WeeklyReportService = {
       if (error) throw error
       if (!data) return null
       return toReport(data)
-    } catch (error) {
-      throw toAppError(error)
-    }
-  },
-
-  async bodyChanges(weekStart): Promise<BodyChange[]> {
-    try {
-      const { data, error } = await getSupabase().rpc('weekly_report_body', {
-        p_week: weekStart,
-      })
-      if (error) throw error
-      return (data ?? []).map((row) => ({
-        userId: row.user_id,
-        displayName: row.display_name,
-        weightWeeklyKg: row.weight_change_kg,
-        waistWeeklyCm: row.waist_change_cm,
-        bodyFatWeeklyPct: row.body_fat_change_pct,
-        weightOverallKg: row.weight_overall_change_kg,
-        waistOverallCm: row.waist_overall_change_cm,
-        bodyFatOverallPct: row.body_fat_overall_change_pct,
-      }))
     } catch (error) {
       throw toAppError(error)
     }

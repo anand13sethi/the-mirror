@@ -27,19 +27,3 @@ export type LatestReport = {
   publishedAt: string
   members: ReportMember[]
 }
-
-/**
- * A member's body change for the week. Null means "not logged" (a missing reading), never a miss.
- * The weekly change is against last Monday's entry (the join baseline for the first week); the
- * overall change is against the join baseline.
- */
-export type BodyChange = {
-  userId: string
-  displayName: string
-  weightWeeklyKg: number | null
-  waistWeeklyCm: number | null
-  bodyFatWeeklyPct: number | null
-  weightOverallKg: number | null
-  waistOverallCm: number | null
-  bodyFatOverallPct: number | null
-}

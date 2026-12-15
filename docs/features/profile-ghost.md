@@ -8,14 +8,15 @@ guards are in [auth.md](../auth.md).
 
 For any member, the page shows:
 
+- **Identity.** A hero with the avatar, the display name, "Member since {month year}" (from `memberships.joined_at`) and "Part of the circle.", and an **Edit profile** button that opens the name form in a sheet.
 - **Display name.** An editable field. A name is 1 to 40 characters after trimming. Spaces, tabs,
   line breaks and invisible marks at either end are trimmed, the same way the database trims them,
   and characters are counted the way Postgres counts them. An empty name is refused in the form. A
   name the database rejects shows a clear message, and any other failure shows generic copy.
-- **Preferences.** Two switches, **Activity notifications** ("Group posts and milestones") and **Accountability nudges** ("Reminders for your commitments"). Both are on by default and save for this member. They control the bell's notifications; see [notifications.md](notifications.md). There is no roast-frequency setting; the owner removed it. The card is not shown to the Ghost, who is not a member.
-- **Privacy.** "Your email and private account details are never displayed to group members."
-- **Session.** A sign-out button (the existing `SignOutButton`). Sign out ends the session on this
-  device.
+- **Invite.** "Invite someone good." with a **Start an invite** button. Invitations still follow group approval: they sign up, and the circle votes (see the membership feature).
+- **Account.** The membership status, a calm **Sign out** (the existing `SignOutButton`, which ends the session on this device) and the line "Your email and private account details are never shown to the group."
+
+The page is intentionally short. It has **no** notification preferences (they moved behind the bell, see [notifications.md](notifications.md)), no roast settings (the owner removed roast frequency), no "visible to the circle" dashboard, no body-metric visibility panel and no other settings panels. The circle (people at the door and open votes) is no longer a card on Home: a one-line notice appears there only when something needs the viewer, and "Review" opens the circle in a sheet.
 
 What it reads and writes:
 
