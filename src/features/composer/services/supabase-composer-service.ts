@@ -1,0 +1,68 @@
+import { AppError, toAppError } from '@/lib/errors'
+import { getSupabase, type AppSupabaseClient } from '@/lib/supabase/client'
+import type { Database } from '@/lib/supabase/database.types'
+import { PHOTO_EXTENSIONS } from '../photo'
+import type { NewPost } from '../types'
+import type { ComposerService } from './composer-service'
+
+type PostInsert = Database['public']['Tables']['posts']['Insert']
+
+const PHOTO_BUCKET = 'post-photos'
+/** The only message a failed upload shows. The server's own text stays in `cause`. */
+export const PHOTO_UPLOAD_FAILED = "The photo couldn't be uploaded. Try again."
+
+/** Uploads under `<author id>/<random name>`, the folder the storage policy checks. */
+async function uploadPhoto(supabase: AppSupabaseClient, authorId: string, file: File) {
+  if (!Object.hasOwn(PHOTO_EXTENSIONS, file.type)) throw new AppError('validation')
+  const extension = PHOTO_EXTENSIONS[file.type]
+  const path = `${authorId}/${crypto.randomUUID()}.${extension}`
+  const { error } = await supabase.storage
+    .from(PHOTO_BUCKET)
+    .upload(path, file, { contentType: file.type, upsert: false })
+  if (error) {
+    throw new AppError(toAppError(error).code, { message: PHOTO_UPLOAD_FAILED, cause: error })
+  }
+  return path
+}
+
+async function removeQuietly(supabase: AppSupabaseClient, path: string) {
+  try {
+    await supabase.storage.from(PHOTO_BUCKET).remove([path])
+  } catch {
+    // The post was not saved. A stray private photo is harmless and can be cleared later.
+  }
+}
+
+function toRow(post: NewPost, photoPath: string | null): PostInsert {
+  const shared = { author_id: post.authorId, body: post.body, photo_path: photoPath }
+  if (post.kind === 'update') {
+    return {
+      ...shared,
+      kind: 'update',
+      update_category: post.updateCategory,
+      showing_off_category: null,
+    }
+  }
+  return {
+    ...shared,
+    kind: 'showing_off',
+    update_category: null,
+    showing_off_category: post.showingOffCategory,
+  }
+}
+
+export const supabaseComposerService: ComposerService = {
+  async createPost(post) {
+    try {
+      const supabase = getSupabase()
+      const photoPath = post.photo ? await uploadPhoto(supabase, post.authorId, post.photo) : null
+      const { error } = await supabase.from('posts').insert(toRow(post, photoPath))
+      if (error) {
+        if (photoPath) await removeQuietly(supabase, photoPath)
+        throw error
+      }
+    } catch (error) {
+      throw toAppError(error)
+    }
+  },
+}
