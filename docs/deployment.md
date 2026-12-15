@@ -131,6 +131,7 @@ commit or **Retry build**). Variables:
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
+- `VITE_VAPID_PUBLIC_KEY` (optional; the public VAPID key that turns on phone notifications)
 
 Cloudflare's Builds API keeps production and preview build variables as separate sets
 (`production_settings` and `previews_base_config`). Set the variables for both so preview builds

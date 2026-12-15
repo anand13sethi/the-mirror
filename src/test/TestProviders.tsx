@@ -6,7 +6,12 @@ import { CheckinServiceContext, type CheckinService } from '@/features/checkins'
 import { ComposerServiceContext, type ComposerService } from '@/features/composer'
 import { FeedServiceContext, type FeedService } from '@/features/feed'
 import { MembershipServiceContext, type MembershipService } from '@/features/membership'
-import { NotificationServiceContext, type NotificationService } from '@/features/notifications'
+import {
+  NotificationServiceContext,
+  PushServiceContext,
+  type NotificationService,
+  type PushService,
+} from '@/features/notifications'
 import { RatingsServiceContext, type RatingsService } from '@/features/ratings'
 import { WeeklyReportServiceContext, type WeeklyReportService } from '@/features/weekly-report'
 import { fakeAccessService } from '@/test/fake-access-service'
@@ -15,6 +20,7 @@ import { fakeComposerService } from '@/test/fake-composer-service'
 import { fakeFeedService } from '@/test/fake-feed-service'
 import { fakeMembershipService } from '@/test/fake-membership-service'
 import { fakeNotificationService } from '@/test/fake-notification-service'
+import { fakePushService } from '@/test/fake-push-service'
 import { fakeRatingsService } from '@/test/fake-ratings-service'
 import { fakeWeeklyReportService } from '@/test/fake-weekly-report-service'
 
@@ -40,6 +46,8 @@ type Props = {
   notificationService?: NotificationService
   /** Defaults to one with no check-ins saved. */
   checkinService?: CheckinService
+  /** Defaults to one where this browser is not subscribed. */
+  pushService?: PushService
 }
 
 const DEFAULT_ACCESS_SERVICE = fakeAccessService()
@@ -63,10 +71,12 @@ export function TestProviders({
   ratingsService = DEFAULT_RATINGS_SERVICE,
   notificationService,
   checkinService,
+  pushService,
 }: Props) {
   // One fresh fake per render tree, so notification and check-in state and call counts never carry between tests.
   const [fallbackNotificationService] = useState(() => fakeNotificationService())
   const [fallbackCheckinService] = useState(() => fakeCheckinService())
+  const [fallbackPushService] = useState(() => fakePushService())
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider service={service} isConfigured={isConfigured}>
@@ -80,7 +90,9 @@ export function TestProviders({
                       value={notificationService ?? fallbackNotificationService}
                     >
                       <CheckinServiceContext value={checkinService ?? fallbackCheckinService}>
-                        {children}
+                        <PushServiceContext value={pushService ?? fallbackPushService}>
+                          {children}
+                        </PushServiceContext>
                       </CheckinServiceContext>
                     </NotificationServiceContext>
                   </RatingsServiceContext>

@@ -14,6 +14,7 @@ describe('.env.example', () => {
     expect(Object.keys(values).sort()).toEqual([
       'VITE_SUPABASE_PUBLISHABLE_KEY',
       'VITE_SUPABASE_URL',
+      'VITE_VAPID_PUBLIC_KEY',
     ])
     expect(parseEnv(values)).toEqual({
       configured: false,

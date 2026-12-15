@@ -172,17 +172,17 @@ Example: a `groups` feature. Names are illustrative; nothing named `groups` exis
 These are intentions drawn from [product-notes.md](product-notes.md) and the placeholder pages. **None of
 these folders exists**, and the names, boundaries and even the list may change.
 
-| Planned folder  | Intended scope                                                                         |
-| --------------- | -------------------------------------------------------------------------------------- |
-| `feed`          | Group activity feed, reactions and comments                                            |
-| `groups`        | The group, membership proposals and votes                                              |
-| `progress`      | The My Progress views and history                                                      |
-| `metrics`       | Structured check-ins (weight, steps, ...) and missing-data handling                    |
-| `showing-off`   | Optional photo posts for peer feedback                                                 |
-| `peer-reviews`  | Attributed ratings of Showing Off posts                                                |
-| `notifications` | Preferences and nudges (push would also change the PWA strategy, see [pwa.md](pwa.md)) |
-| `challenges`    | Group challenges and the weekly leaderboard                                            |
-| `ghost-admin`   | The restricted administration console (role enforced in the database)                  |
+| Planned folder  | Intended scope                                                                                     |
+| --------------- | -------------------------------------------------------------------------------------------------- |
+| `feed`          | Group activity feed, reactions and comments                                                        |
+| `groups`        | The group, membership proposals and votes                                                          |
+| `progress`      | The My Progress views and history                                                                  |
+| `metrics`       | Structured check-ins (weight, steps, ...) and missing-data handling                                |
+| `showing-off`   | Optional photo posts for peer feedback                                                             |
+| `peer-reviews`  | Attributed ratings of Showing Off posts                                                            |
+| `notifications` | Preferences, nudges and phone push (the push handler is `public/push-sw.js`, see [pwa.md](pwa.md)) |
+| `challenges`    | Group challenges and the weekly leaderboard                                                        |
+| `ghost-admin`   | The restricted administration console (role enforced in the database)                              |
 
 ## Where the rest fits
 

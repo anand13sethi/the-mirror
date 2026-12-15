@@ -683,6 +683,14 @@ export type Database = {
         Args: { p_face_skin: number; p_hair: number; p_post: string; p_presentation: number }
         Returns: undefined
       }
+      remove_push_subscription: {
+        Args: { p_endpoint: string }
+        Returns: undefined
+      }
+      save_push_subscription: {
+        Args: { p_auth: string; p_endpoint: string; p_p256dh: string }
+        Returns: undefined
+      }
     }
     Enums: {
       post_kind: 'update' | 'showing_off' | 'checkin'

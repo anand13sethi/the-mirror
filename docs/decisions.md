@@ -51,6 +51,7 @@ yet ([verification.md](verification.md)). Pull request numbers refer to the squa
 | D-35 | Membership by proposal and vote                                              | Database                        |
 | D-36 | One-year retention, sleep rule, roast copy and the remaining features        | Database and app                |
 | D-37 | Photo cleanup by a queue and a daily Edge Function, and batched rating reads | Database, Edge Function and app |
+| D-38 | Phone notifications by web push, a database trigger and an Edge Function     | Database, Edge Function and app |
 
 ## Decision log
 
@@ -585,6 +586,51 @@ Each item lists options and a recommendation. Nothing here has been changed in t
     `post_ratings_for` input size, which needs a new migration.
 - **Status.** Accepted. **Reference.** `supabase/functions/cleanup-photos/`,
   `supabase/migrations/20261216120000_photo_cleanup.sql`, `src/features/ratings/hooks/use-ratings.ts`.
+
+### D-38 Phone notifications by web push, a database trigger and an Edge Function
+
+- **Context.** The product notes put OS-level web push in the first release, after in-app notifications
+  (D-36). Web push needs a server to hold a private key and to encrypt each message, which the browser
+  cannot do, and iPhone allows it only for apps added to the Home Screen.
+- **Decision.**
+  - **Delivery:** an after-insert trigger on `notifications` calls the `send-push` Edge Function through
+    `pg_net`. The notification row is the source of truth. The push is best effort, and a failure does
+    not roll back the row.
+  - **Subscriptions:** `push_subscriptions` holds one row per browser endpoint. No client can read it. A
+    member saves through `save_push_subscription` and removes through `remove_push_subscription`. An
+    endpoint is unique, so a browser that signs in as someone else moves to that person.
+  - **Function:** `send-push` does the Web Push encryption (RFC 8291 and 8188, `aes128gcm`) and the VAPID
+    token (ES256) with WebCrypto only, so it needs no npm package. It sends one fixed, neutral line per kind
+    and removes subscriptions the push service reports as gone.
+  - **Configuration:** the trigger reads the function URL and a shared secret from Vault. The function
+    checks the secret in constant time (`x-push-secret`) and is deployed with `--no-verify-jwt`. Its keys
+    and subject are function secrets. The public VAPID key is the only web push value in the app
+    (`VITE_VAPID_PUBLIC_KEY`), and the build fails if the value does not look like a public key.
+  - **Service worker:** `push` and `notificationclick` live in `public/push-sw.js`, imported by the
+    generated worker through `workbox.importScripts`. This keeps `generateSW`, the precache and the rules
+    in [pwa.md](pwa.md) unchanged.
+  - **iPhone:** push is offered only to The Mirror added to the Home Screen. The permission prompt appears
+    only after a tap.
+- **Judgement calls** (the owner can reverse each one).
+  - The phone text names no one and has no roast copy, because lock screens show it to anyone nearby.
+  - Delivery is at most once. A failed push is not queued or retried.
+  - The two switches also control phone notifications. There is no separate phone switch.
+  - A member can have ten browsers. The eleventh is refused, and one browser's push does not wait for
+    another's (each device is tried on its own, with a ten-second timeout, and redirects are not followed).
+  - Tapping a notification focuses an open app and does not navigate it, so an unsaved draft is never lost.
+  - A browser still subscribed after its person signed out is moved to whoever uses it next, because
+    the section saves the subscription again when it loads for a member.
+- **Consequences.**
+  - Nothing is live until the owner applies the migration, sets the Vault secrets and the function secrets,
+    deploys `send-push`, and sets `VITE_VAPID_PUBLIC_KEY` in Cloudflare (see
+    [database.md](database.md#web-push-phone-notifications)).
+  - `database.types.ts` was edited by hand for the two functions. Run `npm run db:types` after the
+    migration is applied.
+  - The encryption and the token were checked against independent implementations (`http_ece` and Node's
+    crypto). Delivery to a real phone has not been tested yet.
+- **Status.** Built on `feat/web-push`; pending the owner's steps and a phone test.
+  **Reference.** `supabase/migrations/20261216130000_web_push.sql`, `supabase/functions/send-push/`,
+  `src/features/notifications/push/`, `public/push-sw.js`.
 
 ### O-01 Supabase email delivery (SMTP)
 

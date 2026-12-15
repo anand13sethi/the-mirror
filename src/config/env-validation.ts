@@ -22,6 +22,14 @@ export const ENV_VARS = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY'] a
 export type EnvVarName = (typeof ENV_VARS)[number]
 
 export const PUBLISHABLE_KEY_PREFIX = 'sb_publishable_'
+
+/**
+ * The public half of the Web Push (VAPID) key pair: an uncompressed P-256 point, base64url. It is 65
+ * bytes, so 87 characters, and always starts with "B". It is optional. Its private half is a secret and
+ * must never be in a VITE_* variable; a value that does not have this shape is refused at build time.
+ */
+export const VAPID_PUBLIC_KEY_VARIABLE = 'VITE_VAPID_PUBLIC_KEY'
+export const VAPID_PUBLIC_KEY_PATTERN = /^B[A-Za-z0-9_-]{86}$/
 const SECRET_KEY_PREFIX = 'sb_secret_'
 const PUBLISHABLE_KEY_PATTERN = new RegExp(`^${PUBLISHABLE_KEY_PREFIX}[A-Za-z0-9_-]+$`)
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
@@ -129,14 +137,25 @@ export function parseEnv(rawEnv: Readonly<Record<string, unknown>>): EnvResult {
 }
 
 /**
+ * The VAPID public key when it has the right shape, otherwise undefined. Never throws.
+ */
+export function parseVapidPublicKey(raw: unknown): string | undefined {
+  const value = readValue(raw)
+  return value !== undefined && VAPID_PUBLIC_KEY_PATTERN.test(value) ? value : undefined
+}
+
+/**
  * Names of every `VITE_*` variable whose value looks like a secret. Checks all of them, not just
- * the two we read, because anything with that prefix ends up in the public bundle.
+ * the two we read, because anything with that prefix ends up in the public bundle. The VAPID variable
+ * must hold exactly the public key shape, so anything else in it (a private key, for example) counts.
  */
 export function findSecretVariables(rawEnv: Readonly<Record<string, unknown>>): string[] {
   return Object.keys(rawEnv).filter((name) => {
     if (!name.startsWith('VITE_')) return false
     const value = readValue(rawEnv[name])
-    return value !== undefined && looksLikeSecret(value)
+    if (value === undefined) return false
+    if (name === VAPID_PUBLIC_KEY_VARIABLE) return !VAPID_PUBLIC_KEY_PATTERN.test(value)
+    return looksLikeSecret(value)
   })
 }
 
@@ -147,8 +166,17 @@ export function findSecretVariables(rawEnv: Readonly<Record<string, unknown>>): 
 export function assertNoSecretsInEnv(rawEnv: Readonly<Record<string, unknown>>): void {
   const names = findSecretVariables(rawEnv)
   if (names.length === 0) return
+  const secrets = names.filter((name) => name !== VAPID_PUBLIC_KEY_VARIABLE)
+  if (secrets.length === 0) {
+    throw new Error(
+      `Refusing to build or serve: ${VAPID_PUBLIC_KEY_VARIABLE} must hold only the public VAPID key ` +
+        '(87 characters, starting with "B", from `npx web-push generate-vapid-keys`). Check it for a ' +
+        'stray character, or a private key pasted by mistake. The private key is a secret: it never ' +
+        'goes in a VITE_* variable.',
+    )
+  }
   throw new Error(
-    `Refusing to build or serve: ${names.join(', ')} looks like a secret key (an sb_secret_ key or a ` +
+    `Refusing to build or serve: ${secrets.join(', ')} looks like a secret key (an sb_secret_ key or a ` +
       'service_role JWT). VITE_* values are baked into the public bundle, so a secret there is ' +
       'exposed to everyone. Remove it (check .env files, your shell, and the Cloudflare build ' +
       'variables), use the publishable key (sb_publishable_...) instead, and rotate the secret ' +

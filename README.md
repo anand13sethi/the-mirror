@@ -19,7 +19,7 @@ Cloudflare.
 
 | Exists                                                                                                                                                                                                                               | Does not exist yet                                                                                                    |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| App shell: routing, sidebar, topbar, phone bottom nav (Home, Progress, Update, Profile), the access gate (a signed-in non-member sees "Waiting for approval") and the Ghost console at `/ghost` (admins only, not in the navigation) | OS push notifications (web push, last)                                                                                |
+| App shell: routing, sidebar, topbar, phone bottom nav (Home, Progress, Update, Profile), the access gate (a signed-in non-member sees "Waiting for approval") and the Ghost console at `/ghost` (admins only, not in the navigation) | Phone push proven on a real device (built; the owner's setup steps are in docs/database.md)                           |
 | Design system: tokens, UI components, `/design` preview (dev only), light theme only                                                                                                                                                 | Email notifications (never)                                                                                           |
 | Sign up, sign in, sign out, password reset by email, route guards                                                                                                                                                                    | Deleting the photos of expired history from storage (see [Retention](docs/database.md#retention-one-year-of-history)) |
 | Home: leaderboard, week summary, membership card (propose, vote, the Ghost admits and removes), the feed with a pill to Update                                                                                                       | Batched peer-rating reads (one read per Showing Off post on the page)                                                 |
@@ -90,10 +90,11 @@ the CLI is a dev dependency; see [docs/decisions.md](docs/decisions.md) for that
 
 The app reads two **public** build-time variables:
 
-| Variable                        | Value                                                 |
-| ------------------------------- | ----------------------------------------------------- |
-| `VITE_SUPABASE_URL`             | Your project URL, `https://<project-ref>.supabase.co` |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Your publishable key, starts with `sb_publishable_`   |
+| Variable                           | Value                                                                                                          |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `VITE_SUPABASE_URL`                | Your project URL, `https://<project-ref>.supabase.co`                                                          |
+| `VITE_SUPABASE_PUBLISHABLE_KEY`    | Your publishable key, starts with `sb_publishable_`                                                            |
+| `VITE_VAPID_PUBLIC_KEY` (optional) | The public VAPID key for phone notifications; see [database.md](docs/database.md#web-push-phone-notifications) |
 
 ```sh
 cp .env.example .env.local   # then fill in your own values and restart `npm run dev`
