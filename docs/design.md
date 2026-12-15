@@ -1,5 +1,7 @@
 # Design system
 
+> Docs index: [README](../README.md#docs-index). Related: [visual-review](visual-review.md), [product-notes](product-notes.md), [decisions](decisions.md#d-12-light-theme-only).
+
 The look of The Mirror comes from the anonymized wireframe, [wireframes/the-mirror-wireframes.html](wireframes/the-mirror-wireframes.html). Every token below was copied from that file's CSS. When the app and the wireframe disagree, the wireframe wins; compare them with the screenshot tooling in [visual-review.md](visual-review.md).
 
 Stack: Tailwind CSS v4 (`@tailwindcss/vite`, no `tailwind.config`), shadcn/ui components (Radix flavour, hand-restyled), `class-variance-authority`, `lucide-react` icons, `sonner` toasts, Inter Variable self-hosted via `@fontsource-variable/inter`.

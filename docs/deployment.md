@@ -1,5 +1,7 @@
 # Deployment (Cloudflare Workers static assets)
 
+> Docs index: [README](../README.md#docs-index). Related: [architecture](architecture.md), [environment-setup](environment-setup.md), [decisions](decisions.md#d-06-cloudflare-workers-static-assets-not-pages).
+
 The Mirror is a static single-page app. It is deployed as an assets-only Cloudflare Worker (no
 server code) and built from GitHub by **Workers Builds**: every push to `main` deploys production,
 and every push to another branch creates a Preview (with a URL posted on the pull request).
@@ -7,7 +9,7 @@ and every push to another branch creates a Preview (with a URL posted on the pul
 | Setting            | Value                                                      |
 | ------------------ | ---------------------------------------------------------- |
 | GitHub repository  | `anand13sethi/the-mirror`                                  |
-| Cloudflare login   | `anandsethi4@gmail.com` (personal, 2FA on)                 |
+| Cloudflare login   | `you@example.com` (personal, 2FA on)                       |
 | Worker name        | `the-mirror` (must equal `name` in `wrangler.jsonc`)       |
 | Production branch  | `main`                                                     |
 | Build command      | `npm run build`                                            |
@@ -32,7 +34,7 @@ Sources: [Pages overview](https://developers.cloudflare.com/pages/),
 
 ## 1. Create the Cloudflare account
 
-1. Sign up at <https://dash.cloudflare.com/sign-up> with `anandsethi4@gmail.com`, then verify the
+1. Sign up at <https://dash.cloudflare.com/sign-up> with `you@example.com`, then verify the
    email address (2FA can lock the account if the email is unverified).
 2. Enable two-factor authentication. Open the profile menu (top right), choose **My Profile**, open
    the **Authentication** tab, find **Two-Factor Authentication**, select **Set up**, then add
@@ -217,7 +219,8 @@ missing from `dist/`. Do not switch the mode to `"404-page"`.
   be detached.
 - **No Content-Security-Policy yet.** It is deferred until the Supabase (REST/Auth/Realtime)
   origins and the Tailwind/PWA inline needs are final. The Supabase Auth redirect URL allow-list
-  is likewise a later (Supabase) PR.
+  is configured in the Supabase dashboard, not in this repository
+  ([environment-setup.md](environment-setup.md#5-auth-settings-to-configure)).
 
 ## 9. Verify a deep-link refresh
 
@@ -246,7 +249,8 @@ cookies/sessions and Supabase redirect URLs are all bound to it. Therefore:
 
 - The production origin is `https://the-mirror.<account-subdomain>.workers.dev` until a custom
   domain is added. Add exactly that URL (and the Preview URL pattern, if previews need login) to
-  the Supabase Auth redirect allow-list in the Supabase PR.
+  the Supabase Auth redirect allow-list in the Supabase dashboard
+  ([environment-setup.md](environment-setup.md#5-auth-settings-to-configure)).
 - Renaming the Worker or changing the account subdomain changes the origin. Do not do either after
   users install the app.
 - Cloudflare recommends running production Workers on a custom domain rather than `workers.dev`,
@@ -316,7 +320,8 @@ Sources: [Workers Builds limits](https://developers.cloudflare.com/workers/ci-cd
   service worker and update prompt keep an installed app on one version at a time; see
   [pwa.md](pwa.md#deployed-behaviour-missing-assets-and-stale-chunks), which also records how the
   missing-asset behaviour was checked and the consequence for rollbacks.
-- No CSP yet, and no Supabase redirect URLs yet (later PRs).
+- No CSP yet, and the Supabase redirect URLs still have to be added in the Supabase dashboard
+  (they are not part of the repository).
 
 ## Not verified
 

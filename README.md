@@ -1,67 +1,259 @@
-# the-mirror
+# The Mirror
 
-Private, invitation-only social accountability PWA for a group of friends
+Private, invitation-only social accountability PWA for a small group of friends.
 
-## Status
+## 1. What the project is
 
-Foundation under construction, built PR-by-PR. The tooling baseline, design system, app shell (routing, sidebar, topbar, bottom nav) and placeholder pages exist; there is no real data yet. The Supabase foundation (validated environment, client, error and query conventions, empty `supabase/` folder) is in place; email and password authentication (sign up, sign in, sign out, route guards) is built, and the app is an installable PWA with an offline app shell (no offline data). The database schema comes next.
+The Mirror is a single-page web app where a closed group of friends will keep each other honest
+about fitness and self-improvement: updates, metrics, peer feedback and a little friendly roasting.
+It is an installable PWA (it works as an app on a phone's home screen, and the app shell opens
+offline). The look and the behaviour come from an anonymized wireframe in
+[docs/wireframes/](docs/wireframes/); [docs/product-notes.md](docs/product-notes.md) lists the
+behaviours it implies.
 
-## Prerequisites
+There is no server of our own. The browser talks to a hosted [Supabase](https://supabase.com)
+project (Postgres, Auth, row level security), and the built site is static files served by
+Cloudflare.
 
-- Node.js ^22.22.2, ^24.15 or >=26 (`.nvmrc` pins 24 for CI parity)
-- npm
+### Status: what exists and what does not
 
-## Scripts
+| Exists                                                                                                                               | Does not exist yet                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| App shell: routing, sidebar, topbar, phone bottom nav, lazy route pages (home, progress, group, profile, ghost) showing empty states | Database schema, migrations, row level security policies        |
+| Design system: tokens, UI components, `/design` preview (dev only)                                                                   | Feed, composer, comments and reactions                          |
+| Email and password authentication (sign up, sign in, sign out, route guards) wired to Supabase and safe without credentials          | Metrics, check-ins and progress data                            |
+| PWA: manifest, icons, service worker with offline app shell, update prompt, offline banner                                           | Groups, membership proposals and votes                          |
+| Data-layer conventions (errors, query client), env validation and a build-time secret guard                                          | Peer reviews, challenges, leaderboard, notifications            |
+| Cloudflare Workers static-assets deployment config, headers, CI                                                                      | The Ghost console logic (the page is a visual placeholder only) |
+|                                                                                                                                      | Password reset, profiles table                                  |
 
-| Script                        | Description                                                                                                   |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`                 | Start the Vite dev server                                                                                     |
-| `npm run build`               | Type-check and build for production                                                                           |
-| `npm run preview`             | Preview the production build locally                                                                          |
-| `npm run preview:cf`          | Build, then serve `dist` with the local Cloudflare Workers emulator                                           |
-| `npm run check:dist`          | Verify `dist` and `wrangler.jsonc` match the Workers setup, and `dist` holds no secret keys (run after build) |
-| `npm run pwa:assets`          | Regenerate the PWA icon PNGs and `favicon.ico` from `public/pwa-icon.svg` (committed output)                  |
-| `npm run supabase -- <args>`  | Run the project-local Supabase CLI (state kept in `.cache/`)                                                  |
-| `npm run db:types`            | Regenerate `database.types.ts` from the hosted DB (needs env vars; see docs)                                  |
-| `npm run lint`                | Lint with ESLint                                                                                              |
-| `npm run format`              | Format all files with Prettier                                                                                |
-| `npm run format:check`        | Check formatting without writing                                                                              |
-| `npm run typecheck`           | Type-check all TypeScript projects                                                                            |
-| `npm run test`                | Run the test suite once                                                                                       |
-| `npm run test:watch`          | Run tests in watch mode                                                                                       |
-| `npm run screenshots:install` | Download headless Chromium (~213 MB) into `node_modules` (one-time, local only)                               |
-| `npm run screenshots`         | Capture wireframe/app screenshots into `.screenshots/` (local only)                                           |
+Nothing has been exercised against a real Supabase project or a real Cloudflare deployment yet; see
+[docs/verification.md](docs/verification.md) for what was verified and what was not.
 
-## Environment
+## 2. Technology stack
 
-The app reads two public build-time variables, `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Copy [`.env.example`](.env.example) to `.env.local` and fill them in; without them the app still runs and `/login` and `/register` explain what is missing. Never put a secret or `service_role` key in a `VITE_*` variable. Setup guide: [docs/environment-setup.md](docs/environment-setup.md).
+Major versions are the ones pinned in [package.json](package.json) (every dependency is pinned to an
+exact version).
 
-## Design system
+| Area            | Choice                                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Language, build | TypeScript 6, Vite 8, React 19                                                                                            |
+| Routing         | React Router 8 in data mode (`createBrowserRouter`, lazy route modules, layout routes)                                    |
+| Server state    | TanStack Query 5                                                                                                          |
+| Backend         | `@supabase/supabase-js` 2 (Auth, Postgres, RLS); Supabase CLI 3 as an optional dev tool                                   |
+| Styling, UI     | Tailwind CSS 4, shadcn-style components on `radix-ui` 1 (hand-written), `lucide-react` 1, `sonner` 2, Inter variable font |
+| Forms           | react-hook-form 7, zod 4, `@hookform/resolvers` 7 (loaded only on the sign-in pages)                                      |
+| PWA             | `vite-plugin-pwa` 2 (Workbox 7, `generateSW`), `@vite-pwa/assets-generator` 2                                             |
+| Tests           | Vitest 5, Testing Library (React 16), jsdom 31                                                                            |
+| Quality         | ESLint 10 + typescript-eslint 8, Prettier 3                                                                               |
+| Hosting         | Cloudflare Workers static assets, Wrangler 4                                                                              |
+| Screenshots     | Playwright 1.66 (local visual review only, not in CI)                                                                     |
 
-Tailwind v4 + shadcn/ui, styled after the wireframe. Tokens, components, breakpoints and voice: [docs/design.md](docs/design.md).
+## 3. Prerequisites
 
-## Visual review
+- **Node.js** `^22.22.2 || ^24.15.0 || >=26.0.0` (the `engines` field in `package.json`, enforced by
+  `engine-strict` in `.npmrc`, so `npm` refuses to install on other versions). `.nvmrc` pins `24`,
+  which is what CI and Cloudflare Workers Builds use.
+- **npm** (it ships with Node). No other package manager is used.
+- A Supabase project is **not** required to run the app (see section 7). A Cloudflare account is not
+  required either: deployment is optional and the local emulator needs no login.
 
-UI work is compared against an anonymized wireframe ([docs/wireframes/](docs/wireframes/)). Run `npm run screenshots:install` once, then `npm run screenshots` (start `npm run dev` first for the app). Screenshots are local-only and gitignored; see [docs/visual-review.md](docs/visual-review.md).
+## 4. Local setup
 
-## Docs
+```sh
+git clone <repository-url> the-mirror
+cd the-mirror
+nvm use            # optional: picks the Node version from .nvmrc
+npm ci             # install exactly what package-lock.json says
+npm run dev        # http://localhost:5173
+```
 
-- [docs/design.md](docs/design.md): design system, layout tokens, components
-- [docs/product-notes.md](docs/product-notes.md): product behaviours implied by the wireframe (not implemented yet)
-- [docs/visual-review.md](docs/visual-review.md): screenshot comparison against the wireframe
-- [docs/auth.md](docs/auth.md): authentication flows, route guards, security notes, testing with a fake service
-- [docs/environment-setup.md](docs/environment-setup.md): Supabase project, env variables, auth settings, `db:types`
-- [docs/deployment.md](docs/deployment.md): Cloudflare Workers deployment
-- [docs/pwa.md](docs/pwa.md): installable PWA, offline shell, update flow, what is never cached
+That is enough to see the app. To connect it to Supabase, add your own values first (section 6).
 
-## Deployment
+## 5. Installation commands
 
-Configured to deploy to Cloudflare Workers (static assets); see [docs/deployment.md](docs/deployment.md).
+| Command                       | When to use it                                                                                                   |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `npm ci`                      | First install and CI. Installs exactly the lockfile; fails if it disagrees with `package.json`.                  |
+| `npm install <pkg>`           | Adding a dependency. `.npmrc` has `save-exact`, so the version is pinned without a `^`. Commit the lockfile too. |
+| `npm run screenshots:install` | Optional. Downloads the headless Chromium shell (about 213 MiB) into `node_modules` for `npm run screenshots`.   |
 
-## Contributing / PR workflow
+Everything installs into the project folder: there are no global tools, and no step needs `sudo`.
+Note that `npm ci` also downloads the Supabase CLI binary (about 120 MB on macOS arm64, about 145 MB on Linux x64, which is what CI and Workers Builds download) because
+the CLI is a dev dependency; see [docs/decisions.md](docs/decisions.md) for that trade-off.
 
-- Keep PRs small and logically scoped.
-- Branch names follow `type/short-desc` (e.g. `chore/tooling`).
-- Commit messages use Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`).
-- PRs are squash merged, and CI must pass first.
-- Every change is AI-built, then independently reviewed before the PR is opened, and is merged by a human.
+## 6. Environment configuration
+
+The app reads two **public** build-time variables:
+
+| Variable                        | Value                                                 |
+| ------------------------------- | ----------------------------------------------------- |
+| `VITE_SUPABASE_URL`             | Your project URL, `https://<project-ref>.supabase.co` |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Your publishable key, starts with `sb_publishable_`   |
+
+```sh
+cp .env.example .env.local   # then fill in your own values and restart `npm run dev`
+```
+
+- `.env.example` is committed with **empty** values on purpose: copying it unchanged leaves the app
+  in its "Supabase isn't configured" state instead of looking configured with fake values.
+  `.env.local` (and every `.env*` file except the example) is git-ignored.
+- Vite inlines every `VITE_*` value into the JavaScript bundle at build time, so anyone who opens the
+  site can read them. Only the publishable key belongs here. The legacy `anon` key is not accepted.
+- **Secret-key guard.** `npm run dev`, `npm run build` and the tests fail if any `VITE_*` value is an
+  `sb_secret_` key or a JWT with role `service_role` (`vite.config.ts` calls
+  `src/config/env-validation.ts`). `npm run check:dist` scans the built `dist/` as a second line of
+  defence. Neither prints the value.
+- Values are baked in at build time: change them, then restart the dev server or rebuild.
+
+Full walkthrough: [docs/environment-setup.md](docs/environment-setup.md).
+
+## 7. Running the application
+
+```sh
+npm run dev
+```
+
+Open <http://localhost:5173>.
+
+- **Without Supabase configured** (no `.env.local`): `/` redirects to `/home`, which needs a
+  signed-in user, so every page redirects to `/login`. `/login` and `/register` show a
+  "Supabase isn't configured" card that names the missing variables. Nobody can sign in, but the
+  shell, design system and `/design` still work.
+- **With Supabase configured**: `/login` and `/register` show the real forms. After signing in you
+  land on `/home` (or the page you were trying to reach).
+- **`/design`** is a development-only component preview. It is registered only when
+  `import.meta.env.DEV` is true, so production builds answer it with the 404 page.
+- **`npm run preview`** serves the production build with Vite at <http://localhost:4173>.
+- **`npm run preview:cf`** builds, then serves `dist/` with the local Cloudflare Workers emulator
+  (`wrangler dev`) at <http://127.0.0.1:8787>, with the same SPA fallback and `_headers` rules as
+  production. It needs no account or login.
+
+The service worker is registered only in production builds, so use one of the preview commands to
+test PWA behaviour ([docs/pwa.md](docs/pwa.md)).
+
+## 8. Building the application
+
+```sh
+npm run build        # tsc -b && vite build  ->  dist/
+npm run check:dist   # post-build guard: SPA config, PWA files, no secrets in dist/
+npm run preview      # or: npm run preview:cf
+```
+
+`dist/` holds the static site plus `sw.js`, `manifest.webmanifest`, `_headers` and `robots.txt`.
+`check:dist` fails if the Workers SPA setting drifted, a catch-all `_redirects` file appeared, the
+manifest or service worker is wrong (for example runtime caching or a Supabase URL in `sw.js`), or
+a secret-shaped value is in the output.
+
+## 9. Supabase setup
+
+A hosted Supabase project (Free plan) is the backend; there is no local Supabase stack and no Docker.
+Short version:
+
+1. Create a project in the Supabase dashboard.
+2. Copy the Project URL and the **publishable** key into `.env.local` (section 6) and, for deployed
+   builds, into the Cloudflare build variables.
+3. Under Authentication, set the Site URL and the redirect allow-list, and decide how email is sent
+   (the built-in sender only reaches members of your Supabase organization).
+
+There is no schema yet: `supabase/migrations/` is empty and `src/lib/supabase/database.types.ts` is a
+stub. Details, free-tier behaviour and type generation: [docs/environment-setup.md](docs/environment-setup.md).
+How sign-in works: [docs/auth.md](docs/auth.md).
+
+## 10. Cloudflare deployment
+
+The site is deployed as an **assets-only Cloudflare Worker** (Workers static assets), built from
+GitHub by Workers Builds. It is **Workers, not Pages**, because a Pages site lives on `pages.dev`
+and a Worker on `workers.dev`, so moving later would change the origin and break installed PWAs,
+stored sessions and Supabase redirect URLs. Configuration is in `wrangler.jsonc` (SPA fallback via
+`not_found_handling`), `public/_headers` and `public/robots.txt`. Account setup, build settings,
+preview URLs and troubleshooting: [docs/deployment.md](docs/deployment.md).
+
+## 11. Folder structure and architectural conventions
+
+```text
+src/
+  app/          app composition: App, route tree, error pages, PWA registration
+  routes/       one lazy module per page (login, home, progress, ...)
+  features/     vertical slices (today: auth); services/ is the only place that touches Supabase
+  components/   ui/ (primitives), common/ (states, forms), layout/, navigation/
+  hooks/        app-wide hooks     config/  env validation     lib/  errors, query client, supabase client
+  styles/       Tailwind tokens    test/    test helpers
+public/  scripts/  supabase/  docs/  .github/
+```
+
+The layering rule, enforced by ESLint:
+
+```text
+routes / components / app  ->  features (public entry only)  ->  features/<name>/services  ->  lib/supabase
+```
+
+Only feature services (and `src/lib`) may import Supabase, and other code uses a feature only
+through its public entry (`@/features/<name>`, plus the optional `@/features/<name>/forms`).
+Row level security in the database is the only real access boundary; guards in the UI are a
+convenience. More: [docs/folder-structure.md](docs/folder-structure.md) (the real tree and how to
+add a feature) and [docs/architecture.md](docs/architecture.md) (data flow, auth flow, routes,
+errors, security model).
+
+## npm scripts
+
+| Script                        | What it does                                                                                        |
+| ----------------------------- | --------------------------------------------------------------------------------------------------- |
+| `npm run dev`                 | Vite dev server on port 5173 (service worker off)                                                   |
+| `npm run build`               | `tsc -b`, then `vite build` into `dist/`                                                            |
+| `npm run preview`             | Serve `dist/` with Vite (port 4173)                                                                 |
+| `npm run preview:cf`          | Build, then serve `dist/` with the local Workers emulator (port 8787)                               |
+| `npm run check:dist`          | Verify `dist/`: SPA setting, PWA files, no runtime caching, no secrets (run after build)            |
+| `npm run docs:check`          | Verify relative links in README and docs, README scripts table vs `package.json`, forbidden strings |
+| `npm run lint`                | ESLint with `--max-warnings 0`                                                                      |
+| `npm run typecheck`           | `tsc -b` over the app and the Node config projects                                                  |
+| `npm run format`              | Prettier, write                                                                                     |
+| `npm run format:check`        | Prettier, check only                                                                                |
+| `npm run test`                | Vitest, run once                                                                                    |
+| `npm run test:watch`          | Vitest in watch mode                                                                                |
+| `npm run supabase -- <args>`  | Run the project-local Supabase CLI with its state kept in `.cache/` (never run a bare `supabase`)   |
+| `npm run db:types`            | Regenerate `database.types.ts` from the hosted database (needs `SUPABASE_PROJECT_ID` and a token)   |
+| `npm run pwa:assets`          | Regenerate the PWA icon PNGs and `favicon.ico` from `public/pwa-icon.svg` (output is committed)     |
+| `npm run screenshots:install` | Download headless Chromium into `node_modules` (about 213 MiB, one time)                            |
+| `npm run screenshots`         | Capture wireframe and app screenshots into `.screenshots/` (local only)                             |
+
+## Contributing
+
+- Branch names are `type/short-desc` (for example `feat/pwa`, `docs/foundation`).
+- Commit messages use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`,
+  `chore:`, `docs:`).
+- Keep pull requests small and scoped to one concern. They are **squash merged** and CI should pass
+  first (by convention; whether the ruleset enforces the check is not verified).
+- Fill in the [pull request template](.github/pull_request_template.md): summary, how to test,
+  screenshots for UI changes, the independent review verdict, and the checklist.
+- CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `npm ci`, `lint`, `typecheck`,
+  `format:check`, `test`, `build`, `check:dist` and `docs:check`. Run the same commands locally
+  before pushing. Changing documentation? `npm run docs:check` catches broken links and a drifting
+  scripts table.
+- Every change is AI-built, then independently reviewed before the pull request is opened, and is
+  merged by a human.
+- The repository is **public**: never commit secrets, real names, personal email addresses or
+  screenshots with personal data.
+
+## Docs index
+
+| Document                                               | What it covers                                                                        |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| [docs/architecture.md](docs/architecture.md)           | Layers, provider tree, data and auth flow, route tree, errors, security, PWA summary  |
+| [docs/folder-structure.md](docs/folder-structure.md)   | The real tree, what each folder is for, how to add a feature, planned feature folders |
+| [docs/decisions.md](docs/decisions.md)                 | Decision log (ADR style), known limitations, open decisions for the owner             |
+| [docs/verification.md](docs/verification.md)           | Definition of Done checklist with evidence, bundle sizes, what is not verified        |
+| [docs/auth.md](docs/auth.md)                           | Authentication flows, route guards, `next` sanitiser, security notes, testing         |
+| [docs/environment-setup.md](docs/environment-setup.md) | Supabase project, env variables, auth settings, SMTP, `db:types`                      |
+| [docs/deployment.md](docs/deployment.md)               | Cloudflare Workers Builds, previews, headers, limits, troubleshooting                 |
+| [docs/pwa.md](docs/pwa.md)                             | Manifest, service worker, caching rules, update flow, offline banner                  |
+| [docs/design.md](docs/design.md)                       | Design tokens, components, breakpoints, z-index scale, adding shadcn components       |
+| [docs/visual-review.md](docs/visual-review.md)         | Screenshot tooling to compare the app with the wireframe                              |
+| [docs/product-notes.md](docs/product-notes.md)         | Behaviours implied by the wireframe (not implemented)                                 |
+| [docs/wireframes/README.md](docs/wireframes/README.md) | The anonymized wireframe and the rules for it                                         |
+| [supabase/README.md](supabase/README.md)               | The `supabase/` folder and the CLI wrapper                                            |
+
+## Known limitations
+
+Known limitations (for example how missing assets behave under Workers SPA mode) and the decisions
+that still need the owner's call are listed in [docs/decisions.md](docs/decisions.md).

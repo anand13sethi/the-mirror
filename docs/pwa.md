@@ -1,5 +1,7 @@
 # PWA: installable app with an offline shell
 
+> Docs index: [README](../README.md#docs-index). Related: [architecture](architecture.md), [deployment](deployment.md), [decisions](decisions.md#d-28-pwa-prompt-mode-updates-no-runtime-caching-precache-scope).
+
 The Mirror is installable and its **app shell** works offline. That is all it does offline: every
 piece of data comes from Supabase and is never cached (see [What is never cached](#what-is-never-cached)).
 Built with `vite-plugin-pwa` (`generateSW`, which generates a Workbox service worker at build time).
@@ -208,7 +210,7 @@ tiny Worker that runs **only on misses** (no `run_worker_first`, so existing ass
 directly by the platform) and returns `404` with `Cache-Control: no-store` for `/assets/*`, and
 otherwise serves `index.html` through the assets binding. A cheaper middle ground is a much
 shorter `max-age` on `/assets/*` in `public/_headers`; with the precache, returning visitors rarely
-hit the network for those files, so the cost is small. Neither is done in this PR because it adds a
+hit the network for those files, so the cost is small. Neither is done because it adds a
 Worker, or changes cache policy, on an assets-only deployment.
 
 ## Will matter later
@@ -217,10 +219,10 @@ Worker, or changes cache policy, on an assets-only deployment.
   a composer (posts, comments), unsaved drafts must be persisted (for example to `localStorage`)
   before this ships, or tapping Reload will lose them.
 - **Push notifications need the `injectManifest` strategy.** `generateSW` cannot hold custom
-  `push` / `notificationclick` handlers, so that PR switches to a hand-written worker and must keep the
+  `push` / `notificationclick` handlers, so that work switches to a hand-written worker and must keep the
   rules in this document (no runtime caching of Supabase, no `?code=` caching, prompt-based updates).
 
-## What this PR does not build
+## What is not built
 
 Push notifications, background sync, any install prompt or "Add to Home Screen" UI, offline data or
 mutations, caching of any API data, and a Content Security Policy.

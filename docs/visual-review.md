@@ -1,5 +1,7 @@
 # Visual review
 
+> Docs index: [README](../README.md#docs-index). Related: [design](design.md), [wireframes](wireframes/README.md), [decisions](decisions.md#d-17-screenshot-tooling-with-a-project-local-chromium).
+
 UI changes are reviewed against the anonymized wireframe ([wireframes/](wireframes/)). A local screenshot script captures both the wireframe and the running app at phone, tablet and desktop widths so they can be compared side by side. It is local-only: it is not part of CI and there are no end-to-end tests.
 
 Supported on macOS and Linux (the install script uses a POSIX `VAR=value command` assignment). On Linux the headless shell may need system libraries; installing them (`playwright install-deps`) is a system-level change and is deliberately not scripted here.
@@ -11,7 +13,7 @@ npm install
 npm run screenshots:install
 ```
 
-This downloads only the headless Chromium shell plus ffmpeg (about 213 MB) **inside the project**, into `node_modules/playwright-core/.local-browsers`, by setting `PLAYWRIGHT_BROWSERS_PATH=0`. Nothing is installed globally and nothing is written to `~/Library/Caches` or `~/.cache`. `npm install` / `npm ci` alone never download a browser.
+This downloads only the headless Chromium shell plus ffmpeg (about 213 MiB) **inside the project**, into `node_modules/playwright-core/.local-browsers`, by setting `PLAYWRIGHT_BROWSERS_PATH=0`. Nothing is installed globally and nothing is written to `~/Library/Caches` or `~/.cache`. `npm install` / `npm ci` alone never download a browser.
 
 A from-scratch `npm ci` or `npm install` (or deleting `node_modules`) removes the browser, so run `npm run screenshots:install` again afterwards.
 
