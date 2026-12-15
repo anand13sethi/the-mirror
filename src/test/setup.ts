@@ -5,5 +5,6 @@ import { afterEach } from 'vitest'
 // `globals: false` means Testing Library cannot register its own cleanup.
 afterEach(cleanup)
 
-// jsdom does not implement scrolling; React Router's <ScrollRestoration> calls it.
-window.scrollTo = () => {}
+// jsdom does not implement scrolling; React Router's <ScrollRestoration> calls it. (Guarded because
+// the database tests in supabase/tests run in the node environment, where there is no window.)
+if (typeof window !== 'undefined') window.scrollTo = () => {}

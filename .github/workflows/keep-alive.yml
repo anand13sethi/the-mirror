@@ -1,0 +1,45 @@
+name: Keep Supabase awake
+
+# Free Supabase projects pause after a week of low activity, and a paused project runs no scheduled
+# jobs. This calls the public `keep_alive()` function once a day (it returns the time and nothing
+# else). It needs two repository secrets, SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (see
+# docs/database.md).
+#
+# GitHub disables scheduled workflows in a repository with no activity for 60 days; if that happens,
+# re-enable the workflow in the Actions tab (a push or a manual run also counts as activity).
+
+on:
+  schedule:
+    # 03:17 UTC every day (08:47 IST), an off-peak minute.
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  keep-alive:
+    name: keep_alive
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call keep_alive()
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_URL}" ] || [ -z "${SUPABASE_PUBLISHABLE_KEY}" ]; then
+            echo "::error::Add the repository secrets SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (docs/database.md)."
+            exit 1
+          fi
+          case "${SUPABASE_URL}" in
+            https://*) ;;
+            *) echo "::error::SUPABASE_URL must start with https://"; exit 1 ;;
+          esac
+          curl --silent --show-error --fail-with-body --max-time 30 --retry 3 --retry-delay 10 \
+            --request POST "${SUPABASE_URL%/}/rest/v1/rpc/keep_alive" \
+            --header "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
+            --header "Content-Type: application/json" \
+            --data '{}'
+          echo

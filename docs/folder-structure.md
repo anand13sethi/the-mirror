@@ -13,6 +13,7 @@ wireframe, icon PNGs and `package-lock.json` left out for readability), then ann
 .
 ├── .github/
 │   ├── workflows/ci.yml           CI: install, lint, typecheck, format, test, build, check:dist, docs:check
+│   ├── workflows/keep-alive.yml   daily keep_alive() call so the free Supabase project does not pause
 │   └── pull_request_template.md
 ├── docs/                          documentation (index in README.md); wireframes/ holds the anonymized wireframe
 ├── public/                        copied verbatim into dist/
@@ -58,13 +59,15 @@ wireframe, icon PNGs and `package-lock.json` left out for readability), then ann
 │   ├── lib/                       shared helpers, none tied to a feature or to React components
 │   │   ├── errors.ts              AppError and error mapping
 │   │   ├── query/query-client.ts  TanStack Query defaults and the key-factory convention (uses @tanstack/react-query, so not framework-free)
-│   │   ├── supabase/              client.ts (the one client) and database.types.ts (stub)
+│   │   ├── supabase/              client.ts (the one client) and database.types.ts (generated shape)
 │   │   ├── safe-next.ts           redirect-target sanitiser
 │   │   └── avatar.ts, utils.ts
 │   ├── config/                    env-validation.ts (pure), env.ts, pwa-navigation.ts (shared with vite.config.ts)
 │   ├── styles/globals.css         Tailwind import, design tokens, base styles
 │   └── test/                      setup.ts, TestProviders.tsx, fake-auth-service.ts
-├── supabase/                      config.jsonc, README.md, .gitignore, migrations/ (empty, .gitkeep)
+├── supabase/                      config.jsonc, README.md, .gitignore
+│   ├── migrations/                the schema: 20261215120000_core_schema.sql (+ .gitkeep)
+│   └── tests/                     RLS tests on PGlite: supabase-shim.sql, harness.mjs, rls.test.mjs
 ├── README.md                      project overview, setup, scripts table, docs index
 ├── index.html                     HTML shell (icons, theme colour; the manifest link is injected at build)
 ├── vite.config.ts                 plugins, secret guard, vendor chunk, PWA config, Vitest config
@@ -89,7 +92,7 @@ Folders that exist only on a developer's machine and are git-ignored: `node_modu
 | `src/`      | All application code (see below).                                                                                                                                                              |
 | `public/`   | Static files copied to `dist/` unchanged. `_headers` and `robots.txt` matter for deployment, the icons for the PWA.                                                                            |
 | `scripts/`  | Plain Node (`.mjs`) scripts, each behind an npm script. Run in Node, so they are linted with Node globals and are not part of the app bundle. Their unit tests sit beside them (`*.test.mjs`). |
-| `supabase/` | Supabase CLI configuration (`config.jsonc`) and `migrations/` (empty). There is no local Supabase stack.                                                                                       |
+| `supabase/` | Supabase CLI configuration (`config.jsonc`), `migrations/` (the schema, see [database.md](database.md)) and `tests/` (RLS tests that run in `npm test`). There is no local Supabase stack.     |
 | `docs/`     | All documentation. `README.md` links every file here.                                                                                                                                          |
 | `.github/`  | CI workflow and the pull request template.                                                                                                                                                     |
 
@@ -174,7 +177,7 @@ these folders exists**, and the names, boundaries and even the list may change.
 - **`scripts/`**: anything that must run in Node and is behind an npm script (`check:dist`,
   `docs:check`, `db:types`, `supabase`, `preview:cf`, `screenshots`). New scripts get a README
   scripts-table row (`docs:check` fails otherwise).
-- **`supabase/`**: migrations go in `supabase/migrations/`. Run the CLI only through
+- **`supabase/`**: migrations go in `supabase/migrations/`, with tests in `supabase/tests/` (see [database.md](database.md)). Run the CLI only through
   `npm run supabase -- <args>`; see [supabase/README.md](../supabase/README.md).
 - **`public/`**: files served as-is. Header and cache rules for them live in `public/_headers`
   ([deployment.md](deployment.md#8-spa-routing-_redirects-and-_headers)); PWA icons are generated

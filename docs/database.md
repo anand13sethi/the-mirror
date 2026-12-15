@@ -1,0 +1,293 @@
+# Database
+
+> Docs index: [README](../README.md#docs-index). Related: [architecture](architecture.md), [auth](auth.md), [environment-setup](environment-setup.md), [decisions](decisions.md#d-34-database-foundation-single-group-row-level-security-no-edit-check-ins), [product-notes](product-notes.md).
+
+The database is a hosted Supabase Postgres project. The schema lives in
+[`supabase/migrations/`](../supabase/migrations/) and is written for one friend group. This page
+describes what is in it, who can read and write what, how the owner applies it, and how it is tested.
+**No UI uses it yet**, and the migration has not been applied to a real project (see
+[Not verified](#not-verified)).
+
+## The model in one paragraph
+
+Everybody who signs up gets a **profile**. An account is not a membership: a person is in the group
+only when a row exists in **`memberships`**. A signed-in non-member sees only their own profile
+(this is [D-10](decisions.md#d-10-registration-model-an-account-is-not-a-membership)). The **Ghost**
+is an account listed in **`app_admins`**; it administers (admits and removes members, deletes
+content) but is not a member, so it does not post, check in or appear on the leaderboard. A database
+rule stops an account from being both.
+
+## Tables
+
+| Table            | One row is                                | Notes                                                                                                                                                      |
+| ---------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `profiles`       | a person (one per auth user)              | `display_name` (1 to 40 characters, trimmed). **No email column**: email stays in `auth.users`. Created by a trigger on `auth.users`.                      |
+| `app_admins`     | a Ghost account                           | Written only by the owner with SQL. No client privileges at all.                                                                                           |
+| `memberships`    | a member of the single group              | `joined_at`, and `admitted_by` (the admin who admitted them, if any). Written only through the admin functions below.                                      |
+| `posts`          | a feed item                               | `kind` is `update`, `showing_off` or `checkin`. Category, photo and text rules are table constraints. Never edited.                                        |
+| `daily_checkins` | one person's check-in for one IST day     | `sleep_hours`, `workout`, `steps_k` (steps in thousands), all nullable. Unique per person per day. A trigger posts it to the feed as a `checkin` post.     |
+| `body_checkins`  | a join baseline or a weekly body check-in | `weight_kg`, `waist_cm`, `body_fat_pct`, all nullable ("not logged"). `week_start` is the Monday of the IST week. One join entry per person, one per week. |
+| `reactions`      | one emoji on one post by one person       | Primary key `(post_id, user_id, emoji)`. The emoji is one of six, below.                                                                                   |
+| `comments`       | a comment on a post                       | 1 to 500 characters.                                                                                                                                       |
+
+Enums: `post_kind` (`update`, `showing_off`, `checkin`); `update_category` (`general`, `workout`,
+`walking`, `meal`, `personal_best`, the wireframe's Update categories; there is no group challenge for now, and adding an enum value later is a small migration);
+`showing_off_category` (`face_skin`, `hair`, `lifestyle_presentation`, `outfit`, `grooming`).
+
+The reaction emoji are 🔥 💪 👏 😂 💀 🙌 (a `check` constraint; change the set with a new migration).
+
+Rules the database enforces, so the app cannot get them wrong:
+
+- **Check-ins are for today only (IST) and are never edited.** A daily check-in can be inserted only
+  with `day = ist_today()`, once per person per day; there is no update or delete privilege for
+  anyone. Body check-ins are the same for the current IST week. Blank fields are stored as `null`.
+  What a blank counts as is a scoring question for a later migration; the tables only store it.
+- **A `checkin` post is created by a trigger**, never by a client.
+- **Photos belong to their author's folder.** A post's `photo_path` must start with
+  `<author id>/`, and the storage policies only let a member upload under their own id.
+- **An admin cannot be a member**, in either direction (two triggers).
+- **Posts, check-ins, comments and reactions have no update path.** Fix a mistake by deleting (where a
+  delete is allowed) and posting again. A member cannot delete their own `checkin` post, because it
+  is the record of a check-in that cannot be undone; only the admin can.
+- **Blank means blank in any whitespace.** Text is trimmed with `clean_text()`, which removes tabs,
+  line breaks, no-break and other Unicode spaces and zero-width characters from both ends (plain
+  `btrim` removes only spaces). A post, comment or display name made only of those is rejected.
+
+## Who can do what
+
+Row level security is on for every table, and `anon` and `authenticated` start with no privileges;
+each one below is granted on purpose. "Member" means a row in `memberships`; "Admin" means a row in
+`app_admins`.
+
+| Table / object   | Visitor (`anon`) | Signed in, not a member                  | Member                                                                        | Admin (Ghost)                                              |
+| ---------------- | ---------------- | ---------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `profiles`       | nothing          | read own; edit own name                  | read members' profiles; edit own name                                         | read all; edit own name                                    |
+| `app_admins`     | nothing          | nothing                                  | nothing                                                                       | nothing (call `is_admin()`)                                |
+| `memberships`    | nothing          | nothing (no row)                         | read                                                                          | read                                                       |
+| `posts`          | nothing          | nothing                                  | read; insert own `update` / `showing_off`; delete own, except `checkin` posts | read; delete any (including `checkin` posts)               |
+| `daily_checkins` | nothing          | nothing                                  | read; insert own, today only                                                  | read                                                       |
+| `body_checkins`  | nothing          | nothing                                  | read; insert own, this week only                                              | read                                                       |
+| `reactions`      | nothing          | nothing                                  | read; insert and delete own                                                   | read                                                       |
+| `comments`       | nothing          | nothing                                  | read; insert own; delete own                                                  | read; delete any                                           |
+| `post-photos`    | nothing          | nothing                                  | read all; upload under own folder; delete own                                 | read all; delete any                                       |
+| Functions        | `keep_alive()`   | `is_member()`, `is_admin()`, the helpers | the same                                                                      | the same, plus `admin_admit_member`, `admin_remove_member` |
+
+Details worth knowing:
+
+- Writes need membership. A removed member keeps their old posts (members still see them) but can no
+  longer write or delete.
+- The admin cannot insert posts, check-ins, comments or reactions, because it is not a member.
+- A client cannot choose `id` or `created_at` on check-ins (column-level privileges), and cannot set
+  `checkin_id` on a post.
+- `memberships.admitted_by` holds the admin's user id, which members can read. It is an opaque id; the
+  admin's profile is hidden from members.
+- Deleting a post deletes its comments and reactions. It does **not** delete the photo file in storage
+  yet; the code that removes a post will also have to remove its photo.
+
+### Functions
+
+| Function                           | Who can call it       | Does                                                                                     |
+| ---------------------------------- | --------------------- | ---------------------------------------------------------------------------------------- |
+| `ist_today()`                      | signed in             | Today's date in `Asia/Kolkata`.                                                          |
+| `clean_text(t text)`               | signed in             | Trims whitespace, Unicode spaces and zero-width characters from both ends of `t`.        |
+| `week_start(d date)`               | signed in             | The Monday of the week that contains `d`.                                                |
+| `is_member()`, `is_admin()`        | signed in             | Whether the caller is a member or an admin. `security definer`, empty `search_path`.     |
+| `admin_admit_member(target uuid)`  | signed in, admin only | Adds `target` to `memberships` (harmless if they are already in). Raises for non-admins. |
+| `admin_remove_member(target uuid)` | signed in, admin only | Removes `target` from `memberships`.                                                     |
+| `keep_alive()`                     | everyone, no session  | Returns the current time. For the keep-alive workflow; exposes no data.                  |
+
+The other functions (`handle_new_user`, `prevent_admin_member`, `create_checkin_post`) are trigger
+functions and have no client privileges.
+
+### Profiles and the display name
+
+`handle_new_user()` creates the profile when an auth user is created. It uses the trimmed
+`display_name` from the sign-up metadata when that is a non-blank string, and otherwise the literal
+"Member". It also cuts the name to 40 characters, so an over-long value can never make sign-up fail.
+
+This differs on purpose from `toAuthUser` in `src/features/auth/services/supabase-auth-service.ts`,
+which falls back to the email's local part. That in-memory fallback is shown only to the signed-in
+user themselves, while a profile is visible to every member, so the database never puts any part of
+an email in it.
+
+## Storage: `post-photos`
+
+A **private** bucket with a 5 MB file limit and the types `image/jpeg`, `image/png` and `image/webp`.
+Objects are named `<user id>/<file name>`. Members read every object in it and upload under their own
+folder; the owner of a folder deletes their own objects and an admin deletes any. There is no update
+policy, so a photo cannot be replaced in place (upload a new one). The size and type limits are
+enforced by the Storage service, not by Postgres, so the tests below do not cover them. Photos are
+private: show them with signed URLs created by a signed-in member.
+
+## Applying the migration (the owner does this)
+
+The agent that wrote the migration never runs it against the hosted project. There are two ways;
+**pick one and stick with it**. The SQL editor does not record anything in the migration history, so
+if you apply this file there and later run `db push`, the CLI will think the migration is pending and
+try to apply it again (and fail, because it is not idempotent).
+
+1. **Supabase CLI** (project-local, through the wrapper; never a bare `supabase`):
+
+   ```sh
+   npm run supabase -- login
+   npm run supabase -- link --project-ref <project-ref>
+   npm run supabase -- db push
+   ```
+
+   `db push` asks for the project's **database password** (the one set when the project was
+   created, not an API key). `link` stores the project reference under `supabase/.temp/`, which is
+   git-ignored. Do not commit or paste the project reference, the password or any token into this
+   repository.
+
+2. **SQL editor**: open the Supabase dashboard, **SQL Editor**, paste the contents of
+   `supabase/migrations/20261215120000_core_schema.sql` and run it once. Use this for every later
+   migration too, in file order.
+
+Do not run the same migration twice (it is not idempotent).
+
+### Check it worked
+
+Run this in the SQL editor after applying. Every row should read as described:
+
+```sql
+-- 1. All eight tables have row level security on (expect eight rows, all true).
+select c.relname, c.relrowsecurity
+from pg_class c join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relkind = 'r'
+order by c.relname;
+
+-- 2. The visitor role can reach no table (expect false for every row).
+select t.table_name, has_table_privilege('anon', format('public.%I', t.table_name), 'select') as anon_can_read
+from information_schema.tables t
+where t.table_schema = 'public' and t.table_type = 'BASE TABLE';
+
+-- 3. The visitor role can execute only keep_alive (expect one row: keep_alive).
+select p.proname
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute');
+```
+
+After it is applied, regenerate the types so `src/lib/supabase/database.types.ts` comes from the
+real database:
+
+```sh
+SUPABASE_PROJECT_ID=<project-ref> SUPABASE_ACCESS_TOKEN=<token> npm run db:types
+```
+
+## Making an account the Ghost
+
+Sign up with the account first (so it exists in `auth.users`), then run this in the SQL editor
+(it runs as the database owner, which is the only way to write `app_admins`):
+
+```sql
+insert into public.app_admins (user_id)
+select id from auth.users where email = '<ghost-email>';
+```
+
+The account must not be a member; the insert fails if it is. Role changes are always made in SQL
+and are never read from user metadata ([auth.md](auth.md#roles-what-must-never-come-from-user_metadata)).
+
+## Admitting the first members
+
+With no members yet, the Ghost admits them. Find the person's id in the dashboard under
+**Authentication** > **Users**, or:
+
+```sql
+select id, email from auth.users order by created_at;
+```
+
+- **From the SQL editor** (there is no signed-in user there, so the admin function would refuse):
+
+  ```sql
+  insert into public.memberships (user_id) values ('<user-uuid>');
+  ```
+
+- **From the app, signed in as the Ghost** (the Ghost screen comes later), through the function:
+
+  ```ts
+  await supabase.rpc('admin_admit_member', { target: '<user-uuid>' })
+  ```
+
+  The SQL equivalent for a signed-in session is `select public.admin_admit_member('<user-uuid>');`.
+
+Remove a member with `delete from public.memberships where user_id = '<user-uuid>';` in the SQL
+editor, or `admin_remove_member` from the Ghost session.
+
+## The keep-alive workflow
+
+Free Supabase projects pause after about a week of low activity, and a paused project runs no
+scheduled jobs. `.github/workflows/keep-alive.yml` calls `keep_alive()` once a day (03:17 UTC) and can
+be run by hand from the **Actions** tab. Add two repository secrets under **Settings** > **Secrets
+and variables** > **Actions**:
+
+| Secret                     | Value                                                 |
+| -------------------------- | ----------------------------------------------------- |
+| `SUPABASE_URL`             | The project URL (`https://<project-ref>.supabase.co`) |
+| `SUPABASE_PUBLISHABLE_KEY` | The same publishable key the app uses                 |
+
+The workflow fails with a clear message if either is missing. GitHub **disables scheduled workflows
+in a repository with no activity for 60 days**; if that happens, re-enable the workflow in the
+Actions tab (a push or a manual run counts as activity).
+
+## Tests
+
+The row level security tests run with the rest of the suite and need no Docker and no network:
+
+```sh
+npm test                           # everything
+npx vitest run supabase/tests      # only the database tests
+```
+
+They use [PGlite](https://pglite.dev) (Postgres compiled to WebAssembly, version 0.6.3) with a small stand-in for the parts of Supabase the policies depend on
+(`supabase/tests/supabase-shim.sql`: the `anon`, `authenticated` and `service_role` roles, an `auth`
+schema with `users`, `uid()` and `role()` that read `request.jwt.claims` as Supabase does, a `storage`
+schema with `buckets`, `objects` and `foldername()`, and the default privileges the platform gives new
+tables and functions). Every migration file is then loaded unchanged. Each test runs SQL as a user
+with `set local role authenticated` plus `request.jwt.claims`, the way PostgREST does.
+
+**Covered:** the profile trigger and its fallbacks (including the "Member" fallback and Unicode trimming); blank text made of tabs, no-break spaces or zero-width characters; a non-member seeing only their own profile; member
+and admin reads; inserting as someone else; check-ins for today only, once a day, never edited, with a
+matching post; body check-ins (join and weekly uniqueness, current week only, ranges); post kind,
+category, photo and length constraints; no edits to posts, check-ins, comments or reactions; deletes
+by author and admin only (a check-in post only by the admin); reactions and comments ownership and limits; admitting and removing members
+(admin only, idempotent, admin never a member); `anon` getting nothing but `keep_alive`; storage path,
+read and delete rules; RLS enabled on every public table; no email column in `public`; deny-by-default
+privileges for new tables; cascades from `auth.users`. Several tests were checked by deliberately
+breaking the migration and seeing them fail.
+
+### Not covered by the tests
+
+- **PostgREST, GoTrue and the Storage API.** The tests call SQL directly. The Storage service's file
+  size and MIME limits, signed URLs, and what PostgREST does with column-level privileges are not
+  exercised.
+- **The hosted platform itself.** The shim approximates the roles, schemas and default privileges; the
+  real ones may differ in details. PGlite is a different Postgres major version from the one a hosted project runs, so
+  behaviour could differ in details the tests do not touch.
+- **The IST day boundary.** The clock cannot be faked, so the 18:30 UTC rollover is not exercised;
+  `ist_today()` is checked against `Asia/Kolkata` under several session time zones instead.
+- **Function ownership on the hosted platform.** The trigger functions rely on being owned by the
+  role that owns the tables (which bypasses RLS). In the tests that role is a superuser.
+- **Performance.** Indexes exist for the foreign keys the policies and feeds use; no query plans were
+  checked.
+
+## Adding a table later
+
+A new table in a later migration must: enable RLS; revoke from `anon` and `authenticated` (default
+privileges already grant them nothing for new tables, but say so); grant exactly the columns and
+operations needed; add explicit policies using `(select auth.uid())`; index foreign keys; and get
+tests in `supabase/tests/`. Update the access table above and `database.types.ts`.
+
+**Every new function** needs `revoke execute on function <name>(<args>) from public, anon,
+authenticated;` followed by a grant to only the roles that need it. Postgres grants EXECUTE on new
+functions to `PUBLIC` by default, and that is not controlled by the schema's default privileges, so
+without the revoke a visitor could call the function. The test "holds execute on no function in
+public except keep_alive" fails if one is missed (it asks whether `anon` can execute each function,
+which includes `PUBLIC`).
+
+## Not verified
+
+The migration has not been applied to a real Supabase project, so nothing here has been exercised
+through PostgREST, GoTrue or the Storage API, the sign-up trigger has not run against a real
+`auth.users`, and the keep-alive workflow has not run. The first thing to do after applying it is the
+manual check: sign up, confirm a profile row appears with the right name, admit the account, and read
+the group as a member.

@@ -3,8 +3,9 @@
 > Docs index: [README](../README.md#docs-index). Related: [architecture](architecture.md#environment-and-secret-safety), [auth](auth.md), [deployment](deployment.md).
 
 The Mirror's backend is a hosted Supabase project (Postgres, Auth, row level security). There is no
-local Supabase stack: we do not run Docker, and `supabase/` only holds the CLI config and the
-(currently empty) migrations folder. Everything below uses the hosted dashboard.
+local Supabase stack: we do not run Docker, and `supabase/` only holds the CLI config, the migrations
+and their tests (the schema is described in [database.md](database.md)). Everything below uses the
+hosted dashboard.
 
 Dashboard menus move around occasionally. If a label here does not match, search the dashboard for
 the setting name; the concepts are stable.
@@ -152,8 +153,9 @@ routes / components / app  ->  hooks (TanStack Query)  ->  feature services  -> 
 
 ## 9. Generating database types
 
-`src/lib/supabase/database.types.ts` is a stub (the `public` schema is empty). Once tables exist,
-regenerate it from the hosted database:
+`src/lib/supabase/database.types.ts` is written by hand in the generated shape to match the core
+schema migration. After the migration is applied (see [database.md](database.md)), regenerate it from
+the hosted database:
 
 ```sh
 SUPABASE_PROJECT_ID=<project reference> \

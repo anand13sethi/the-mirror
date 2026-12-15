@@ -17,15 +17,16 @@ Cloudflare.
 
 ### Status: what exists and what does not
 
-| Exists                                                                                                                               | Does not exist yet                                              |
-| ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| App shell: routing, sidebar, topbar, phone bottom nav, lazy route pages (home, progress, group, profile, ghost) showing empty states | Database schema, migrations, row level security policies        |
-| Design system: tokens, UI components, `/design` preview (dev only)                                                                   | Feed, composer, comments and reactions                          |
-| Email and password authentication (sign up, sign in, sign out, route guards) wired to Supabase and safe without credentials          | Metrics, check-ins and progress data                            |
-| PWA: manifest, icons, service worker with offline app shell, update prompt, offline banner                                           | Groups, membership proposals and votes                          |
-| Data-layer conventions (errors, query client), env validation and a build-time secret guard                                          | Peer reviews, challenges, leaderboard, notifications            |
-| Cloudflare Workers static-assets deployment config, headers, CI                                                                      | The Ghost console logic (the page is a visual placeholder only) |
-|                                                                                                                                      | Password reset, profiles table                                  |
+| Exists                                                                                                                               | Does not exist yet                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| App shell: routing, sidebar, topbar, phone bottom nav, lazy route pages (home, progress, group, profile, ghost) showing empty states | The schema applied to a real Supabase project (the owner runs this)     |
+| Design system: tokens, UI components, `/design` preview (dev only)                                                                   | Any screen that reads or writes the database                            |
+| Email and password authentication (sign up, sign in, sign out, route guards) wired to Supabase and safe without credentials          | Feed, composer, comments and reactions screens                          |
+| PWA: manifest, icons, service worker with offline app shell, update prompt, offline banner                                           | Check-in forms, Progress, the weekly report, score, streak, leaderboard |
+| Data-layer conventions (errors, query client), env validation and a build-time secret guard                                          | Membership proposals and votes, peer ratings                            |
+| Cloudflare Workers static-assets deployment config, headers, CI                                                                      | Notifications and web push                                              |
+| Database foundation: core-schema migration with RLS, RLS tests on PGlite, types, keep-alive workflow                                 | The Ghost admin UI (the page is a visual placeholder only)              |
+|                                                                                                                                      | Password reset                                                          |
 
 Nothing has been exercised against a real Supabase project or a real Cloudflare deployment yet; see
 [docs/verification.md](docs/verification.md) for what was verified and what was not.
@@ -155,10 +156,13 @@ Short version:
    builds, into the Cloudflare build variables.
 3. Under Authentication, set the Site URL and the redirect allow-list, and decide how email is sent
    (the built-in sender only reaches members of your Supabase organization).
+4. Apply the schema in `supabase/migrations/` (the owner does this, with `db push` or the SQL editor), make
+   one account the Ghost, add the keep-alive secrets and admit the first members:
+   [docs/database.md](docs/database.md).
 
-There is no schema yet: `supabase/migrations/` is empty and `src/lib/supabase/database.types.ts` is a
-stub. Details, free-tier behaviour and type generation: [docs/environment-setup.md](docs/environment-setup.md).
-How sign-in works: [docs/auth.md](docs/auth.md).
+The schema, who can read and write what, and how it is tested: [docs/database.md](docs/database.md).
+Free-tier behaviour and type generation: [docs/environment-setup.md](docs/environment-setup.md). How
+sign-in works: [docs/auth.md](docs/auth.md).
 
 ## 10. Cloudflare deployment
 
@@ -197,25 +201,25 @@ errors, security model).
 
 ## npm scripts
 
-| Script                        | What it does                                                                                        |
-| ----------------------------- | --------------------------------------------------------------------------------------------------- |
-| `npm run dev`                 | Vite dev server on port 5173 (service worker off)                                                   |
-| `npm run build`               | `tsc -b`, then `vite build` into `dist/`                                                            |
-| `npm run preview`             | Serve `dist/` with Vite (port 4173)                                                                 |
-| `npm run preview:cf`          | Build, then serve `dist/` with the local Workers emulator (port 8787)                               |
-| `npm run check:dist`          | Verify `dist/`: SPA setting, PWA files, no runtime caching, no secrets (run after build)            |
-| `npm run docs:check`          | Verify relative links in README and docs, README scripts table vs `package.json`, forbidden strings |
-| `npm run lint`                | ESLint with `--max-warnings 0`                                                                      |
-| `npm run typecheck`           | `tsc -b` over the app and the Node config projects                                                  |
-| `npm run format`              | Prettier, write                                                                                     |
-| `npm run format:check`        | Prettier, check only                                                                                |
-| `npm run test`                | Vitest, run once                                                                                    |
-| `npm run test:watch`          | Vitest in watch mode                                                                                |
-| `npm run supabase -- <args>`  | Run the project-local Supabase CLI with its state kept in `.cache/` (never run a bare `supabase`)   |
-| `npm run db:types`            | Regenerate `database.types.ts` from the hosted database (needs `SUPABASE_PROJECT_ID` and a token)   |
-| `npm run pwa:assets`          | Regenerate the PWA icon PNGs and `favicon.ico` from `public/pwa-icon.svg` (output is committed)     |
-| `npm run screenshots:install` | Download headless Chromium into `node_modules` (about 213 MiB, one time)                            |
-| `npm run screenshots`         | Capture wireframe and app screenshots into `.screenshots/` (local only)                             |
+| Script                        | What it does                                                                                           |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `npm run dev`                 | Vite dev server on port 5173 (service worker off)                                                      |
+| `npm run build`               | `tsc -b`, then `vite build` into `dist/`                                                               |
+| `npm run preview`             | Serve `dist/` with Vite (port 4173)                                                                    |
+| `npm run preview:cf`          | Build, then serve `dist/` with the local Workers emulator (port 8787)                                  |
+| `npm run check:dist`          | Verify `dist/`: SPA setting, PWA files, no runtime caching, no secrets (run after build)               |
+| `npm run docs:check`          | Verify relative links in README and docs, README scripts table vs `package.json`, home-directory paths |
+| `npm run lint`                | ESLint with `--max-warnings 0`                                                                         |
+| `npm run typecheck`           | `tsc -b` over the app and the Node config projects                                                     |
+| `npm run format`              | Prettier, write                                                                                        |
+| `npm run format:check`        | Prettier, check only                                                                                   |
+| `npm run test`                | Vitest, run once                                                                                       |
+| `npm run test:watch`          | Vitest in watch mode                                                                                   |
+| `npm run supabase -- <args>`  | Run the project-local Supabase CLI with its state kept in `.cache/` (never run a bare `supabase`)      |
+| `npm run db:types`            | Regenerate `database.types.ts` from the hosted database (needs `SUPABASE_PROJECT_ID` and a token)      |
+| `npm run pwa:assets`          | Regenerate the PWA icon PNGs and `favicon.ico` from `public/pwa-icon.svg` (output is committed)        |
+| `npm run screenshots:install` | Download headless Chromium into `node_modules` (about 213 MiB, one time)                               |
+| `npm run screenshots`         | Capture wireframe and app screenshots into `.screenshots/` (local only)                                |
 
 ## Contributing
 
@@ -244,6 +248,7 @@ errors, security model).
 | [docs/decisions.md](docs/decisions.md)                 | Decision log (ADR style), known limitations, open decisions for the owner             |
 | [docs/verification.md](docs/verification.md)           | Definition of Done checklist with evidence, bundle sizes, what is not verified        |
 | [docs/auth.md](docs/auth.md)                           | Authentication flows, route guards, `next` sanitiser, security notes, testing         |
+| [docs/database.md](docs/database.md)                   | Tables, who can read and write what, applying migrations, the Ghost, RLS tests        |
 | [docs/environment-setup.md](docs/environment-setup.md) | Supabase project, env variables, auth settings, SMTP, `db:types`                      |
 | [docs/deployment.md](docs/deployment.md)               | Cloudflare Workers Builds, previews, headers, limits, troubleshooting                 |
 | [docs/pwa.md](docs/pwa.md)                             | Manifest, service worker, caching rules, update flow, offline banner                  |

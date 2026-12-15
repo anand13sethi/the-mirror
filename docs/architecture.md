@@ -201,6 +201,10 @@ a security boundary. `/ghost` currently has `RequireAuth` only and no role logic
 - The Supabase client (`src/lib/supabase/client.ts`) is `null` unless the environment is valid;
   `getSupabase()` throws an `unconfigured` `AppError` instead.
 - `npm run check:dist` scans `dist/` for secret-shaped values as a second line of defence.
+- **What RLS protects.** The schema in `supabase/migrations/` is deny-by-default: row level security
+  on every table, no client privileges until granted, a single group whose members are the rows in
+  `memberships`, and an admin (the Ghost) listed in `app_admins`. Tables, the access matrix and the
+  RLS tests are in [database.md](database.md). Nothing in `src/` uses the tables yet.
 - Vitest runs with both variables empty, so tests are always "unconfigured" whatever is in a
   developer's `.env.local`.
 
