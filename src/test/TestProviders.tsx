@@ -6,15 +6,15 @@ import { ComposerServiceContext, type ComposerService } from '@/features/compose
 import { FeedServiceContext, type FeedService } from '@/features/feed'
 import { MembershipServiceContext, type MembershipService } from '@/features/membership'
 import { NotificationServiceContext, type NotificationService } from '@/features/notifications'
-import { WeeklyReportServiceContext, type WeeklyReportService } from '@/features/weekly-report'
 import { RatingsServiceContext, type RatingsService } from '@/features/ratings'
+import { WeeklyReportServiceContext, type WeeklyReportService } from '@/features/weekly-report'
 import { fakeAccessService } from '@/test/fake-access-service'
 import { fakeComposerService } from '@/test/fake-composer-service'
 import { fakeFeedService } from '@/test/fake-feed-service'
 import { fakeMembershipService } from '@/test/fake-membership-service'
 import { fakeNotificationService } from '@/test/fake-notification-service'
-import { fakeWeeklyReportService } from '@/test/fake-weekly-report-service'
 import { fakeRatingsService } from '@/test/fake-ratings-service'
+import { fakeWeeklyReportService } from '@/test/fake-weekly-report-service'
 
 type Props = {
   children: ReactNode
@@ -69,14 +69,14 @@ export function TestProviders({
             <FeedServiceContext value={feedService}>
               <ComposerServiceContext value={composerService}>
                 <WeeklyReportServiceContext value={weeklyReportService}>
-                <RatingsServiceContext value={ratingsService}>
-                  <NotificationServiceContext
-                    value={notificationService ?? fallbackNotificationService}
-                  >
-                    {children}
-                  </NotificationServiceContext>
+                  <RatingsServiceContext value={ratingsService}>
+                    <NotificationServiceContext
+                      value={notificationService ?? fallbackNotificationService}
+                    >
+                      {children}
+                    </NotificationServiceContext>
+                  </RatingsServiceContext>
                 </WeeklyReportServiceContext>
-                </RatingsServiceContext>
               </ComposerServiceContext>
             </FeedServiceContext>
           </MembershipServiceContext>
