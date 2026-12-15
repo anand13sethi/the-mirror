@@ -23,6 +23,8 @@ type RatingPanelProps = {
   userId: string | null
   /** Only members rate. The Ghost reads the ratings and cannot rate. */
   canRate: boolean
+  /** False while the feed's batch read of ratings is on its way. Defaults to true. */
+  summaryReady?: boolean
 }
 
 function isComplete(scores: Partial<Scores>): scores is Scores {
@@ -43,9 +45,15 @@ function ratedLine(summary: PostRatingSummary): string {
  * the Ghost see the same numbers with no controls. Scores are shown as they are: nothing is
  * invented, and "Not rated yet" stands in for a number that does not exist.
  */
-export function RatingPanel({ postId, authorId, userId, canRate }: RatingPanelProps) {
+export function RatingPanel({
+  postId,
+  authorId,
+  userId,
+  canRate,
+  summaryReady = true,
+}: RatingPanelProps) {
   const headingId = useId()
-  const summary = useRatingSummary(postId)
+  const summary = useRatingSummary(postId, summaryReady)
   const rate = useRatePost()
   // What the member has picked but not yet saved. Until they pick, the saved scores show.
   const [draft, setDraft] = useState<Partial<Scores>>({})

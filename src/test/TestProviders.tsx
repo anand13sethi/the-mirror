@@ -2,6 +2,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { AccessServiceContext, type AccessService } from '@/features/access'
 import { AuthProvider, type AuthService } from '@/features/auth'
+import { CheckinServiceContext, type CheckinService } from '@/features/checkins'
 import { ComposerServiceContext, type ComposerService } from '@/features/composer'
 import { FeedServiceContext, type FeedService } from '@/features/feed'
 import { MembershipServiceContext, type MembershipService } from '@/features/membership'
@@ -9,6 +10,7 @@ import { NotificationServiceContext, type NotificationService } from '@/features
 import { RatingsServiceContext, type RatingsService } from '@/features/ratings'
 import { WeeklyReportServiceContext, type WeeklyReportService } from '@/features/weekly-report'
 import { fakeAccessService } from '@/test/fake-access-service'
+import { fakeCheckinService } from '@/test/fake-checkin-service'
 import { fakeComposerService } from '@/test/fake-composer-service'
 import { fakeFeedService } from '@/test/fake-feed-service'
 import { fakeMembershipService } from '@/test/fake-membership-service'
@@ -36,6 +38,8 @@ type Props = {
   ratingsService?: RatingsService
   /** Defaults to one with no notifications and both preferences on. */
   notificationService?: NotificationService
+  /** Defaults to one with no check-ins saved. */
+  checkinService?: CheckinService
 }
 
 const DEFAULT_ACCESS_SERVICE = fakeAccessService()
@@ -58,9 +62,11 @@ export function TestProviders({
   weeklyReportService = DEFAULT_WEEKLY_REPORT_SERVICE,
   ratingsService = DEFAULT_RATINGS_SERVICE,
   notificationService,
+  checkinService,
 }: Props) {
-  // One fresh fake per render tree, so notification state and call counts never carry between tests.
+  // One fresh fake per render tree, so notification and check-in state and call counts never carry between tests.
   const [fallbackNotificationService] = useState(() => fakeNotificationService())
+  const [fallbackCheckinService] = useState(() => fakeCheckinService())
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider service={service} isConfigured={isConfigured}>
@@ -73,7 +79,9 @@ export function TestProviders({
                     <NotificationServiceContext
                       value={notificationService ?? fallbackNotificationService}
                     >
-                      {children}
+                      <CheckinServiceContext value={checkinService ?? fallbackCheckinService}>
+                        {children}
+                      </CheckinServiceContext>
                     </NotificationServiceContext>
                   </RatingsServiceContext>
                 </WeeklyReportServiceContext>

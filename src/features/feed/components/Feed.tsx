@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { canEnter, useAccess } from '@/features/access'
 import { useAuth } from '@/features/auth'
-import { PendingRatings } from '@/features/ratings'
+import { PendingRatings, useRatingSummaries } from '@/features/ratings'
 import { toAppError } from '@/lib/errors'
 import { useFeedActions, useFeedPosts } from '../hooks/use-feed'
 import type { FeedPage, FeedPost } from '../types'
@@ -32,6 +32,16 @@ export function Feed({ className }: FeedProps) {
   const role = access.data
   const allowed = isConfigured && status === 'authenticated' && role !== undefined && canEnter(role)
   const posts = useFeedPosts(allowed)
+  // Every Showing Off post on the pages loaded so far, read in one request (before any early return,
+  // so the hooks run in the same order every time).
+  const showingOffIds = (posts.data?.pages ?? [])
+    .flatMap((page) => page.posts)
+    .filter((post) => post.kind === 'showing_off')
+    .map((post) => post.id)
+  const ratingsBatch = useRatingSummaries(showingOffIds, allowed && showingOffIds.length > 0)
+  // Settled means the batch is not being read any more: it has answered, failed, or was not needed.
+  // Until then the rating panels wait, so they are not asked one by one.
+  const ratingsReady = ratingsBatch.fetchStatus === 'idle'
   const { react, remove } = useFeedActions()
   const photoRetries = useRef(new Set<string>())
   const userId = user?.id ?? null
@@ -107,6 +117,7 @@ export function Feed({ className }: FeedProps) {
                 post={post}
                 userId={userId}
                 canInteract={role.isMember}
+                ratingsReady={ratingsReady}
                 busy={busy}
                 onReact={(emoji, on) => {
                   remove.reset()

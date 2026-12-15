@@ -18,6 +18,8 @@ type PostCardProps = {
   onReact: (emoji: ReactionEmoji, on: boolean) => void
   onDelete: () => void
   onPhotoError: () => void
+  /** False while the feed is still reading the ratings of its Showing Off posts in one request. */
+  ratingsReady?: boolean
 }
 
 /** One post in the feed: who, when, what, the photo, reactions, comments and (for its author) delete. */
@@ -29,6 +31,7 @@ export function PostCard({
   onReact,
   onDelete,
   onPhotoError,
+  ratingsReady = true,
 }: PostCardProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [commentsOpen, setCommentsOpen] = useState(false)
@@ -133,6 +136,7 @@ export function PostCard({
           authorId={post.authorId}
           userId={userId}
           canRate={canInteract}
+          summaryReady={ratingsReady}
         />
       )}
 

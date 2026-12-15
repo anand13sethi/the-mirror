@@ -1,0 +1,220 @@
+// @vitest-environment node
+// Tests for the photo cleanup (20261216120000_photo_cleanup.sql) and the cleanup logic that the
+// cleanup-photos Edge Function runs. The database part runs on PGlite like the other database tests;
+// the logic part imports the function's TypeScript module directly. All names are fake.
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import {
+  BATCH_SIZE,
+  PHOTO_BUCKET,
+  cleanupBatch,
+  secretMatches,
+} from '../functions/cleanup-photos/cleanup.ts'
+import { asUser, createDatabase, createUser, makeMember, resetData, rowsAs } from './harness.mjs'
+
+const PERMISSION = /permission denied/
+
+let db
+let alice
+let bob
+
+beforeAll(async () => {
+  db = await createDatabase()
+})
+
+afterAll(async () => {
+  await db.close()
+})
+
+beforeEach(async () => {
+  await resetData(db)
+  await db.query('delete from public.photo_removals')
+  alice = await createUser(db, { name: 'Alice', email: 'alice.fake@example.test' })
+  bob = await createUser(db, { name: 'Bob', email: 'bob.fake@example.test' })
+  await makeMember(db, alice)
+  await makeMember(db, bob)
+})
+
+/** A Showing Off post with a photo, written as its author. Returns the post id. */
+async function photoPost(author, name = 'photo.jpg') {
+  const path = `${author}/${name}`
+  const result = await asUser(
+    db,
+    author,
+    `insert into public.posts (author_id, kind, showing_off_category, photo_path)
+     values ($1, 'showing_off', 'hair', $2) returning id`,
+    [author, path],
+  )
+  return { id: result.rows[0].id, path }
+}
+
+const queued = async () =>
+  (await db.query('select path from public.photo_removals order by path')).rows.map((r) => r.path)
+
+describe('queueing photos for removal', () => {
+  it('queues the photo when its author deletes the post', async () => {
+    const post = await photoPost(alice)
+    await asUser(db, alice, 'delete from public.posts where id = $1', [post.id])
+    expect(await queued()).toEqual([post.path])
+  })
+
+  it('queues the photo when the post is removed by the nightly purge', async () => {
+    const post = await photoPost(alice)
+    await db.query(
+      `update public.posts set created_at = '2025-01-01T09:00:00+05:30' where id = $1`,
+      [post.id],
+    )
+    await db.query(`select public.purge_expired_history('2026-12-16'::date)`)
+    expect(await queued()).toEqual([post.path])
+  })
+
+  it('queues nothing for a post without a photo', async () => {
+    await asUser(
+      db,
+      alice,
+      `insert into public.posts (author_id, kind, update_category, body)
+       values ($1, 'update', 'workout', 'Ran five kilometres')`,
+      [alice],
+    )
+    await asUser(db, alice, 'delete from public.posts where author_id = $1', [alice])
+    expect(await queued()).toEqual([])
+  })
+
+  it('queues a path once, even if it is queued twice', async () => {
+    const post = await photoPost(alice)
+    await db.query('insert into public.photo_removals (path) values ($1) on conflict do nothing', [
+      post.path,
+    ])
+    await asUser(db, alice, 'delete from public.posts where id = $1', [post.id])
+    expect(await queued()).toEqual([post.path])
+  })
+
+  it('queues the photo when the author account is deleted', async () => {
+    const post = await photoPost(bob)
+    await db.query('delete from auth.users where id = $1', [bob])
+    expect(await queued()).toEqual([post.path])
+  })
+})
+
+describe('who can see the queue', () => {
+  it('lets no signed-in member read or change it', async () => {
+    await photoPost(alice)
+    await expect(rowsAs(db, bob, 'select path from public.photo_removals')).rejects.toThrow(
+      PERMISSION,
+    )
+    await expect(
+      asUser(db, bob, `insert into public.photo_removals (path) values ('x')`),
+    ).rejects.toThrow(PERMISSION)
+  })
+
+  it('gives the table no client grant at all', async () => {
+    const { rows } = await db.query(
+      `select grantee, privilege_type from information_schema.role_table_grants
+       where table_name = 'photo_removals' and grantee in ('anon', 'authenticated')`,
+    )
+    expect(rows).toEqual([])
+  })
+})
+
+describe('the cleanup logic', () => {
+  /** A store that records what it was asked to do, with the queue as a list. */
+  function storeWith(paths, { failRemove = false } = {}) {
+    const queue = [...paths]
+    const calls = { removed: [], forgotten: [] }
+    return {
+      calls,
+      queue,
+      store: {
+        queuedPaths: async (limit) => queue.slice(0, limit),
+        removeFiles: async (files) => {
+          if (failRemove) throw new Error('storage is down')
+          calls.removed.push(...files)
+        },
+        forgetQueued: async (files) => {
+          calls.forgotten.push(...files)
+          for (const file of files) queue.splice(queue.indexOf(file), 1)
+        },
+      },
+    }
+  }
+
+  it('removes the files and then forgets them', async () => {
+    const { store, calls } = storeWith(['a/1.jpg', 'b/2.jpg'])
+    expect(await cleanupBatch(store)).toEqual({ removed: 2 })
+    expect(calls.removed).toEqual(['a/1.jpg', 'b/2.jpg'])
+    expect(calls.forgotten).toEqual(['a/1.jpg', 'b/2.jpg'])
+  })
+
+  it('does nothing and succeeds on an empty queue', async () => {
+    const { store, calls } = storeWith([])
+    expect(await cleanupBatch(store)).toEqual({ removed: 0 })
+    expect(calls.removed).toEqual([])
+  })
+
+  it('keeps the record when the file cannot be removed, so the next run tries again', async () => {
+    const { store, calls, queue } = storeWith(['a/1.jpg'], { failRemove: true })
+    await expect(cleanupBatch(store)).rejects.toThrow('storage is down')
+    expect(calls.forgotten).toEqual([])
+    expect(queue).toEqual(['a/1.jpg'])
+  })
+
+  it('handles at most one batch per run', async () => {
+    const many = Array.from({ length: BATCH_SIZE + 5 }, (_, i) => `a/${i}.jpg`)
+    const { store } = storeWith(many)
+    expect((await cleanupBatch(store)).removed).toBe(BATCH_SIZE)
+  })
+
+  it('removes and forgets in groups, so a long queue never builds one huge request', async () => {
+    const many = Array.from({ length: 250 }, (_, i) => `a/${i}.jpg`)
+    const { store, calls } = storeWith(many)
+    const seen = { removeSizes: [], forgetSizes: [] }
+    const removeFiles = store.removeFiles
+    store.removeFiles = async (files) => {
+      seen.removeSizes.push(files.length)
+      await removeFiles(files)
+    }
+    const forgetQueued = store.forgetQueued
+    store.forgetQueued = async (files) => {
+      seen.forgetSizes.push(files.length)
+      await forgetQueued(files)
+    }
+    expect(await cleanupBatch(store)).toEqual({ removed: 250 })
+    expect(seen.removeSizes).toEqual([100, 100, 50])
+    expect(seen.forgetSizes).toEqual([100, 100, 50])
+    expect(calls.forgotten).toHaveLength(250)
+  })
+
+  it('keeps the groups already removed when a later group fails', async () => {
+    const many = Array.from({ length: 150 }, (_, i) => `a/${i}.jpg`)
+    const { store, calls, queue } = storeWith(many)
+    let removeCalls = 0
+    const removeFiles = store.removeFiles
+    store.removeFiles = async (files) => {
+      removeCalls += 1
+      if (removeCalls === 2) throw new Error('storage is down')
+      await removeFiles(files)
+    }
+    await expect(cleanupBatch(store)).rejects.toThrow('storage is down')
+    expect(calls.forgotten).toHaveLength(100)
+    expect(queue).toHaveLength(50)
+  })
+
+  it('works on the post photo bucket only', () => {
+    expect(PHOTO_BUCKET).toBe('post-photos')
+  })
+})
+
+describe('the shared secret', () => {
+  it('matches only the exact secret', () => {
+    expect(secretMatches('s3cret-value', 's3cret-value')).toBe(true)
+    expect(secretMatches('s3cret-valuE', 's3cret-value')).toBe(false)
+    expect(secretMatches('s3cret', 's3cret-value')).toBe(false)
+    expect(secretMatches('s3cret-value-and-more', 's3cret-value')).toBe(false)
+  })
+
+  it('refuses every call when no secret is set, or none was sent', () => {
+    expect(secretMatches('anything', undefined)).toBe(false)
+    expect(secretMatches('', undefined)).toBe(false)
+    expect(secretMatches(null, 's3cret-value')).toBe(false)
+    expect(secretMatches('', '')).toBe(false)
+  })
+})

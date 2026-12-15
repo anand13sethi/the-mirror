@@ -128,3 +128,32 @@ describe('supabaseRatingsService', () => {
     expect((failure as AppError).message).not.toContain('secret')
   })
 })
+
+describe('supabaseRatingsService.getSummaries', () => {
+  it('reads every post in one call and maps each row', async () => {
+    rpc.mockReturnValueOnce(
+      ok([SUMMARY_ROW, { ...SUMMARY_ROW, post_id: 'p2', rated_count: 0, raters: [] }]),
+    )
+    const summaries = await supabaseRatingsService.getSummaries({ postIds: ['p1', 'p2'] })
+    expect(rpc).toHaveBeenCalledTimes(1)
+    expect(rpc).toHaveBeenCalledWith('post_ratings_for', { p_post_ids: ['p1', 'p2'] })
+    expect(summaries.map((summary) => summary.postId)).toEqual(['p1', 'p2'])
+    expect(summaries[0]).toMatchObject({
+      ratedCount: 2,
+      mine: { faceSkin: 4, hair: 3, presentation: 5 },
+    })
+    expect(summaries[1]).toMatchObject({ ratedCount: 0, raters: [] })
+  })
+
+  it('does not call the database for an empty list', async () => {
+    expect(await supabaseRatingsService.getSummaries({ postIds: [] })).toEqual([])
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('turns a failed read into a safe app error', async () => {
+    rpc.mockReturnValueOnce(Promise.resolve({ data: null, error: new Error('db down') }))
+    await expect(supabaseRatingsService.getSummaries({ postIds: ['p1'] })).rejects.toBeInstanceOf(
+      AppError,
+    )
+  })
+})
