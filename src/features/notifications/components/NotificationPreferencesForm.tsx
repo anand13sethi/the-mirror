@@ -9,6 +9,7 @@ import {
   useSaveNotificationPreferences,
 } from '../hooks/use-notifications'
 import type { NotificationPreferences } from '../types'
+import { PhoneNotifications } from './PhoneNotifications'
 
 type Row = {
   field: keyof NotificationPreferences
@@ -109,6 +110,7 @@ export function NotificationPreferencesForm() {
           Preferences saved.
         </p>
       )}
+      <PhoneNotifications />
     </div>
   )
 }

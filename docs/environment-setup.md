@@ -21,10 +21,11 @@ the setting name; the concepts are stable.
 
 ## 2. Find the two values the app needs
 
-| Variable                        | Where to find it                                                                                                      |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `VITE_SUPABASE_URL`             | **Project Settings** > **Data API** (Project URL), or the **Connect** dialog. Looks like `https://<ref>.supabase.co`. |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | **Project Settings** > **API Keys** > the **Publishable key**. Starts with `sb_publishable_`.                         |
+| Variable                        | Where to find it                                                                                                                      |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_SUPABASE_URL`             | **Project Settings** > **Data API** (Project URL), or the **Connect** dialog. Looks like `https://<ref>.supabase.co`.                 |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | **Project Settings** > **API Keys** > the **Publishable key**. Starts with `sb_publishable_`.                                         |
+| `VITE_VAPID_PUBLIC_KEY`         | Optional. The **public** VAPID key for phone notifications, from `npx web-push generate-vapid-keys`. Leave empty to hide the feature. |
 
 Copy the **publishable** key only. The same page also shows a **secret** key (`sb_secret_...`) and
 a "legacy" tab with `anon` and `service_role` JWTs: ignore all of those.

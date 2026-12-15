@@ -67,7 +67,11 @@ function pwa(): Plugin[] {
         'assets/inter-latin-ext-wght-normal-*.woff2',
       ],
       // Generator source art: not referenced by the manifest or index.html, so offline never needs it.
-      globIgnores: ['**/pwa-icon.svg'],
+      // push-sw.js is loaded by importScripts below, not precached as part of the app shell.
+      globIgnores: ['**/pwa-icon.svg', 'push-sw.js'],
+      // Phone notifications: the push and notificationclick handlers (public/push-sw.js). See
+      // docs/features/notifications.md, "Phone notifications".
+      importScripts: ['push-sw.js'],
       navigateFallback: '/index.html',
       // Navigations that must reach the network instead of getting the HTML shell (missing hashed
       // assets and static files); see src/config/pwa-navigation.ts.

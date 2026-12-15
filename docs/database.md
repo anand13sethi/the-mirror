@@ -397,9 +397,12 @@ One call a day is far below that.
 ```sh
 npm run supabase -- db push --remote --dry-run            # lists the queue migration, changes nothing
 npm run supabase -- db push --remote                      # applies it
-npm run supabase -- secrets set CLEANUP_SECRET=<a long random value> --project-ref <project-ref>
-npm run supabase -- functions deploy cleanup-photos --no-verify-jwt --project-ref <project-ref>
+npm run supabase -- secrets set CLEANUP_SECRET=<a long random value> --remote
+npm run supabase -- functions deploy cleanup-photos --no-verify-jwt --remote
 ```
+
+`--remote` (with no value) targets the project the CLI is linked to, the one set by
+`npm run supabase -- link --project-ref <project-ref>`. Use `--remote=<project-ref>` to name another.
 
 Then add the same value as the GitHub repository secret `CLEANUP_SECRET` (and `SUPABASE_URL`, which
 the keep-alive workflow already uses). Run the workflow once by hand (`workflow_dispatch`) and check
@@ -424,6 +427,76 @@ select public.purge_expired_history();  -- runs it now, returns the counts
 
 The purge can be run by hand at any time; running it twice changes nothing the second time.
 
+## Web push (phone notifications)
+
+Members can turn on phone notifications in the Preferences card. The design is in
+[D-38](decisions.md#d-38-phone-notifications-by-web-push-a-database-trigger-and-an-edge-function) and
+the behaviour in [features/notifications.md](features/notifications.md#phone-notifications-web-push).
+
+**What is in the repository (no owner step needed to read it):**
+
+- Migration `20261216130000_web_push.sql`: the `push_subscriptions` table (no client can read it), the
+  `save_push_subscription` and `remove_push_subscription` functions, and the `notifications_push` trigger
+  that calls `send-push` through `pg_net`.
+- `supabase/functions/send-push/`: the Edge Function. It sends the push and removes any subscription the
+  push service reports as gone.
+- `supabase/functions/_shared/secret.ts`: the constant-time shared-secret check, used by this function and
+  by `cleanup-photos`.
+- `public/push-sw.js`: the `push` and `notificationclick` handlers, added to the worker by
+  `importScripts` in `vite.config.ts`.
+
+**Owner setup (once, not run by the agent).** Until these steps are done, the trigger does nothing and
+notifications stay in the bell, which is the designed fallback.
+
+1. Generate a key pair once: `npx web-push generate-vapid-keys`. Keep the **private** key for step 3 and
+   never commit it. The public key goes in steps 3 and 5.
+2. Apply the migration, dry run first, then for real, as in [Applying the migration](#applying-the-migration-the-owner-does-this):
+
+   ```sh
+   npm run supabase -- db push --remote --dry-run   # lists the web push migration, changes nothing
+   npm run supabase -- db push --remote
+   npm run db:types                                 # regenerates database.types.ts (it was hand-edited)
+   ```
+
+3. In the SQL editor, store the two values the trigger reads from Vault. Use the same long random value
+   for `push_secret` and for `PUSH_SECRET` in step 4:
+
+   ```sql
+   select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/send-push', 'push_function_url');
+   select vault.create_secret('<a long random value>', 'push_secret');
+   ```
+
+4. Set the function's secrets. `VAPID_PRIVATE_KEY` should already be set; check it with
+   `npm run supabase -- secrets list`. The subject is a `mailto:` address or an `https://` URL that
+   identifies you to the push services:
+
+   ```sh
+   npm run supabase -- secrets set PUSH_SECRET=<the same value as push_secret> \
+     VAPID_PUBLIC_KEY=<the public key> VAPID_SUBJECT=mailto:you@example.com --remote
+   ```
+
+5. Deploy the function. It must be deployed with `--no-verify-jwt`, because the database trigger calls it
+   with the shared secret, not a user session:
+
+   ```sh
+   npm run supabase -- functions deploy send-push --no-verify-jwt --remote
+   ```
+
+6. Set `VITE_VAPID_PUBLIC_KEY` (the public key only) in Cloudflare, for production and previews, and
+   rebuild. The same value goes in `.env.local` for local work. [deployment.md](deployment.md) lists the
+   variables.
+
+**Checking it:** on an iPhone, add The Mirror to the Home Screen, open it from there, and turn on phone
+notifications. Then have another member react to one of your posts. The push should arrive within a few
+seconds. Each run's counts are kept by `pg_net`. In the SQL editor, `select status_code, content from
+net._http_response order by id desc limit 5;` shows recent runs as `{"sent":1,"removed":0,"failed":0}`.
+A failed push is logged in the function's logs as `push rejected` with its status code. A device that was
+reset or removed is counted as `removed` and forgotten, which is expected.
+
+**Tests:** `supabase/tests/web-push-db.test.mjs` (the table, the functions, the trigger's guards, PGlite),
+`web-push-crypto.test.mjs` (the encryption and the VAPID token, checked with WebCrypto in Node), and
+`web-push-message.test.mjs` (the kinds match the database, the app and the phone messages).
+
 ## Not verified
 
 The core schema migration was applied to the hosted project on 15 Dec 2026 and the post-apply checks
@@ -438,6 +511,9 @@ matched. These are still unverified:
   against the hosted project has not been confirmed.
 - **The tests against real Postgres.** The PGlite and shim tests have not been run against a real
   Postgres, GoTrue or the hosted project.
+- **Web push on a real phone.** The encryption and the VAPID token were checked against independent
+  implementations (`http_ece` and Node's crypto), not against a push service. No phone has received a
+  push yet, and the trigger has not been run against the hosted project.
 - **The membership migration.** It is not applied to the hosted project yet (the owner applies it, see
   [applying the migration](#applying-the-migration-the-owner-does-this)), and the functions have been run only on PGlite.
 - **Generated types.** `database.types.ts` is still hand-written and has not been compared with the

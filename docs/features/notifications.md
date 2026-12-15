@@ -2,7 +2,7 @@
 
 In-app notifications for members: a bell in the topbar with an unread count, a panel with the newest notifications, and two preferences on the profile page. Code lives in `src/features/notifications/`. The database rules are in the migration `supabase/migrations/20261215180000_notifications.sql`, and the tests for them are in `supabase/tests/notifications.test.mjs`.
 
-Notifications are in-app only. OS push comes later, and there is no email, ever. Nothing here adds a service worker or VAPID keys.
+Notifications are in-app, and members can also get them on their phone (web push, opt-in). There is no email, ever. The phone part is in [Phone notifications](#phone-notifications-web-push).
 
 ## What exists
 
@@ -60,6 +60,37 @@ Nothing reads an email. The actor is shown by display name only.
 
 The migration creates the extension and these two jobs only where `pg_cron` is available. Where it is not (the PGlite test database), that block is skipped, and the migration still runs. The job text contains no secret and no project reference.
 
+## Phone notifications (web push)
+
+A member turns on phone notifications in the Preferences card, under the two switches. Each browser, or
+each Home Screen app on iPhone, gets its own subscription. The design is
+[D-38](../decisions.md#d-38-phone-notifications-by-web-push-a-database-trigger-and-an-edge-function).
+
+- **How a notification reaches a phone.** Every row written to `notifications` fires the
+  `notifications_push` trigger, which calls the `send-push` Edge Function through `pg_net`. The function
+  reads the notification by id, finds the recipient's subscriptions, and sends one Web Push message per
+  device. A device the push service reports as gone (404 or 410) is removed.
+- **The phone message is neutral.** It is one fixed line per kind, in `supabase/functions/send-push/message.ts`,
+  for example "Someone rated your post." It names no one and uses no roast copy, because a lock screen
+  shows it to anyone nearby. The roast copy stays in the app.
+- **Only what the bell gets is pushed.** A row is written only when its recipient wants it, so the two
+  switches also control phone notifications. There is no separate phone switch.
+- **iPhone and iPad.** Web push works only for The Mirror added to the Home Screen, on iOS 16.4 or later.
+  Outside that, the card explains how to add it instead of showing a button. The permission prompt appears
+  only after a tap.
+- **A failed push never loses a notification.** The row is written first, so the bell still shows it. A
+  push that fails is not retried; the trigger's errors are logged as warnings only.
+- **Secrets stay server side.** The VAPID private key is only in the function's secrets. The public key
+  is the one value in the app (`VITE_VAPID_PUBLIC_KEY`), and the build refuses a value that does not look
+  like a public key. The trigger reads the function URL and the shared secret from Vault.
+- **Setup and the list of files:** see [database.md, Web push](../database.md#web-push-phone-notifications).
+
+Files: `supabase/migrations/20261216130000_web_push.sql`, `supabase/functions/send-push/`,
+`public/push-sw.js`, `src/features/notifications/push/`,
+`src/features/notifications/services/browser-push-service.ts`,
+`src/features/notifications/components/PhoneNotifications.tsx`, and the three
+`supabase/tests/web-push-*.test.mjs` files.
+
 ## Judgement calls
 
 These were decided by me, not by the owner. Each one can be reversed.
@@ -85,8 +116,6 @@ All notification copy is in `src/features/notifications/copy.ts`, marked **DRAFT
 
 ## Not built
 
-- **OS push notifications.** No service worker change, no VAPID keys, no permission prompt. Web push
-  comes last, after the owner's keys and an Edge Function are in place.
 - **Email.** Never.
 - **Grouping** of repeated reactions and comments, and **pruning** of old rows. Pruning is handled by
   the one-year retention rule (see [database.md](../database.md#retention-one-year-of-history)).

@@ -4,7 +4,9 @@
 
 The Mirror is installable and its **app shell** works offline. That is all it does offline: every
 piece of data comes from Supabase and is never cached (see [What is never cached](#what-is-never-cached)).
-Built with `vite-plugin-pwa` (`generateSW`, which generates a Workbox service worker at build time).
+Built with `vite-plugin-pwa` (`generateSW`, which generates a Workbox service worker at build time). The
+generated worker also imports one hand-written file, `public/push-sw.js`, for web push (see
+[Push handlers](#push-handlers)). It adds no caching.
 
 Where things live:
 
@@ -17,6 +19,7 @@ Where things live:
 | Icon source and generator config      | `public/pwa-icon.svg`, `pwa-assets.config.ts`                                       |
 | Response headers for the worker files | `public/_headers`                                                                   |
 | Build-output guard                    | `scripts/check-dist.mjs`                                                            |
+| Push handlers (web push)              | `public/push-sw.js`, imported through `workbox.importScripts` in `vite.config.ts`   |
 
 The service worker is **production only**. `registerPwa()` does nothing unless
 `import.meta.env.PROD`, and the plugin's `devOptions.enabled` is `false`, so `npm run dev` never
@@ -69,7 +72,9 @@ build if `dist/sw.js` registers anything except the navigation route, or mention
   (`/robots.txt`, `/sw.js`, `/anything.png`). These are on the fallback's denylist and go to the
   network, so offline they fail like any website. Avoid designing an app route whose last segment
   ends in one of the denylisted extensions (for example a profile handle ending in `.png`).
-- No background sync, no push notifications, no offline mutations or queued writes.
+- No background sync, no offline mutations or queued writes. The only handlers besides precaching are
+  the `push` and `notificationclick` handlers in `public/push-sw.js` (see below). They show a notification
+  and open the app, and cache nothing.
 
 ### Auth interplay
 
@@ -218,11 +223,23 @@ Worker, or changes cache policy, on an assets-only deployment.
 - **Reload reloads every open tab of the app** (the new worker takes over all of them). Once there is
   a composer (posts, comments), unsaved drafts must be persisted (for example to `localStorage`)
   before this ships, or tapping Reload will lose them.
-- **Push notifications need the `injectManifest` strategy.** `generateSW` cannot hold custom
-  `push` / `notificationclick` handlers, so that work switches to a hand-written worker and must keep the
-  rules in this document (no runtime caching of Supabase, no `?code=` caching, prompt-based updates).
+
+## Push handlers
+
+Web push needs `push` and `notificationclick` handlers in the worker. Workbox's `generateSW` cannot
+write those, so the project keeps `generateSW` and imports a hand-written file with
+`workbox.importScripts: ['push-sw.js']`. That keeps the precache, the update flow and the rules above
+unchanged, and `push-sw.js` is excluded from the precache by `globIgnores`.
+
+- `push` shows the notification from the JSON payload, with fallbacks for a payload that is missing or
+  not JSON. The default title is "The Mirror" and the default link is `/home`.
+- `notificationclick` closes the notification, focuses an open app window if there is one, and otherwise
+  opens the link.
+
+If a future change adds a handler that caches or stores anything, it breaks the rules in
+[What is never cached](#what-is-never-cached) and must be reviewed as a cache change.
 
 ## What is not built
 
-Push notifications, background sync, any install prompt or "Add to Home Screen" UI, offline data or
+Background sync, any install prompt or "Add to Home Screen" UI, offline data or
 mutations, caching of any API data, and a Content Security Policy.

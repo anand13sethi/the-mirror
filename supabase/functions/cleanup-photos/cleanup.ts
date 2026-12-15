@@ -48,16 +48,4 @@ export async function cleanupBatch(
   return { removed }
 }
 
-/**
- * Compares the secret sent with a request against the expected one, in time that does not depend on
- * where they differ. A missing expected secret never matches, so an unset function refuses every call.
- */
-export function secretMatches(given: string | null, expected: string | undefined): boolean {
-  if (!expected || given === null) return false
-  let difference = given.length ^ expected.length
-  const length = Math.max(given.length, expected.length)
-  for (let i = 0; i < length; i += 1) {
-    difference |= (given.charCodeAt(i) || 0) ^ (expected.charCodeAt(i) || 0)
-  }
-  return difference === 0
-}
+export { secretMatches } from '../_shared/secret.ts'

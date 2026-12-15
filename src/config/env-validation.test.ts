@@ -4,6 +4,7 @@ import {
   findSecretVariables,
   looksLikeSecret,
   parseEnv,
+  parseVapidPublicKey,
 } from '@/config/env-validation'
 
 // Obviously fake values. The "secret" ones are fake too: they only have the right shape.
@@ -200,5 +201,31 @@ describe('build-time secret guard', () => {
 
   it('ignores variables without the VITE_ prefix (they are not exposed to the bundle)', () => {
     expect(findSecretVariables({ SUPABASE_SERVICE_ROLE_KEY: SERVICE_ROLE_JWT })).toEqual([])
+  })
+})
+
+describe('VAPID public key', () => {
+  // A real-shaped public key: 65 bytes, base64url, starting with "B" (uncompressed point). Fake bytes.
+  const PUBLIC_KEY = `B${'A'.repeat(86)}`
+  // A private key is 32 bytes: 43 characters. Fake value.
+  const PRIVATE_KEY = 'q'.repeat(43)
+
+  it('accepts the public key shape and ignores anything else', () => {
+    expect(parseVapidPublicKey(PUBLIC_KEY)).toBe(PUBLIC_KEY)
+    expect(parseVapidPublicKey(`  ${PUBLIC_KEY}  `)).toBe(PUBLIC_KEY)
+    expect(parseVapidPublicKey(PRIVATE_KEY)).toBeUndefined()
+    expect(parseVapidPublicKey('')).toBeUndefined()
+    expect(parseVapidPublicKey(undefined)).toBeUndefined()
+  })
+
+  it('fails the build guard when the VAPID variable holds anything but a public key', () => {
+    expect(findSecretVariables({ VITE_VAPID_PUBLIC_KEY: PUBLIC_KEY })).toEqual([])
+    expect(findSecretVariables({ VITE_VAPID_PUBLIC_KEY: PRIVATE_KEY })).toEqual([
+      'VITE_VAPID_PUBLIC_KEY',
+    ])
+  })
+
+  it('leaves the variable out of the guard when it is empty', () => {
+    expect(findSecretVariables({ VITE_VAPID_PUBLIC_KEY: '   ' })).toEqual([])
   })
 })
