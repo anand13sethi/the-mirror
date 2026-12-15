@@ -1,10 +1,11 @@
-// Database types for supabase/migrations (the core schema, membership votes and peer ratings), written by hand in the exact
-// shape `supabase gen types typescript` produces. `npm run db:types` regenerates this file from the
-// hosted database and can replace it without any change to the app (see docs/environment-setup.md).
-
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: '17.1'
+  }
   public: {
     Tables: {
       app_admins: {
@@ -12,6 +13,7 @@ export type Database = {
           created_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           user_id: string
@@ -33,6 +35,7 @@ export type Database = {
           week_start: string
           weight_kg: number | null
         }
+        ComputedFields: never
         Insert: {
           body_fat_pct?: number | null
           created_at?: string
@@ -71,6 +74,7 @@ export type Database = {
           id: string
           post_id: string
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           body: string
@@ -112,6 +116,7 @@ export type Database = {
           user_id: string
           workout: boolean | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           day?: string
@@ -150,6 +155,7 @@ export type Database = {
           proposed_by: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           admitted_directly?: boolean
           candidate_id: string
@@ -191,6 +197,7 @@ export type Database = {
           joined_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           admitted_by?: string | null
           joined_at?: string
@@ -218,6 +225,144 @@ export type Database = {
           },
         ]
       }
+      notification_preferences: {
+        Row: {
+          activity: boolean
+          nudges: boolean
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          activity?: boolean
+          nudges?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          activity?: boolean
+          nudges?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'notification_preferences_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: true
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          id: string
+          kind: string
+          read_at: string | null
+          recipient_id: string
+          subject_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          read_at?: string | null
+          recipient_id: string
+          subject_id?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          read_at?: string | null
+          recipient_id?: string
+          subject_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'notifications_actor_id_fkey'
+            columns: ['actor_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'notifications_recipient_id_fkey'
+            columns: ['recipient_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      photo_removals: {
+        Row: {
+          path: string
+          queued_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          path: string
+          queued_at?: string
+        }
+        Update: {
+          path?: string
+          queued_at?: string
+        }
+        Relationships: []
+      }
+      post_ratings: {
+        Row: {
+          created_at: string
+          face_skin: number
+          hair: number
+          post_id: string
+          presentation: number
+          rater_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          face_skin: number
+          hair: number
+          post_id: string
+          presentation: number
+          rater_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          face_skin?: number
+          hair?: number
+          post_id?: string
+          presentation?: number
+          rater_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'post_ratings_post_id_fkey'
+            columns: ['post_id']
+            isOneToOne: false
+            referencedRelation: 'posts'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'post_ratings_rater_id_fkey'
+            columns: ['rater_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       posts: {
         Row: {
           author_id: string
@@ -230,6 +375,7 @@ export type Database = {
           showing_off_category: Database['public']['Enums']['showing_off_category'] | null
           update_category: Database['public']['Enums']['update_category'] | null
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           body?: string
@@ -275,6 +421,7 @@ export type Database = {
           display_name: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_name: string
@@ -294,6 +441,7 @@ export type Database = {
           vote: boolean
           voter_id: string
         }
+        ComputedFields: never
         Insert: {
           proposal_id: string
           updated_at?: string
@@ -323,6 +471,42 @@ export type Database = {
           },
         ]
       }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          p256dh: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          p256dh: string
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'push_subscriptions_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       reactions: {
         Row: {
           created_at: string
@@ -330,6 +514,7 @@ export type Database = {
           post_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           emoji: string
@@ -361,211 +546,126 @@ export type Database = {
       }
       weekly_reports: {
         Row: {
-          payload: Json
+          payload: NonNullable<Json>
           published_at: string
           week_start: string
         }
+        ComputedFields: never
         Insert: {
-          payload: Json
+          payload: NonNullable<Json>
           published_at?: string
           week_start: string
         }
         Update: {
-          payload?: Json
+          payload?: NonNullable<Json>
           published_at?: string
           week_start?: string
         }
         Relationships: []
-      }
-      notification_preferences: {
-        Row: {
-          activity: boolean
-          nudges: boolean
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          activity?: boolean
-          nudges?: boolean
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          activity?: boolean
-          nudges?: boolean
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: 'notification_preferences_user_id_fkey'
-            columns: ['user_id']
-            isOneToOne: true
-            referencedRelation: 'profiles'
-            referencedColumns: ['id']
-          },
-        ]
-      }
-      notifications: {
-        Row: {
-          actor_id: string | null
-          created_at: string
-          id: string
-          kind: string
-          read_at: string | null
-          recipient_id: string
-          subject_id: string | null
-        }
-        Insert: {
-          actor_id?: string | null
-          created_at?: string
-          id?: string
-          kind: string
-          read_at?: string | null
-          recipient_id: string
-          subject_id?: string | null
-        }
-        Update: {
-          actor_id?: string | null
-          created_at?: string
-          id?: string
-          kind?: string
-          read_at?: string | null
-          recipient_id?: string
-          subject_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: 'notifications_actor_id_fkey'
-            columns: ['actor_id']
-            isOneToOne: false
-            referencedRelation: 'profiles'
-            referencedColumns: ['id']
-          },
-          {
-            foreignKeyName: 'notifications_recipient_id_fkey'
-            columns: ['recipient_id']
-            isOneToOne: false
-            referencedRelation: 'profiles'
-            referencedColumns: ['id']
-          },
-        ]
-      }
-      post_ratings: {
-        Row: {
-          created_at: string
-          face_skin: number
-          hair: number
-          post_id: string
-          presentation: number
-          rater_id: string
-          updated_at: string
-        }
-        Insert: {
-          created_at?: string
-          face_skin: number
-          hair: number
-          post_id: string
-          presentation: number
-          rater_id: string
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          face_skin?: number
-          hair?: number
-          post_id?: string
-          presentation?: number
-          rater_id?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: 'post_ratings_post_id_fkey'
-            columns: ['post_id']
-            isOneToOne: false
-            referencedRelation: 'posts'
-            referencedColumns: ['id']
-          },
-          {
-            foreignKeyName: 'post_ratings_rater_id_fkey'
-            columns: ['rater_id']
-            isOneToOne: false
-            referencedRelation: 'profiles'
-            referencedColumns: ['id']
-          },
-        ]
       }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      admin_admit_member: {
-        Args: { target: string }
-        Returns: undefined
-      }
-      admin_remove_member: {
-        Args: { target: string }
-        Returns: undefined
-      }
-      clean_text: {
-        Args: { t: string }
-        Returns: string
-      }
-      current_report_week: {
-        Args: never
-        Returns: string
-      }
-      is_admin: {
-        Args: never
-        Returns: boolean
-      }
-      is_member: {
-        Args: never
-        Returns: boolean
-      }
-      ist_today: {
-        Args: never
-        Returns: string
-      }
-      keep_alive: {
-        Args: never
-        Returns: string
+      admin_admit_member: { Args: { target: string }; Returns: undefined }
+      admin_remove_member: { Args: { target: string }; Returns: undefined }
+      clean_text: { Args: { t: string }; Returns: string }
+      current_report_week: { Args: Record<PropertyKey, never>; Returns: string }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_member: { Args: Record<PropertyKey, never>; Returns: boolean }
+      ist_today: { Args: Record<PropertyKey, never>; Returns: string }
+      keep_alive: { Args: Record<PropertyKey, never>; Returns: string }
+      mark_notifications_read: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       membership_proposal_list: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           admitted_directly: boolean
           candidate_name: string
           created_at: string
-          decided_at: string | null
+          decided_at: string
           id: string
-          my_vote: boolean | null
+          my_vote: boolean
           no_count: number
-          proposer_name: string | null
+          proposer_name: string
           status: string
           yes_count: number
         }[]
       }
-      propose_member: {
-        Args: { candidate: string }
-        Returns: string
+      notification_list: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          actor_id: string
+          actor_name: string
+          created_at: string
+          id: string
+          kind: string
+          read_at: string
+          subject_id: string
+        }[]
       }
-      publish_weekly_report: {
-        Args: { p_week: string }
-        Returns: boolean
+      pending_ratings: {
+        Args: { p_limit?: number }
+        Returns: {
+          author_name: string
+          created_at: string
+          post_id: string
+        }[]
       }
-      streak_for: {
-        Args: { p_user: string; p_week: string }
+      post_ratings_for: {
+        Args: { p_post_ids: string[] }
+        Returns: {
+          average_face_skin: number
+          average_hair: number
+          average_presentation: number
+          member_count: number
+          my_face_skin: number
+          my_hair: number
+          my_presentation: number
+          overall: number
+          post_id: string
+          rated_count: number
+          raters: Json
+        }[]
+      }
+      propose_member: { Args: { candidate: string }; Returns: string }
+      publish_weekly_report: { Args: { p_week: string }; Returns: boolean }
+      purge_expired_history: { Args: { p_today?: string }; Returns: Json }
+      rate_post: {
+        Args: {
+          p_face_skin: number
+          p_hair: number
+          p_post: string
+          p_presentation: number
+        }
+        Returns: undefined
+      }
+      remove_push_subscription: {
+        Args: { p_endpoint: string }
+        Returns: undefined
+      }
+      save_push_subscription: {
+        Args: { p_auth: string; p_endpoint: string; p_p256dh: string }
+        Returns: undefined
+      }
+      send_checkin_reminders: {
+        Args: Record<PropertyKey, never>
         Returns: number
       }
+      send_weigh_in_reminders: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      streak_for: { Args: { p_user: string; p_week: string }; Returns: number }
       vote_on_proposal: {
         Args: { proposal: string; yes: boolean }
         Returns: string
       }
       waiting_accounts: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           display_name: string
@@ -573,27 +673,28 @@ export type Database = {
           id: string
         }[]
       }
-      week_start: {
-        Args: { d: string }
-        Returns: string
+      wants_notification: {
+        Args: { category: string; recipient: string }
+        Returns: boolean
       }
+      week_start: { Args: { d: string }; Returns: string }
       weekly_body_for: {
         Args: { p_week: string }
         Returns: {
-          body_fat_change_pct: number | null
-          body_fat_overall_change_pct: number | null
-          body_fat_pct: number | null
+          body_fat_change_pct: number
+          body_fat_overall_change_pct: number
+          body_fat_pct: number
           display_name: string
-          prev_body_fat_pct: number | null
-          prev_waist_cm: number | null
-          prev_weight_kg: number | null
+          prev_body_fat_pct: number
+          prev_waist_cm: number
+          prev_weight_kg: number
           user_id: string
-          waist_change_cm: number | null
-          waist_cm: number | null
-          waist_overall_change_cm: number | null
-          weight_change_kg: number | null
-          weight_kg: number | null
-          weight_overall_change_kg: number | null
+          waist_change_cm: number
+          waist_cm: number
+          waist_overall_change_cm: number
+          weight_change_kg: number
+          weight_kg: number
+          weight_overall_change_kg: number
         }[]
       }
       weekly_metrics_for: {
@@ -611,85 +712,21 @@ export type Database = {
       weekly_report_body: {
         Args: { p_week: string }
         Returns: {
-          body_fat_change_pct: number | null
-          body_fat_overall_change_pct: number | null
-          body_fat_pct: number | null
+          body_fat_change_pct: number
+          body_fat_overall_change_pct: number
+          body_fat_pct: number
           display_name: string
-          prev_body_fat_pct: number | null
-          prev_waist_cm: number | null
-          prev_weight_kg: number | null
+          prev_body_fat_pct: number
+          prev_waist_cm: number
+          prev_weight_kg: number
           user_id: string
-          waist_change_cm: number | null
-          waist_cm: number | null
-          waist_overall_change_cm: number | null
-          weight_change_kg: number | null
-          weight_kg: number | null
-          weight_overall_change_kg: number | null
+          waist_change_cm: number
+          waist_cm: number
+          waist_overall_change_cm: number
+          weight_change_kg: number
+          weight_kg: number
+          weight_overall_change_kg: number
         }[]
-      }
-      mark_notifications_read: {
-        Args: never
-        Returns: number
-      }
-      notification_list: {
-        Args: never
-        Returns: {
-          actor_id: string | null
-          actor_name: string | null
-          created_at: string
-          id: string
-          kind: string
-          read_at: string | null
-          subject_id: string | null
-        }[]
-      }
-      send_checkin_reminders: {
-        Args: never
-        Returns: number
-      }
-      send_weigh_in_reminders: {
-        Args: never
-        Returns: number
-      }
-      wants_notification: {
-        Args: { recipient: string; category: string }
-        Returns: boolean
-      }
-      pending_ratings: {
-        Args: { p_limit?: number }
-        Returns: {
-          author_name: string
-          created_at: string
-          post_id: string
-        }[]
-      }
-      post_ratings_for: {
-        Args: { p_post_ids: string[] }
-        Returns: {
-          average_face_skin: number | null
-          average_hair: number | null
-          average_presentation: number | null
-          member_count: number
-          my_face_skin: number | null
-          my_hair: number | null
-          my_presentation: number | null
-          overall: number | null
-          post_id: string
-          rated_count: number
-          raters: Json
-        }[]
-      }
-      rate_post: {
-        Args: { p_face_skin: number; p_hair: number; p_post: string; p_presentation: number }
-        Returns: undefined
-      }
-      remove_push_subscription: {
-        Args: { p_endpoint: string }
-        Returns: undefined
-      }
-      save_push_subscription: {
-        Args: { p_auth: string; p_endpoint: string; p_p256dh: string }
-        Returns: undefined
       }
     }
     Enums: {
