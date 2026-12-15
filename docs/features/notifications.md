@@ -1,0 +1,108 @@
+# Notifications
+
+In-app notifications for members: a bell in the topbar with an unread count, a panel with the newest notifications, and two preferences on the profile page. Code lives in `src/features/notifications/`. The database rules are in the migration `supabase/migrations/20261215180000_notifications.sql`, and the tests for them are in `supabase/tests/notifications.test.mjs`.
+
+Notifications are in-app only. OS push comes later, and there is no email, ever. Nothing here adds a service worker or VAPID keys.
+
+## What exists
+
+- **The bell.** A 44-pixel button in the topbar. Its accessible name includes the unread count ("Notifications, 3 unread"), and the badge shows it too. It opens a panel with the newest 50 notifications, with the copy from `copy.ts` and the time of each. Unread rows have a dot and a hidden "Unread" label. **Mark all as read** marks the caller's unread rows. Escape closes the panel and returns focus to the bell. The count and the list are read again when the window regains focus.
+- **Empty, loading and error states.** "All quiet. Suspiciously quiet." when there is nothing. A safe message with a retry when a read fails. A failed "mark all" shows a safe message, never the server text.
+- **The two preferences.** On the profile page, under Preferences: **Activity notifications** ("Group posts and milestones") and **Accountability nudges** ("Reminders for your commitments"). Both are on by default. A change saves both values at once. A failed save leaves the switch where it was and says so. The card is not shown to anyone who is not a member.
+- **Who sees it.** Members only. The Ghost is an admin and not a member, so the Ghost sees no bell, no preferences card, and makes no notification calls.
+
+## Which events notify
+
+| Event                                        | Recipient                                                                       | Kind                | Follows  |
+| -------------------------------------------- | ------------------------------------------------------------------------------- | ------------------- | -------- |
+| Someone reacts to a post                     | The post's author                                                               | `reaction`          | Activity |
+| Someone comments on a post                   | The post's author                                                               | `comment`           | Activity |
+| A new membership proposal                    | Every current member except the proposer                                        | `proposal`          | Activity |
+| A membership decision (approved or rejected) | The proposer                                                                    | `decision`          | Activity |
+| The 10 PM IST check-in reminder              | Members who have not saved today's (IST) check-in                               | `checkin_reminder`  | Nudges   |
+| The Monday 8 AM IST weigh-in reminder        | Members who have not saved this IST week's weekly entry (not the join baseline) | `weigh_in_reminder` | Nudges   |
+
+The weekly report (`weekly_report`) is in the kind list but has no trigger yet. See the judgement calls.
+
+Nobody is notified of their own action. A reaction or comment on your own post notifies no one.
+
+## What it reads and writes
+
+| Table or call                   | Who          | Read                                                              | Write                                                           |
+| ------------------------------- | ------------ | ----------------------------------------------------------------- | --------------------------------------------------------------- |
+| `notifications`                 | A member     | Own rows only, through the `notifications` select policy          | Only `read_at`, on own rows, through the update policy          |
+| `notification_list()`           | A member     | Own rows, newest first, at most 50, with the actor's display name | None                                                            |
+| `mark_notifications_read()`     | A member     | None                                                              | Sets `read_at` on own unread rows, returns how many             |
+| `notifications` (count)         | A member     | Head count of own rows with no `read_at`                          | None                                                            |
+| `notification_preferences`      | A member     | Own row only                                                      | Insert and update of own row: the two booleans and `updated_at` |
+| Triggers and reminder functions | The database | Reads posts, memberships, check-ins and weekly entries            | Insert into `notifications`                                     |
+
+Nothing reads an email. The actor is shown by display name only.
+
+## What the database enforces
+
+- **A reaction that is toggled off and on again does not add a second unread notification.** If the recipient already has an unread reaction notification for the same post and actor, the trigger skips the insert. Comments are not de-duplicated.
+- **Clients cannot insert or delete notifications.** Rows come only from security definer triggers and the reminder functions. Clients have no insert or delete privilege, and the policies do not allow it either.
+- **A recipient sees only their own notifications** and can change only `read_at`, and only on their own rows.
+- **Preferences are per member.** A member reads, inserts and updates only their own row, and only the two booleans and `updated_at`. No one can read or change another person's preferences, and no one can delete a preference row.
+- **Only members receive notifications.** Every trigger and reminder checks the recipient is a current member before writing. A removed member's notifications are never written, and a non-member gets nothing.
+- **A missing preference row means on.** Every trigger and reminder checks the matching switch through one helper, `wants_notification`. No row, or a row with the switch on, notifies.
+- **Visitors get nothing.** Anon has no privilege on either table, and no new function is granted to anon.
+- **Functions are hardened the same way as the rest of the schema.** Each function has `search_path = ''`, schema-qualified names, and is revoked from public, anon and authenticated. Only `notification_list()` and `mark_notifications_read()` are granted back, to authenticated. The triggers and the reminders are not callable by any client.
+- **The reminders are idempotent.** The check-in reminder writes at most one row per member per IST day. The weigh-in reminder writes at most one per member per IST week.
+
+## Scheduling
+
+`pg_cron` runs the two reminders:
+
+- `checkin-reminders` at `30 16 * * *` (16:30 UTC, which is 10 PM IST every day)
+- `weigh-in-reminders` at `30 2 * * 1` (02:30 UTC on Monday, which is 8 AM IST on Monday)
+
+The migration creates the extension and these two jobs only where `pg_cron` is available. Where it is not (the PGlite test database), that block is skipped, and the migration still runs. The job text contains no secret and no project reference.
+
+## Judgement calls
+
+These were decided by me, not by the owner. Each one can be reversed.
+
+1. **The weekly report trigger is skipped.** The `weekly_reports` table is not on `main`; it is in the open `feat/weekly-report` branch. The `weekly_report` kind is already in the check constraint, so the report's PR can add its trigger without a constraint change.
+2. **A decision also notifies when an admission closes the proposal.** If the admin admits the candidate directly, the open proposal is closed as approved, and the proposer is told. The decision notification is written by the same trigger either way.
+3. **Decision copy does not say approved or rejected.** The line points to Home for the verdict, so a rejection is not announced in the bell.
+4. **Proposal copy does not name the candidate.** A notification stores no name for the person put up for a vote, so the copy says "someone".
+5. **Each reaction and each comment makes its own notification**, except that a reaction toggled off and on again while still unread is not repeated. The preference is called "Group posts and milestones", which suggests grouping, but grouping is not built.
+6. **Reminders and decisions have no actor.** Their `actor_id` is null.
+7. **The unread count is a count of all unread rows**, not only the 50 that the list shows.
+8. **The list refuses a non-member** with an error, rather than returning nothing. The app never asks as a non-member: the bell and the card are hidden first.
+9. **The preference card is hidden from non-members.** The Ghost does not see a card that would do nothing.
+10. **Existing members get a preference row when the migration runs.** Later members get one when they first save a switch. Before that, the missing row counts as on, so no member needs a row to receive notifications.
+11. **A kind this build does not know is dropped in the app**, not shown with the wrong words.
+12. **Notifications are never deleted.** Rows accumulate; the list caps at 50 but the table has no pruning.
+13. **The proposer is told of their own decision.** This is a judgement call the owner can reverse; this pass made no code change for it.
+14. **Clients can write `updated_at` on their own preference row.** The app sends it, so the grant keeps it rather than a trigger setting it. The write can only set a time on the caller's own row, so it is accepted as is.
+
+## Copy
+
+All notification copy is in `src/features/notifications/copy.ts`, marked **DRAFT COPY: owner to approve**. The tone is always roast: short, playful, never cruel, never about body shape. It names no one except the display name the database gives. The owner approves or edits that file before release.
+
+## Not built
+
+- **OS push notifications.** No service worker change, no VAPID keys, no permission prompt.
+- **Email.** Never.
+- **The weekly report trigger.** Waiting for the `weekly_reports` table on `main` (see judgement call 1).
+- **Grouping** of repeated reactions and comments, and **pruning** of old rows.
+- **Per-event preferences.** There are two switches, as the owner specified.
+
+## Files
+
+- `supabase/migrations/20261215180000_notifications.sql`: the two tables, the policies, the grants, the triggers, the helper, the reminder functions, the two app functions and the guarded `pg_cron` block.
+- `supabase/tests/notifications.test.mjs`: the database tests (PGlite).
+- `src/features/notifications/`: `copy.ts` (the draft copy), `types/`, `services/` (the seam, the Supabase service, an inert one for unconfigured builds), `hooks/` (query keys and hooks, scoped by user id), `components/NotificationBell.tsx`, `components/NotificationPreferencesForm.tsx`, and the public entry `index.ts`.
+- `src/components/layout/Topbar.tsx`: renders the bell beside the avatar.
+- `src/features/profile/components/PreferencesCard.tsx`: the card, now with the working switches.
+- `src/lib/supabase/database.types.ts`: the new tables and functions, in the generated shape.
+- `src/test/fake-notification-service.ts`: an in-memory service for tests.
+
+## Tests
+
+- `supabase/tests/notifications.test.mjs`: the triggers (reactions, comments, proposals, decisions), no self-notification, no notification for a removed member or the Ghost, the preference switches (including a missing row), the upsert a client uses, reminders for members who have not checked in, the once-a-day and once-a-week rule, the nudges switch, reading and marking only own rows, no client insert or delete, anon gets nothing, function privileges, and the `pg_cron` block being skipped without the extension.
+- `src/features/notifications/`: the bell (unread count in the accessible name, the list and its copy, mark all as read, Escape, keyboard, focus refetch, safe errors, no email, nothing for the Ghost or a non-member, no calls when Supabase is not configured), the switches (defaults, saved values, a change saving both values, a failed save, a load failure), and the Supabase mapping (unknown kinds dropped, no email selected, defaults when no row, upserts, safe errors).
+- `src/features/profile/`: the switches are working and saved for the signed-in person, replacing the disabled-note assertions.

@@ -1,6 +1,7 @@
 import { useRouteTitle } from '@/components/layout/use-route-title'
 import { Avatar } from '@/components/ui/avatar'
 import { useAuth } from '@/features/auth'
+import { NotificationBell } from '@/features/notifications'
 
 export function Topbar() {
   const title = useRouteTitle()
@@ -10,8 +11,12 @@ export function Topbar() {
       <p className="text-[13px] text-muted-foreground">
         {title ? `Your corner of the internet / ${title}` : 'Your corner of the internet'}
       </p>
-      {/* Initials only: the email is never shown here. */}
-      <Avatar name={user?.displayName ?? 'You'} />
+      <div className="flex items-center gap-1">
+        {/* Members only: the bell renders nothing for the Ghost or while the answer is unknown. */}
+        <NotificationBell />
+        {/* Initials only: the email is never shown here. */}
+        <Avatar name={user?.displayName ?? 'You'} />
+      </div>
     </header>
   )
 }
