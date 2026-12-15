@@ -109,12 +109,12 @@ describe('app shell routes', () => {
     }
   })
 
-  it('/update is a placeholder for the composer', async () => {
+  it('/update is the composer, with Update and Showing Off', async () => {
     renderAt('/update')
     expect(await screen.findByRole('heading', { level: 1, name: 'Update' })).toBeInTheDocument()
-    expect(
-      screen.getByRole('heading', { level: 2, name: 'Posting comes next' }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Post type' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Showing Off' })).toBeInTheDocument()
+    expect(screen.queryByText('Posting comes next')).not.toBeInTheDocument()
   })
 
   it('/home greets late-night visitors with the evening greeting', async () => {

@@ -1,8 +1,9 @@
-import { CalendarDays, Inbox, Trophy } from 'lucide-react'
+import { CalendarDays, Trophy } from 'lucide-react'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Card } from '@/components/ui/card'
 import { useAuth } from '@/features/auth'
+import { Feed } from '@/features/feed'
 import { MembershipCard } from '@/features/membership'
 
 function greeting(hour: number) {
@@ -55,14 +56,7 @@ export function Component() {
         </Card>
         <MembershipCard />
       </div>
-      <Card className="mt-[15px] md:mt-[19px]">
-        <EmptyState
-          as="h2"
-          icon={Inbox}
-          title="Feed"
-          description="Updates from the group will show here."
-        />
-      </Card>
+      <Feed className="mt-[15px] md:mt-[19px]" />
     </>
   )
 }

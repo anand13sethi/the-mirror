@@ -1,0 +1,170 @@
+import { Inbox } from 'lucide-react'
+import { useRef } from 'react'
+import { EmptyState } from '@/components/common/EmptyState'
+import { ErrorState } from '@/components/common/ErrorState'
+import { FormAlert } from '@/components/common/FormAlert'
+import { LoadingState } from '@/components/common/LoadingState'
+import { Button } from '@/components/ui/button'
+import { Card, CardHeader, CardTitle } from '@/components/ui/card'
+import { canEnter, useAccess } from '@/features/access'
+import { useAuth } from '@/features/auth'
+import { toAppError } from '@/lib/errors'
+import { useFeedActions, useFeedPosts } from '../hooks/use-feed'
+import type { FeedPage, FeedPost } from '../types'
+import { PostCard } from './PostCard'
+
+type FeedProps = {
+  className?: string
+}
+
+const TITLE = 'Feed'
+const PLACEHOLDER_TEXT = 'Updates from the group will show here.'
+
+/**
+ * The group's posts on Home, newest first, 20 at a time. Reactions and comments are for members;
+ * the Ghost reads. Nothing here shows an email or a rating. The buttons are a convenience: the
+ * database checks who may do what.
+ */
+export function Feed({ className }: FeedProps) {
+  const { user, status, isConfigured } = useAuth()
+  const access = useAccess()
+  const role = access.data
+  const allowed = isConfigured && status === 'authenticated' && role !== undefined && canEnter(role)
+  const posts = useFeedPosts(allowed)
+  const { react, remove } = useFeedActions()
+  const photoRetries = useRef(new Set<string>())
+  const userId = user?.id ?? null
+
+  // Without a backend there is nothing to read: show the empty state and call nothing.
+  if (!isConfigured) return <EmptyFeed className={className} />
+  // Decide on the data first, as the access gate does: a failed background refresh keeps the last
+  // known answer.
+  if (!role) {
+    if (access.isError) {
+      return (
+        <Card className={className}>
+          <ErrorState
+            as="h2"
+            title={TITLE}
+            message={toAppError(access.error).message}
+            onRetry={() => void access.refetch()}
+          />
+        </Card>
+      )
+    }
+    return <LoadingFeed className={className} />
+  }
+  if (!canEnter(role)) return <EmptyFeed className={className} />
+
+  if (!posts.data) {
+    if (posts.isError) {
+      return (
+        <Card className={className}>
+          <ErrorState
+            as="h2"
+            title={TITLE}
+            message={toAppError(posts.error).message}
+            onRetry={() => void posts.refetch()}
+          />
+        </Card>
+      )
+    }
+    return <LoadingFeed className={className} />
+  }
+
+  const list = uniquePosts(posts.data.pages)
+  const actionError = react.error ?? remove.error ?? (posts.isError ? posts.error : null)
+  const busy = react.isPending || remove.isPending
+
+  // A signed link can expire while the page is open. When a photo fails, ask for fresh links once.
+  function retryPhotos(postId: string) {
+    if (photoRetries.current.has(postId)) return
+    photoRetries.current.add(postId)
+    void posts.refetch()
+  }
+
+  return (
+    <Card className={className}>
+      <CardHeader>
+        <CardTitle>{TITLE}</CardTitle>
+      </CardHeader>
+      <div className="grid gap-4">
+        {actionError && <FormAlert message={toAppError(actionError).message} />}
+        {list.length === 0 ? (
+          <EmptyState
+            as="h3"
+            icon={Inbox}
+            title="No posts yet"
+            description="Share an update and it will show up here."
+          />
+        ) : (
+          <ul className="grid gap-4">
+            {list.map((post) => (
+              <PostCard
+                key={post.id}
+                post={post}
+                userId={userId}
+                canInteract={role.isMember}
+                busy={busy}
+                onReact={(emoji, on) => {
+                  remove.reset()
+                  react.mutate({ postId: post.id, emoji, on })
+                }}
+                onDelete={() => {
+                  react.reset()
+                  remove.mutate(post)
+                }}
+                onPhotoError={() => retryPhotos(post.id)}
+              />
+            ))}
+          </ul>
+        )}
+        {posts.hasNextPage && (
+          <div className="flex justify-center">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={posts.isFetchingNextPage}
+              onClick={() => void posts.fetchNextPage()}
+            >
+              {posts.isFetchingNextPage ? 'Loading…' : 'Load more'}
+            </Button>
+          </div>
+        )}
+      </div>
+    </Card>
+  )
+}
+
+/** Pages can overlap when a new post arrives between two loads, so each post appears once. */
+function uniquePosts(pages: FeedPage[]): FeedPost[] {
+  const seen = new Set<string>()
+  const list: FeedPost[] = []
+  for (const page of pages) {
+    for (const post of page.posts) {
+      if (seen.has(post.id)) continue
+      seen.add(post.id)
+      list.push(post)
+    }
+  }
+  return list
+}
+
+function EmptyFeed({ className }: { className?: string }) {
+  return (
+    <Card className={className}>
+      <EmptyState as="h2" icon={Inbox} title={TITLE} description={PLACEHOLDER_TEXT} />
+    </Card>
+  )
+}
+
+function LoadingFeed({ className }: { className?: string }) {
+  return (
+    <Card className={className}>
+      <CardHeader>
+        <CardTitle>{TITLE}</CardTitle>
+      </CardHeader>
+      <LoadingState label="Loading the feed…" />
+    </Card>
+  )
+}

@@ -1,21 +1,16 @@
-import { PenLine } from 'lucide-react'
-import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { Card } from '@/components/ui/card'
+import { Composer } from '@/features/composer'
 
-/** Placeholder for the composer, which the Update item in both navigation surfaces opens. */
+/** The composer, which the Update item in both navigation surfaces opens. */
 export function Component() {
   return (
     <>
-      <PageHeader eyebrow="Composer" title="Update" />
-      <Card>
-        <EmptyState
-          as="h2"
-          icon={PenLine}
-          title="Posting comes next"
-          description="Updates will be posted from here."
-        />
-      </Card>
+      <PageHeader
+        eyebrow="Share with the group"
+        title="Update"
+        subtitle="Post an update, or a Showing Off photo. Members see what you post."
+      />
+      <Composer />
     </>
   )
 }

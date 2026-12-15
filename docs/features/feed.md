@@ -1,0 +1,79 @@
+# Feed and posting
+
+The group's feed on Home, the composer at `/update` that makes Update and Showing Off posts, and the
+reactions, comments and own-post delete that go with them. Schema and row level security are in
+[database.md](../database.md); the layers and the dependency rule are in
+[architecture.md](../architecture.md).
+
+## What exists
+
+- **Composer** (`src/features/composer/`, route `src/routes/update.tsx`). Two kinds on one form:
+  - **Update**: a category (General update, Workout, Walking / steps, Meal / nutrition, Personal best),
+    text, an optional photo. Text or a photo is required.
+  - **Showing Off**: a category (Face & Skin, Hair, Lifestyle & Presentation, Outfit / Wardrobe,
+    Grooming / Style), a photo that is required, and an optional caption.
+  - Group challenges are not offered.
+- **Feed** (`src/features/feed/`, shown in the Feed card on Home). Posts newest first, 20 per page with
+  a "Load more" button, and an empty state when there are none. Each post shows the author's display
+  name, the time, its category, the text, and the photo.
+  - Six reactions (🔥 💪 👏 😂 💀 🙌), one per emoji per person. A press toggles your own.
+  - Comments: opened per post, read oldest first, added with 1 to 500 characters.
+  - Delete your own Update or Showing Off post, after a confirm step.
+- **Check-in posts** (kind `checkin`, made by the database when a daily check-in is saved) appear in the
+  feed as "Daily check-in". Their author cannot delete them.
+
+## What it reads and writes
+
+| Action                        | Reads or writes                                                           | Who the database allows                                                     |
+| ----------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Read the feed                 | `posts`, with the author's `profiles.display_name`                        | Members and the Ghost                                                       |
+| Reaction counts               | `reactions` for the posts on the page                                     | Members and the Ghost read; members write their own                         |
+| Comment counts                | `comments` for the posts on the page                                      | Members and the Ghost                                                       |
+| Photo on a post               | `post-photos` bucket, through a signed link that lasts 5 minutes          | Members and the Ghost read                                                  |
+| Post an Update or Showing Off | Upload to `post-photos/<your id>/<random name>`, then insert into `posts` | Members only, their own rows and folder                                     |
+| React                         | Insert or delete your own row in `reactions`                              | Members, their own rows                                                     |
+| Comment                       | Insert into `comments` as yourself                                        | Members, their own rows                                                     |
+| Read comments                 | `comments` with the author's `profiles.display_name`                      | Members and the Ghost                                                       |
+| Delete a post                 | Delete the `posts` row, then remove its photo                             | The author (not check-ins). The Ghost can, but the UI does not offer it yet |
+
+Only display names are ever selected. No email is read, shown or sent by this feature.
+
+## Rules checked in the app
+
+The app checks these before it asks, so people see the message next to the field. The database checks
+them again and remains the boundary.
+
+- An Update needs text or a photo. A Showing Off post needs a photo.
+- Categories are only the lists above.
+- Post text is at most 1000 characters (the database limit). Length counts characters, not bytes.
+- A photo is JPEG, PNG or WebP, and 5 MB or less, the same as the bucket.
+- A comment is 1 to 500 characters after trimming.
+- Reactions are the six emoji above and nothing else.
+- The upload happens first. If saving the post then fails, the uploaded photo is removed again.
+
+## Failure and privacy
+
+- Every error is an `AppError` with fixed copy from `src/lib/errors.ts`. The server's own text stays in
+  the error's cause and is never shown.
+- With Supabase not configured, the feed shows its empty state and the composer says posting is not
+  available. Neither makes a call.
+- Query keys are scoped by user id (`feedKeys`), so nothing carries over between people.
+- The feed does not show ratings. Showing Off posts have no rating controls.
+- The Ghost reads the feed but cannot post, react or comment. For the Ghost, reactions are disabled, the
+  comment box is hidden, and the composer shows "Only members can post". The database refuses the writes
+  anyway.
+
+## Not covered yet
+
+- **Ghost delete** of any post. The database allows it; this feature leaves it out.
+- **Peer ratings** of Showing Off posts. A later feature.
+- **Group challenges.** Off by decision.
+- **Live updates.** The feed refreshes when the window regains focus, after your own actions, and when
+  you press "Load more". Nothing is pushed.
+- **Editing posts, and deleting comments.** Neither is offered.
+- **Stray photos.** If removing a deleted post's photo fails, the file stays in the private bucket. It is
+  harmless, and nothing clears it yet.
+- **Photo links** last 5 minutes. When a photo fails to load, the feed asks for fresh links once per post.
+- **Paging by offset.** A post deleted while you page can be skipped until the feed is read again. A new
+  post can show up twice across pages; the feed shows it once.
+- **Notifications** about reactions or comments.
