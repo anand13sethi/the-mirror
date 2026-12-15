@@ -1,4 +1,4 @@
-import { Inbox } from 'lucide-react'
+import { Inbox, Loader2 } from 'lucide-react'
 import { useRef } from 'react'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
@@ -125,9 +125,17 @@ export function Feed({ className }: FeedProps) {
               type="button"
               variant="secondary"
               disabled={posts.isFetchingNextPage}
+              aria-busy={posts.isFetchingNextPage}
               onClick={() => void posts.fetchNextPage()}
             >
-              {posts.isFetchingNextPage ? 'Loading…' : 'Load more'}
+              {posts.isFetchingNextPage ? (
+                <>
+                  <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+                  Loading…
+                </>
+              ) : (
+                'Load more'
+              )}
             </Button>
           </div>
         )}

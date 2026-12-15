@@ -20,7 +20,7 @@ All tokens live in [`src/styles/globals.css`](../src/styles/globals.css). Compon
 | `--line`              | `--border`, `--input`                          | `#e4e6ea`             | Borders, dividers, skeleton                                                                                  |
 | `--accent`            | `--primary`, `--ring`                          | `#5b63e6`             | Primary button, focus ring                                                                                   |
 | `--accent2`           | `--accent`                                     | `#e9eaff`             | Tag background, empty-state icon                                                                             |
-| (`.tag` colour)       | `--accent-foreground`                          | `#5a60c7`             | Text on `--accent`                                                                                           |
+| (`.tag` colour)       | `--accent-foreground`                          | `#5459c2`             | Text on `--accent` (4.93:1, AA)                                                                              |
 | `--danger`            | `--destructive`                                | `#bd4545`             | Destructive button, errors                                                                                   |
 | `--good`              | `--success`                                    | `#16845b`             | Success pill text                                                                                            |
 | `.pill.green`         | `--success-soft`                               | `#e6f5ee`             | Success pill background                                                                                      |
@@ -38,7 +38,7 @@ All tokens live in [`src/styles/globals.css`](../src/styles/globals.css). Compon
 | `.ghostlabel`         | `--sidebar-label-foreground`                   | `#9b9eaa`             | Sidebar small uppercase label                                                                                |
 | (focus ring)          | `--sidebar-ring`                               | `#a9adff`             | Focus ring on the dark sidebar (the brand mark's outline colour; the default indigo is too dim on `#111318`) |
 
-`--destructive-soft` is the one value not in the wireframe (it has no red pill); it is a pale tint of `--destructive`. Avatar palette (background / initials): indigo `#dcdcff` / `#454bc0`, peach `#f7e7d8` / `#94613a`, green `#e4f0e9` / `#38785a`, purple `#eee5f6` / `#78549a` (`--avatar-*`, `bg-avatar-indigo text-avatar-indigo-foreground`, ...).
+`--destructive-soft` is the one value not in the wireframe (it has no red pill); it is a pale tint of `--destructive`. For text and border contrast on white, six tokens were darkened after the wireframe copy: `--muted-foreground` is `#686e79`, `--input` `#8f949f`, `--success` `#11734e`, `--warning` `#8a570f`, `--destructive` `#a83838` and `--accent-foreground` `#5459c2`. The table above still shows the wireframe values for those six; `globals.css` is the source of truth. Soft backgrounds are unchanged, and the theme is light only. Touch targets have a 44px minimum height (`min-h-11`): every `Button` size, the `icon` size, the bottom-nav links and the check-in workout options. Avatar palette (background / initials): indigo `#dcdcff` / `#454bc0`, peach `#f7e7d8` / `#94613a`, green `#e4f0e9` / `#38785a`, purple `#eee5f6` / `#78549a` (`--avatar-*`, `bg-avatar-indigo text-avatar-indigo-foreground`, ...).
 
 ## Type scale
 
