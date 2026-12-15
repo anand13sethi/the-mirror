@@ -1,12 +1,11 @@
-import { CalendarDays, Plus, Trophy } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { Link } from 'react-router'
-import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { useAuth } from '@/features/auth'
 import { Feed } from '@/features/feed'
 import { MembershipCard } from '@/features/membership'
+import { LeaderboardCard, WeeklySummaryCard } from '@/features/weekly-report'
 
 function greeting(hour: number) {
   if (hour >= 5 && hour < 12) return 'Good morning'
@@ -45,27 +44,11 @@ export function Component() {
           </Button>
         }
       />
-      {/* Top row: the leaderboard next to the weekly summary, stacked on phones. The membership
-          card sits under the leaderboard. The leaderboard and week summary are placeholders: no numbers,
-          no names. */}
+      {/* Top row: the leaderboard next to the week summary, stacked on phones. The membership
+          card sits under the leaderboard. Both report cards show the latest published week. */}
       <div className="grid gap-[15px] md:grid-cols-2 md:gap-[19px]">
-        <Card>
-          <EmptyState
-            as="h2"
-            icon={Trophy}
-            title="Leaderboard"
-            description="The weekly ranking will show here."
-          />
-        </Card>
-        <Card className="md:row-span-2 md:flex md:items-center">
-          <EmptyState
-            as="h2"
-            className="w-full"
-            icon={CalendarDays}
-            title="Week summary"
-            description="The weekly report will show here."
-          />
-        </Card>
+        <LeaderboardCard />
+        <WeeklySummaryCard className="md:row-span-2" />
         <MembershipCard />
       </div>
       <Feed className="mt-[15px] md:mt-[19px]" />

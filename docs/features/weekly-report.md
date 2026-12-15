@@ -1,0 +1,74 @@
+# Weekly report
+
+The group's weekly report: one card per member for the week (Monday to Sunday, IST), a leaderboard, and the body changes. It is published as a snapshot every Sunday at 11 PM IST, and the latest one shows on Home in the top row.
+
+Status: the database part (migration `20261215170000_weekly_report.sql`, its tests) and the Home cards are built. The report is not in the feed; see [Judgement calls](#judgement-calls).
+
+## What the owner decided
+
+- One group. Days are IST; weeks run Monday to Sunday.
+- Daily data comes from `daily_checkins` (sleep hours, workout yes or no, steps in thousands). An update post in the `workout` category also counts as a workout yes for its IST day, once.
+- Targets: sleep 7 hours or more (a blank is a miss); workout yes on 3 or more days; steps 8 thousand or more on 3 or more days (a blank is a miss).
+- Score: the average of three parts, each capped at 100%: `min(sleep_days / 7, 1)`, `min(workout_days / 3, 1)` and `min(steps_days / 3, 1)`, shown as a whole percentage.
+- Streak: consecutive weeks in which the workout and steps targets were both hit. Sleep does not count. It counts back from the most recently published week.
+- Leaderboard: ranked by targets hit this week (0 to 3), then streak.
+- Body metrics (weight, waist, body fat) are shown, never scored. Blanks show "not logged". Weekly change is against last Monday's entry; overall change is against the join baseline.
+- Members see each other's rows (names and numbers). No emails, ever.
+
+## What the database enforces
+
+Migration: `supabase/migrations/20261215170000_weekly_report.sql`. Tests: `supabase/tests/weekly-report.test.mjs` (PGlite).
+
+- `weekly_reports` (one row per week, `week_start` a Monday, `payload` a JSON array with one element per member, `published_at`). Row level security is on. Members and the Ghost can read it; clients have no insert, update or delete, and no policy for them.
+- `weekly_report_body(p_week)`: the body readings for the week, read live from `body_checkins`, with the weekly and overall changes. Members and the Ghost only. A missing reading is null, never a miss. It is the only read function a client can call.
+- `publish_weekly_report(p_week)`: stores the snapshot, including each member's streak. It is idempotent (a second call stores nothing and returns false). It refuses a week that is not over yet (before 23:00 IST on its Sunday) and a date that is not a Monday. No client can call it.
+- The streak is fixed at publish time and chains from the stored snapshots. For each member: a week that misses the streak condition (workout days under 3, or steps days under 3) stores 0; a week that qualifies stores the streak in the latest earlier snapshot that contains the member, plus 1; a member with no earlier snapshot uses `streak_for`, once. Unsaved fields at publish time count as misses. Later edits and deletes never change a stored snapshot.
+- `streak_for(p_user, p_week)`: the streak ending at `p_week`, looking back at most 104 weeks, counted from live data. Internal. It is used only as the fallback above, and as a helper.
+- The four internal functions (`weekly_metrics_for`, `weekly_body_for`, `current_report_week`, `streak_for`) are `security invoker` (the Postgres default, so they have no `security definer` clause). They do their own reads and check no access, so they must not run with elevated rights. Access is decided by the two `security definer` entry points, which check membership or the schedule first, and by execute grants: no client role can call the internal functions.
+- pg_cron: when the extension is installed, the job `publish-weekly-report` runs at `30 17 * * 0` (17:30 UTC on Sunday, which is 23:00 IST). Its command is `select public.publish_weekly_report(public.current_report_week())`, so it takes no argument and holds no secrets. Where pg_cron is absent (the tests), the block is skipped.
+- Privileges: every new function is revoked from `public`, `anon`, `authenticated` and `service_role`. Only `weekly_report_body` is granted, to `authenticated`.
+
+## What the app does
+
+Feature: `src/features/weekly-report/`.
+
+- `LeaderboardCard` (Home, top row, first): rank, name, targets hit and streak for the latest published week. Ties on targets are broken by streak; people level on both share a rank.
+- `WeeklySummaryCard` (Home, top row, second, spans two rows on tablet and up): for each member, the streak, the score, the three day counts against their targets, and the body changes (this week and since joining).
+- Both cards show the same states: "not logged" for blank readings in the body table; an empty state when nothing is published, when Supabase is not configured (nothing is called), or when the person is not a member; a safe error with a retry for anything else.
+- The cards read only the latest published snapshot, plus the body changes for that week.
+
+The layout is one column on phones and two from `md` up. Membership and the feed are unchanged.
+
+## Judgement calls
+
+These are decisions made without the owner's answer. Each one is easy to change.
+
+1. Leaderboard sleep target. The owner did not define it for the leaderboard. A member hits the sleep target when sleep is 7 or more on every day of the week (`sleep_days = 7`). The three targets are then sleep, workout and steps, each met or not met.
+2. Not in the feed. The report shows in the Home top row only. Nothing is inserted into `posts`.
+3. Publishing never runs early. The publish function itself refuses a week before its Sunday 23:00 IST, for every caller, not just the schedule. The owner asked for this as a rule; the check is in the database.
+4. Body baseline for the first week. A member with no earlier weekly entry measures this week against the join baseline. A member who has earlier entries but skipped last Monday gets no weekly change (null), not a change against the join baseline. The overall change is always against the join baseline.
+5. The body columns in the RPC include last Monday's values (`prev_*`), which are the weekly baseline. They are shown in the database only; the cards show the changes.
+6. Snapshot names. Display names are stored when the report is published. A later rename does not change an old report.
+7. Streaks are stored with the snapshot and chain from earlier snapshots (see the database section). The streak on Home is the one stored when that week was published, so neither the week in progress nor later data changes it. A week with no published report is skipped: the streak carries on from the latest earlier snapshot. This is the owner's decision (15 Dec 2026).
+8. Score rounding: the score is rounded to the nearest whole percent, with halves rounded up.
+9. `service_role` also loses execute on the new functions, which is stricter than the existing pattern. The publish function is reached only through pg_cron, which runs as the database owner.
+10. "Names only" on the leaderboard is read as "no emails and no other personal data". The card also shows each person's targets hit and streak, because the ranking depends on them.
+11. The schedule is written in UTC because pg_cron reads cron expressions in UTC. If the hosted project's pg_cron is set up to another zone, the expression must change.
+12. Members removed after publish. A member removed from the group after a week was published keeps their row in that week's snapshot. Their body changes are read live and joined to current memberships, so that week's body table shows "not logged" for them. Kept as is; the SQL is unchanged.
+
+## Not built
+
+- No feed post for the report (judgement call 2).
+- No history page: only the latest report is shown. The table holds all of them.
+- No week-in-progress card on Home. The live counts are calculated only inside the database (`weekly_metrics_for`); no client function or app call reads them.
+- No notifications or reminders.
+- No recalculation of a report after it is published. Publishing is one-shot by design.
+- No retry of a missed cron run. If the job does not run on a Sunday, the owner can publish that week by hand in SQL once it is past 23:00 IST; the function refuses anything earlier.
+- The pg_cron job is created only where the extension exists. Confirm it on the hosted project after the owner applies the migration; this repository does not apply migrations.
+
+## Tests
+
+- `supabase/tests/weekly-report.test.mjs`: who can read and call what; the sleep, workout and steps rules; the sample week's targets and score; the streak (a run, a break, sleep not counting, the 104-week cap); publishing (once, not early, Mondays only, no client writes); the stored streak chaining through snapshots, a missed week resetting it to 0, and a snapshot and its streak not changing when data changes after publish; body changes (weekly, overall, first week, blanks); the pg_cron block being skipped without pg_cron; the privilege list.
+- `src/features/weekly-report/`: the leaderboard order and tie-break; the streak, body and empty states; day counts shown uncapped with the target beside them; "not logged"; no emails; safe errors; the service's mapping, which drops any unknown key.
+
+Not covered: the real pg_cron job on the hosted project, real timing at 23:00 IST, the real RLS on the hosted project, and browser layout.

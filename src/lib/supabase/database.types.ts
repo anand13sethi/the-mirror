@@ -359,6 +359,24 @@ export type Database = {
           },
         ]
       }
+      weekly_reports: {
+        Row: {
+          payload: Json
+          published_at: string
+          week_start: string
+        }
+        Insert: {
+          payload: Json
+          published_at?: string
+          week_start: string
+        }
+        Update: {
+          payload?: Json
+          published_at?: string
+          week_start?: string
+        }
+        Relationships: []
+      }
       notification_preferences: {
         Row: {
           activity: boolean
@@ -495,6 +513,10 @@ export type Database = {
         Args: { t: string }
         Returns: string
       }
+      current_report_week: {
+        Args: never
+        Returns: string
+      }
       is_admin: {
         Args: never
         Returns: boolean
@@ -530,6 +552,14 @@ export type Database = {
         Args: { candidate: string }
         Returns: string
       }
+      publish_weekly_report: {
+        Args: { p_week: string }
+        Returns: boolean
+      }
+      streak_for: {
+        Args: { p_user: string; p_week: string }
+        Returns: number
+      }
       vote_on_proposal: {
         Args: { proposal: string; yes: boolean }
         Returns: string
@@ -546,6 +576,56 @@ export type Database = {
       week_start: {
         Args: { d: string }
         Returns: string
+      }
+      weekly_body_for: {
+        Args: { p_week: string }
+        Returns: {
+          body_fat_change_pct: number | null
+          body_fat_overall_change_pct: number | null
+          body_fat_pct: number | null
+          display_name: string
+          prev_body_fat_pct: number | null
+          prev_waist_cm: number | null
+          prev_weight_kg: number | null
+          user_id: string
+          waist_change_cm: number | null
+          waist_cm: number | null
+          waist_overall_change_cm: number | null
+          weight_change_kg: number | null
+          weight_kg: number | null
+          weight_overall_change_kg: number | null
+        }[]
+      }
+      weekly_metrics_for: {
+        Args: { p_week: string }
+        Returns: {
+          display_name: string
+          score: number
+          sleep_days: number
+          steps_days: number
+          targets_hit: number
+          user_id: string
+          workout_days: number
+        }[]
+      }
+      weekly_report_body: {
+        Args: { p_week: string }
+        Returns: {
+          body_fat_change_pct: number | null
+          body_fat_overall_change_pct: number | null
+          body_fat_pct: number | null
+          display_name: string
+          prev_body_fat_pct: number | null
+          prev_waist_cm: number | null
+          prev_weight_kg: number | null
+          user_id: string
+          waist_change_cm: number | null
+          waist_cm: number | null
+          waist_overall_change_cm: number | null
+          weight_change_kg: number | null
+          weight_kg: number | null
+          weight_overall_change_kg: number | null
+        }[]
       }
       mark_notifications_read: {
         Args: never
