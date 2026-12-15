@@ -8,8 +8,8 @@ The Mirror is a single-page web app where a closed group of friends will keep ea
 about fitness and self-improvement: updates, metrics, peer feedback and a little friendly roasting.
 It is an installable PWA (it works as an app on a phone's home screen, and the app shell opens
 offline). The look and the behaviour come from an anonymized wireframe in
-[docs/wireframes/](docs/wireframes/); [docs/product-notes.md](docs/product-notes.md) lists the
-behaviours it implies.
+[docs/wireframes/](docs/wireframes/); [docs/product-notes.md](docs/product-notes.md) records the
+product decisions and the behaviours the wireframe implies.
 
 There is no server of our own. The browser talks to a hosted [Supabase](https://supabase.com)
 project (Postgres, Auth, row level security), and the built site is static files served by
@@ -249,7 +249,7 @@ errors, security model).
 | [docs/pwa.md](docs/pwa.md)                             | Manifest, service worker, caching rules, update flow, offline banner                  |
 | [docs/design.md](docs/design.md)                       | Design tokens, components, breakpoints, z-index scale, adding shadcn components       |
 | [docs/visual-review.md](docs/visual-review.md)         | Screenshot tooling to compare the app with the wireframe                              |
-| [docs/product-notes.md](docs/product-notes.md)         | Behaviours implied by the wireframe (not implemented)                                 |
+| [docs/product-notes.md](docs/product-notes.md)         | Product decisions (15 Dec 2026) and wireframe-derived behaviours (not implemented)    |
 | [docs/wireframes/README.md](docs/wireframes/README.md) | The anonymized wireframe and the rules for it                                         |
 | [supabase/README.md](supabase/README.md)               | The `supabase/` folder and the CLI wrapper                                            |
 
