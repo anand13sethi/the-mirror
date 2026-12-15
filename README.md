@@ -17,18 +17,20 @@ Cloudflare.
 
 ### Status: what exists and what does not
 
-| Exists                                                                                                                               | Does not exist yet                                                      |
-| ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| App shell: routing, sidebar, topbar, phone bottom nav, lazy route pages (home, progress, group, profile, ghost) showing empty states | The schema applied to a real Supabase project (the owner runs this)     |
-| Design system: tokens, UI components, `/design` preview (dev only)                                                                   | Any screen that reads or writes the database                            |
-| Email and password authentication (sign up, sign in, sign out, route guards) wired to Supabase and safe without credentials          | Feed, composer, comments and reactions screens                          |
-| PWA: manifest, icons, service worker with offline app shell, update prompt, offline banner                                           | Check-in forms, Progress, the weekly report, score, streak, leaderboard |
-| Data-layer conventions (errors, query client), env validation and a build-time secret guard                                          | Membership proposals and votes, peer ratings                            |
-| Cloudflare Workers static-assets deployment config, headers, CI                                                                      | Notifications and web push                                              |
-| Database foundation: core-schema migration with RLS, RLS tests on PGlite, types, keep-alive workflow                                 | The Ghost admin UI (the page is a visual placeholder only)              |
-|                                                                                                                                      | Password reset                                                          |
+| Exists                                                                                                                                                           | Does not exist yet                                                         |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| App shell: routing, sidebar, topbar, phone bottom nav, lazy route pages (home, progress, group, profile, ghost) showing empty states                             | The Ghost account and the first admitted members (the owner sets these up) |
+| Design system: tokens, UI components, `/design` preview (dev only)                                                                                               | Any screen that reads or writes the database                               |
+| Email and password authentication (sign up, sign in, sign out, route guards) wired to Supabase and safe without credentials                                      | Feed, composer, comments and reactions screens                             |
+| PWA: manifest, icons, service worker with offline app shell, update prompt, offline banner                                                                       | Check-in forms, Progress, the weekly report, score, streak, leaderboard    |
+| Data-layer conventions (errors, query client), env validation and a build-time secret guard                                                                      | Membership proposals and votes, peer ratings                               |
+| Cloudflare Workers static-assets deployment config, headers, CI                                                                                                  | Notifications and web push                                                 |
+| Database foundation: core-schema migration with RLS (applied to the hosted project on 15 Dec 2026), RLS tests on PGlite, hand-written types, keep-alive workflow | The Ghost admin UI (the page is a visual placeholder only)                 |
+|                                                                                                                                                                  | Password reset                                                             |
 
-Nothing has been exercised against a real Supabase project or a real Cloudflare deployment yet; see
+Apart from applying the core schema migration to the hosted Supabase project (15 Dec 2026; the
+post-apply checks matched), nothing has been exercised against a real Supabase project, and nothing
+against a real Cloudflare deployment yet; see
 [docs/verification.md](docs/verification.md) for what was verified and what was not.
 
 ## 2. Technology stack
@@ -156,7 +158,7 @@ Short version:
    builds, into the Cloudflare build variables.
 3. Under Authentication, set the Site URL and the redirect allow-list, and decide how email is sent
    (the built-in sender only reaches members of your Supabase organization).
-4. Apply the schema in `supabase/migrations/` (the owner does this, with `db push` or the SQL editor), make
+4. Apply the schema in `supabase/migrations/` (the owner does this, with `npm run supabase -- db push --remote` or the SQL editor), make
    one account the Ghost, add the keep-alive secrets and admit the first members:
    [docs/database.md](docs/database.md).
 

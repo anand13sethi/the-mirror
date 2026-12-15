@@ -159,9 +159,10 @@ yet ([verification.md](verification.md)). Pull request numbers refer to the squa
   convenience.
 - **Consequences.** A signed-in non-member must get no group data from the API. The policies now
   exist in the core schema migration ([D-34](#d-34-database-foundation-single-group-row-level-security-no-edit-check-ins))
-  and are tested; they have not been applied to a hosted project yet. Self-registration stays open,
+  and are tested; the migration was applied to the hosted project on 15 Dec 2026 (the post-apply
+  checks matched), but the policies have not been exercised through the API yet. Self-registration stays open,
   and a new account sees nothing until it is admitted.
-- **Status.** Accepted; implemented as a migration (PR #11), not applied to a real project. **Reference.** PR #6, #7;
+- **Status.** Accepted; implemented as a migration (PR #11), applied to the hosted project on 15 Dec 2026. **Reference.** PR #6, #7;
   [auth.md](auth.md), [product-notes.md](product-notes.md).
 
 ### D-11 No group or member name is hardcoded
@@ -451,10 +452,14 @@ yet ([verification.md](verification.md)). Pull request numbers refer to the squa
     `pg_cron` in a later step.
   - Deleting a post does not delete its photo file yet; the code that deletes posts must do both.
   - A removed member's old posts stay visible to members.
-  - The migration is not idempotent and has not been applied to a real project; the owner applies it
+  - The migration is not idempotent. The owner applied it (and the backfill, PR #12) to the hosted
+    project on 15 Dec 2026 and the post-apply checks matched; the Ghost account and the first admitted
+    members are not set up yet, and generating the types is still optional and not done
     ([database.md](database.md#applying-the-migration-the-owner-does-this)).
   - The emoji set, enums and ranges are constraints, so changing them is a migration.
-- **Status.** Accepted, not verified live. **Reference.** PR #11; [database.md](database.md).
+- **Status.** Accepted; applied to the hosted project on 15 Dec 2026 (post-apply checks matched), the rest
+  not verified live ([database.md](database.md#not-verified)). **Reference.** PR #11, #12;
+  [database.md](database.md).
 
 ## Known limitations
 
@@ -470,9 +475,11 @@ yet ([verification.md](verification.md)). Pull request numbers refer to the squa
 - **Email confirmation on another device does not sign you in** (PKCE, D-23).
 - **`/ghost` has no role logic.** It is a guarded visual placeholder; the real check belongs in the
   database.
-- **No password reset.** The schema and its RLS policies exist as a migration but have not been applied to a real project, and no screen uses them yet ([D-34](#d-34-database-foundation-single-group-row-level-security-no-edit-check-ins)).
+- **No password reset.** The schema and its RLS policies exist as a migration that was applied to the hosted project on 15 Dec 2026, and no screen uses them yet ([D-34](#d-34-database-foundation-single-group-row-level-security-no-edit-check-ins)).
 - **Tailwind's source detection depends on `.gitignore`**, so a build from a folder that is not a git checkout is much larger (O-12).
-- **Nothing was exercised against a real Supabase project or a real Cloudflare deployment.**
+- **Almost nothing was exercised against a real Supabase project, and nothing against a real Cloudflare
+  deployment.** The one exception is the core schema migration, which the owner applied to the hosted
+  project on 15 Dec 2026 (post-apply checks matched); see [database.md](database.md#not-verified).
 
 ## Open decisions for the owner
 

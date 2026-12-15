@@ -154,8 +154,8 @@ routes / components / app  ->  hooks (TanStack Query)  ->  feature services  -> 
 ## 9. Generating database types
 
 `src/lib/supabase/database.types.ts` is written by hand in the generated shape to match the core
-schema migration. After the migration is applied (see [database.md](database.md)), regenerate it from
-the hosted database:
+schema migration. The migration has been applied to the hosted database (see [database.md](database.md)),
+and regenerating the file from it is optional and not done yet. To regenerate it:
 
 ```sh
 SUPABASE_PROJECT_ID=<project reference> \
@@ -184,7 +184,9 @@ move the CLI out of `devDependencies` and run it with `npx` on demand. Run it th
 turns off telemetry, the update notifier and keyring use, so nothing is written to `~/.supabase`.
 Version 3 differs from older guides: the generated config is `supabase/config.jsonc` (not
 `config.toml`) and `gen types` targets a hosted project with `--remote=<ref>` (not
-`--project-id`). `supabase/config.jsonc` holds only `env(...)` references, never secrets.
+`--project-id`). Commands that talk to the hosted project, such as `db push`, `db query` and
+`migration list`, need `--remote` (for example `npm run supabase -- db push --remote`); without it the
+CLI targets a local Docker stack, which this project does not use. `supabase/config.jsonc` holds only `env(...)` references, never secrets.
 
 ## 10. Troubleshooting
 

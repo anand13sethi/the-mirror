@@ -5,8 +5,8 @@
 The database is a hosted Supabase Postgres project. The schema lives in
 [`supabase/migrations/`](../supabase/migrations/) and is written for one friend group. This page
 describes what is in it, who can read and write what, how the owner applies it, and how it is tested.
-**No UI uses it yet**, and the migration has not been applied to a real project (see
-[Not verified](#not-verified)).
+**No UI uses it yet.** The core schema migration was applied to the hosted project on 15 Dec 2026 and
+its post-apply checks matched; what is still unverified is listed under [Not verified](#not-verified).
 
 ## The model in one paragraph
 
@@ -127,20 +127,27 @@ private: show them with signed URLs created by a signed-in member.
 
 ## Applying the migration (the owner does this)
 
-The agent that wrote the migration never runs it against the hosted project. There are two ways;
-**pick one and stick with it**. The SQL editor does not record anything in the migration history, so
-if you apply this file there and later run `db push`, the CLI will think the migration is pending and
-try to apply it again (and fail, because it is not idempotent).
+The agent that wrote the migration never runs it against the hosted project. The owner applied the
+core schema migration (PR #11, plus the profile backfill in PR #12) to the hosted project on
+15 Dec 2026, and the post-apply checks below all matched. Future migrations are applied the same way, with the commands below. There are two ways; **pick one and stick with it**. The SQL editor does
+not record anything in the migration history, so if you apply this file there and later run
+`db push --remote`, the CLI will think the migration is pending and try to apply it again (and fail,
+because it is not idempotent).
 
 1. **Supabase CLI** (project-local, through the wrapper; never a bare `supabase`):
 
    ```sh
    npm run supabase -- login
    npm run supabase -- link --project-ref <project-ref>
-   npm run supabase -- db push
+   npm run supabase -- db push --remote --dry-run   # lists what would be applied, changes nothing
+   npm run supabase -- db push --remote
    ```
 
-   `db push` asks for the project's **database password** (the one set when the project was
+   **`--remote` is required.** Without it the CLI targets the local Docker stack, which this project
+   does not use, so the command fails with "Make sure Docker is running". Add `--remote` to every
+   command that talks to the hosted project (`db push`, `db query`, `migration list`).
+
+   `db push --remote` asks for the project's **database password** (the one set when the project was
    created, not an API key). `link` stores the project reference under `supabase/.temp/`, which is
    git-ignored. Do not commit or paste the project reference, the password or any token into this
    repository.
@@ -155,7 +162,8 @@ accounts: the profile backfill in the file creates a profile for every account a
 
 ### Check it worked
 
-Run this in the SQL editor after applying. Every row should read as described:
+Run this in the SQL editor after applying. Every row should read as described (these checks were run
+after the 15 Dec 2026 apply and all matched):
 
 ```sql
 -- 1. All eight tables have row level security on (expect eight rows, all true).
@@ -175,8 +183,8 @@ from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute');
 ```
 
-After it is applied, regenerate the types so `src/lib/supabase/database.types.ts` comes from the
-real database:
+`src/lib/supabase/database.types.ts` is still written by hand. Regenerating it from the real database
+is optional and has not been done yet; to do it:
 
 ```sh
 SUPABASE_PROJECT_ID=<project-ref> SUPABASE_ACCESS_TOKEN=<token> npm run db:types
@@ -294,8 +302,20 @@ which includes `PUBLIC`).
 
 ## Not verified
 
-The migration has not been applied to a real Supabase project, so nothing here has been exercised
-through PostgREST, GoTrue or the Storage API, the sign-up trigger has not run against a real
-`auth.users`, and the keep-alive workflow has not run. The first thing to do after applying it is the
-manual check: sign up, confirm a profile row appears with the right name, admit the account, and read
-the group as a member.
+The core schema migration was applied to the hosted project on 15 Dec 2026 and the post-apply checks
+matched. These are still unverified:
+
+- **The Ghost account and the first admitted members.** Neither has been set up yet, so
+  [making an account the Ghost](#making-an-account-the-ghost) and
+  [admitting members](#admitting-the-first-members) have not been run.
+- **Anything through PostgREST, GoTrue or the Storage API.** The sign-up trigger has not been
+  confirmed with a real sign-up, and no policy has been exercised as a real signed-in user.
+- **The keep-alive workflow.** The repository secrets are not confirmed to be set and working, so a run
+  against the hosted project has not been confirmed.
+- **The tests against real Postgres.** The PGlite and shim tests have not been run against a real
+  Postgres, GoTrue or the hosted project.
+- **Generated types.** `database.types.ts` is still hand-written and has not been compared with the
+  output of `npm run db:types`.
+
+The next thing to do is the manual check: sign up, confirm a profile row appears with the right name,
+make the Ghost, admit the account, and read the group as a member.
