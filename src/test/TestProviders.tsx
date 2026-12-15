@@ -1,14 +1,16 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { AccessServiceContext, type AccessService } from '@/features/access'
 import { AuthProvider, type AuthService } from '@/features/auth'
 import { ComposerServiceContext, type ComposerService } from '@/features/composer'
 import { FeedServiceContext, type FeedService } from '@/features/feed'
 import { MembershipServiceContext, type MembershipService } from '@/features/membership'
+import { NotificationServiceContext, type NotificationService } from '@/features/notifications'
 import { fakeAccessService } from '@/test/fake-access-service'
 import { fakeComposerService } from '@/test/fake-composer-service'
 import { fakeFeedService } from '@/test/fake-feed-service'
 import { fakeMembershipService } from '@/test/fake-membership-service'
+import { fakeNotificationService } from '@/test/fake-notification-service'
 
 type Props = {
   children: ReactNode
@@ -24,6 +26,8 @@ type Props = {
   feedService?: FeedService
   /** Defaults to one that posts successfully. */
   composerService?: ComposerService
+  /** Defaults to one with no notifications and both preferences on. */
+  notificationService?: NotificationService
 }
 
 const DEFAULT_ACCESS_SERVICE = fakeAccessService()
@@ -41,14 +45,23 @@ export function TestProviders({
   membershipService = DEFAULT_MEMBERSHIP_SERVICE,
   feedService = DEFAULT_FEED_SERVICE,
   composerService = DEFAULT_COMPOSER_SERVICE,
+  notificationService,
 }: Props) {
+  // One fresh fake per render tree, so notification state and call counts never carry between tests.
+  const [fallbackNotificationService] = useState(() => fakeNotificationService())
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider service={service} isConfigured={isConfigured}>
         <AccessServiceContext value={accessService}>
           <MembershipServiceContext value={membershipService}>
             <FeedServiceContext value={feedService}>
-              <ComposerServiceContext value={composerService}>{children}</ComposerServiceContext>
+              <ComposerServiceContext value={composerService}>
+                <NotificationServiceContext
+                  value={notificationService ?? fallbackNotificationService}
+                >
+                  {children}
+                </NotificationServiceContext>
+              </ComposerServiceContext>
             </FeedServiceContext>
           </MembershipServiceContext>
         </AccessServiceContext>
