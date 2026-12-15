@@ -6,7 +6,7 @@ export function FormAlert({ message, className }: { message: string; className?:
     <div
       role="alert"
       className={cn(
-        'rounded-lg bg-destructive-soft px-[14px] py-3 text-[12px] font-semibold text-destructive',
+        'rounded-lg bg-destructive-soft px-4 py-3 text-[13px] font-medium text-destructive',
         className,
       )}
     >

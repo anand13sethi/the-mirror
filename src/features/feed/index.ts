@@ -2,6 +2,7 @@
 // their own post. Who may do what is decided by the database (docs/database.md); the feed only asks,
 // and never shows an email or a rating.
 export { Feed } from './components/Feed'
+export { PostPreview } from './components/PostPreview'
 export { FeedServiceContext } from './hooks/feed-service-context'
 export { feedKeys } from './hooks/use-feed'
 export {

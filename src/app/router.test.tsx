@@ -56,7 +56,6 @@ function withPageChild(tree: RouteObject[], child: RouteObject): RouteObject[] {
   })
 }
 
-const crumb = (page: string) => screen.getByText(`Your corner of the internet / ${page}`)
 const currentLinks = () =>
   screen.getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page')
 
@@ -67,18 +66,22 @@ afterEach(() => {
 
 describe('app shell routes', () => {
   it.each([
-    ['/home', /^Good (morning|afternoon|evening), Test\.$/, 'Home'],
-    ['/progress', 'My Progress', 'Progress'],
-    ['/update', 'Update', 'Update'],
-    ['/profile', 'Profile', 'Profile'],
-  ])('%s renders its title, breadcrumb and active nav item', async (path, title, page) => {
+    ['/home', /^Good (morning|afternoon|evening)\.$/],
+    ['/progress', 'Progress without the spreadsheet.'],
+    ['/update', 'Leave a little evidence.'],
+    ['/profile', 'Profile'],
+  ])('%s renders its title and marks one active nav item per navigation', async (path, title) => {
     renderAt(path)
     expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument()
-    expect(crumb(page)).toBeInTheDocument()
-    // Sidebar and bottom nav both mark the current page.
-    const current = currentLinks()
-    expect(current).toHaveLength(2)
-    current.forEach((link) => expect(link).toHaveAttribute('href', path))
+    // Sidebar and pill footer each mark the current page once. (The header avatar also links to
+    // Profile, and is marked the same way there.)
+    for (const nav of screen.getAllByRole('navigation')) {
+      const current = within(nav)
+        .getAllByRole('link')
+        .filter((link) => link.getAttribute('aria-current') === 'page')
+      expect(current).toHaveLength(1)
+      expect(current[0]).toHaveAttribute('href', path)
+    }
   })
 
   it('/ redirects to /home', async () => {
@@ -87,45 +90,55 @@ describe('app shell routes', () => {
     expect(router.state.location.pathname).toBe('/home')
   })
 
-  it('/home shows today and a greeting', async () => {
+  it('/home shows today and a greeting, with a line of encouragement', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 11, 15, 9, 30))
     renderAt('/home')
-    expect(await screen.findByText('Tuesday, 15 December · Your group')).toBeInTheDocument()
+    expect(await screen.findByText('Tuesday, 15 December')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Good morning.' })).toBeInTheDocument()
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Good morning, Test.' }),
+      screen.getByText('A little progress beats another elaborate excuse.'),
     ).toBeInTheDocument()
   })
 
-  it('/home has an Update pill in the page header that opens the composer', async () => {
+  it('treats Update as an ordinary navigation item, with no call-to-action in the page header', async () => {
     const { router } = renderAt('/home')
     await screen.findByRole('heading', { level: 1, name: /^Good / })
-    // Scoped to <main>: the sidebar and bottom nav also link to /update.
-    const pill = within(screen.getByRole('main')).getByRole('link', { name: 'Update' })
-    expect(pill).toHaveAttribute('href', '/update')
-    act(() => pill.click())
-    expect(await screen.findByRole('heading', { level: 1, name: 'Update' })).toBeInTheDocument()
+    expect(within(screen.getByRole('main')).queryByRole('link', { name: 'Update' })).toBeNull()
+    const [sidebarNav, pillNav] = screen.getAllByRole('navigation')
+    if (!sidebarNav || !pillNav) throw new Error('navigation missing')
+    // The same four destinations, in the same order, on both surfaces.
+    for (const nav of [sidebarNav, pillNav]) {
+      expect(
+        within(nav)
+          .getAllByRole('link')
+          .map((link) => link.textContent),
+      ).toEqual(['Home', 'Progress', 'Update', 'Profile'])
+    }
+    act(() => within(pillNav).getByRole('link', { name: 'Update' }).click())
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Leave a little evidence.' }),
+    ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/update')
   })
 
-  it('/home shows the Leaderboard, Week summary, Membership and Feed with no data in them', async () => {
+  it('/home sets the check-in, the week and the leaderboard above the feed', async () => {
     renderAt('/home')
     await screen.findByRole('heading', { level: 1, name: /^Good / })
+    await screen.findByRole('heading', { level: 2, name: 'From the circle' })
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    // Document order: the top row stacks on phones in this order, then the feed.
-    expect(headings).toEqual(['Leaderboard', 'Week summary', 'Membership', 'Feed'])
-    // No invented numbers: the placeholders hold no digits.
-    for (const card of document.querySelectorAll('[data-slot="card"]')) {
-      expect(card).not.toHaveTextContent(/\d/)
-    }
+    expect(headings).toEqual(['Close the loop.', 'This week', 'Leaderboard', 'From the circle'])
   })
 
-  it('/update is the composer, with Update and Showing Off', async () => {
+  it('/update is the composer, with Update, Showing Off and Metrics', async () => {
     renderAt('/update')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Update' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Post type' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Showing Off' })).toBeInTheDocument()
-    expect(screen.queryByText('Posting comes next')).not.toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Leave a little evidence.' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('tablist', { name: 'What to leave' })).toBeInTheDocument()
+    for (const name of ['Update', 'Showing Off', 'Metrics']) {
+      expect(screen.getByRole('tab', { name })).toBeInTheDocument()
+    }
   })
 
   it('/home greets late-night visitors with the evening greeting', async () => {
@@ -133,7 +146,7 @@ describe('app shell routes', () => {
     vi.setSystemTime(new Date(2026, 11, 15, 1, 30))
     renderAt('/home')
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Good evening, Test.' }),
+      await screen.findByRole('heading', { level: 1, name: 'Good evening.' }),
     ).toBeInTheDocument()
   })
 
@@ -176,7 +189,9 @@ describe('app shell routes', () => {
     await screen.findByRole('heading', { level: 1 })
     expect(document.body).toHaveFocus()
     await act(() => router.navigate('/update'))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Update' })).toHaveFocus()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Leave a little evidence.' }),
+    ).toHaveFocus()
   })
 
   it('keeps the document title in sync with the route', async () => {
@@ -245,7 +260,9 @@ describe('guarded routes', () => {
     const { router, service } = renderAt('/update', { user: null })
     await screen.findByRole('heading', { level: 1, name: 'Sign in' })
     act(() => service.emit('SIGNED_IN', TEST_USER))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Update' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Leave a little evidence.' }),
+    ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/update')
   })
 

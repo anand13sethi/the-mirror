@@ -1,21 +1,18 @@
-import { Plus } from 'lucide-react'
-import { Link } from 'react-router'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { Button } from '@/components/ui/button'
-import { useAuth } from '@/features/auth'
+import { Card } from '@/components/ui/card'
+import { CheckinCard } from '@/features/checkins'
 import { Feed } from '@/features/feed'
-import { MembershipCard } from '@/features/membership'
-import { useProfile } from '@/features/profile'
-import { ThisWeekCard } from '@/features/progress'
-import { LeaderboardCard, WeeklySummaryCard } from '@/features/weekly-report'
+import { MembershipNotice } from '@/features/membership'
+import { HomeWeekProgress } from '@/features/progress'
+import { LeaderboardCard } from '@/features/weekly-report'
 
 function greeting(hour: number) {
-  if (hour >= 5 && hour < 12) return 'Good morning'
-  if (hour >= 12 && hour < 18) return 'Good afternoon'
-  return 'Good evening'
+  if (hour >= 5 && hour < 12) return 'Good morning.'
+  if (hour >= 12 && hour < 18) return 'Good afternoon.'
+  return 'Good evening.'
 }
 
-// "Tuesday, 15 December", the wireframe's format.
+// "Tuesday, 15 December".
 function today(date: Date) {
   const parts = new Intl.DateTimeFormat('en-GB', {
     weekday: 'long',
@@ -26,41 +23,33 @@ function today(date: Date) {
   return `${part('weekday')}, ${part('day')} ${part('month')}`
 }
 
+/**
+ * Home, top to bottom: a greeting beside tonight's check-in, the week's progress beside the
+ * leaderboard on one quiet surface, a line about the circle when something needs attention, and
+ * then the feed, which carries the most visual weight.
+ */
 export function Component() {
-  const { user } = useAuth()
-  // The name a member saved on Profile wins over the one from sign-up (which is kept in the sign-in
-  // metadata and is not updated when the profile changes).
-  const profile = useProfile()
   const now = new Date()
-  const name = profile.data?.displayName ?? user?.displayName
-  const firstName = name?.split(/\s+/)[0]
   return (
     <>
-      <PageHeader
-        className="flex-col items-start sm:flex-row"
-        eyebrow={`${today(now)} · Your group`}
-        title={`${greeting(now.getHours())}${firstName ? `, ${firstName}` : ''}.`}
-        subtitle="See this week's group activity and membership updates."
-        actions={
-          <Button asChild className="mt-2 rounded-full px-4 sm:mt-0">
-            <Link to="/update">
-              <Plus aria-hidden="true" className="size-4" />
-              Update
-            </Link>
-          </Button>
-        }
-      />
-      {/* Top row: the leaderboard next to the week summary, stacked on phones. The membership
-          card sits under the leaderboard. Both report cards show the latest published week. */}
-      <div className="grid gap-[15px] md:grid-cols-2 md:gap-[19px]">
-        <LeaderboardCard />
-        <WeeklySummaryCard className="md:row-span-2" />
-        <MembershipCard />
+      <div className="grid items-stretch gap-6 sm:grid-cols-2 sm:gap-8">
+        <PageHeader
+          className="mb-0 self-center"
+          eyebrow={today(now)}
+          title={greeting(now.getHours())}
+          subtitle="A little progress beats another elaborate excuse."
+        />
+        <CheckinCard />
       </div>
-      <div className="mt-[15px] md:mt-[19px]">
-        <ThisWeekCard />
-      </div>
-      <Feed className="mt-[15px] md:mt-[19px]" />
+
+      <Card className="mt-10 grid gap-8 md:grid-cols-2 md:gap-0 md:p-0">
+        <HomeWeekProgress className="md:p-8 md:pr-10" />
+        <LeaderboardCard className="border-t border-border pt-8 md:border-t-0 md:border-l md:p-8 md:pl-10" />
+      </Card>
+
+      <MembershipNotice />
+
+      <Feed className="mt-12" />
     </>
   )
 }

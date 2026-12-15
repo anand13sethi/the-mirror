@@ -6,6 +6,8 @@ import {
   joinBaseline,
   latestWeekly,
   measure,
+  weekDayStates,
+  weekdayShort,
   weeklyFor,
 } from './summary'
 
@@ -154,13 +156,103 @@ describe('body helpers', () => {
     expect(weeklyFor(rows, '2026-12-21')).toBeUndefined()
   })
 
-  it('writes a blank measurement as "not logged", never as zero', () => {
-    expect(measure(null, 'cm')).toBe('not logged')
+  it('writes a blank measurement as "Not logged", never as zero', () => {
+    expect(measure(null, 'cm')).toBe('Not logged')
     expect(measure(0, 'cm')).toBe('0 cm')
     expect(measure(80.2, 'kg')).toBe('80.2 kg')
   })
 
   it('formats a day in short form without shifting it', () => {
     expect(formatShortDay('2026-12-14')).toBe('14 Dec')
+  })
+})
+
+describe('weekDayStates', () => {
+  const states = (daily: DailyCheckin[], workoutPostDays: string[] = [], today: string = WED) =>
+    weekDayStates({ daily, workoutPostDays, weekDays: WEEK, today })
+
+  it('lists Monday to Sunday, marking today', () => {
+    const days = states([])
+    expect(days.map((d) => d.weekday)).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+    expect(days.filter((d) => d.isToday).map((d) => d.day)).toEqual([WED])
+  })
+
+  it('marks sleep met at 7 hours, not met under it, with the value', () => {
+    const [mon, tue] = states([
+      day({ day: MON, sleepHours: 7 }),
+      day({ day: TUE, sleepHours: 6.9 }),
+    ])
+    expect(mon?.sleep).toEqual({ state: 'met', value: '7h' })
+    expect(tue?.sleep).toEqual({ state: 'not-met', value: '6.9h' })
+  })
+
+  it('marks steps met at 8 thousand and not met under it', () => {
+    const [mon, tue] = states([day({ day: MON, stepsK: 8 }), day({ day: TUE, stepsK: 7.9 })])
+    expect(mon?.steps).toEqual({ state: 'met', value: '8k' })
+    expect(tue?.steps).toEqual({ state: 'not-met', value: '7.9k' })
+  })
+
+  it('treats a blank field, or a past day with no check-in, as not logged, never as not met', () => {
+    const [mon, tue] = states([day({ day: MON, sleepHours: null, stepsK: null })])
+    expect(mon?.sleep).toEqual({ state: 'not-logged', value: null })
+    expect(mon?.steps).toEqual({ state: 'not-logged', value: null })
+    expect(mon?.workout).toEqual({ state: 'not-logged', value: null })
+    expect(tue?.sleep.state).toBe('not-logged')
+  })
+
+  it('leaves today not logged until it is saved, and days after today upcoming', () => {
+    const days = states([])
+    expect(days[2]?.sleep.state).toBe('not-logged')
+    expect(days.slice(3).map((d) => d.sleep.state)).toEqual([
+      'upcoming',
+      'upcoming',
+      'upcoming',
+      'upcoming',
+    ])
+    expect(days.slice(3).map((d) => d.workout.state)).toEqual([
+      'upcoming',
+      'upcoming',
+      'upcoming',
+      'upcoming',
+    ])
+  })
+
+  it('counts a workout post as a yes for its day, and a no answer as not met', () => {
+    const [mon, tue, wed] = states(
+      [day({ day: MON, workout: true }), day({ day: TUE, workout: false })],
+      [TUE, WED],
+    )
+    expect(mon?.workout).toEqual({ state: 'met', value: 'Yes' })
+    // A post beats a "no" on the same day, as countWeek does.
+    expect(tue?.workout).toEqual({ state: 'met', value: 'Post' })
+    expect(wed?.workout).toEqual({ state: 'met', value: 'Post' })
+    expect(states([day({ day: TUE, workout: false })])[1]?.workout).toEqual({
+      state: 'not-met',
+      value: 'No',
+    })
+  })
+
+  it('always agrees with countWeek: the met days are the counts', () => {
+    const daily = [
+      day({ day: MON, sleepHours: 8, workout: true, stepsK: 9 }),
+      day({ day: TUE, sleepHours: 6, workout: false, stepsK: 8 }),
+      day({ day: WED, sleepHours: 7, workout: null, stepsK: null }),
+      day({ day: THU, sleepHours: null, workout: true, stepsK: 12 }),
+    ]
+    const workoutPostDays = [TUE, '2026-12-19', '2026-12-13']
+    const counts = countWeek({ daily, workoutPostDays, weekDays: WEEK })
+    const days = weekDayStates({ daily, workoutPostDays, weekDays: WEEK, today: '2026-12-20' })
+    const met = (key: 'sleep' | 'workout' | 'steps') =>
+      days.filter((d) => d[key].state === 'met').length
+    expect(met('sleep')).toBe(counts.sleepDays)
+    expect(met('workout')).toBe(counts.workoutDays)
+    expect(met('steps')).toBe(counts.stepsDays)
+  })
+})
+
+describe('weekdayShort', () => {
+  it('names the weekday without shifting the day', () => {
+    expect(weekdayShort('2026-12-14')).toBe('Mon')
+    expect(weekdayShort('2026-12-20')).toBe('Sun')
   })
 })

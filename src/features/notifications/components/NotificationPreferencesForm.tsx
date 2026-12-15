@@ -37,12 +37,12 @@ function SwitchRow({ label, description, checked, disabled, onChange }: SwitchRo
   const labelId = useId()
   const descriptionId = useId()
   return (
-    <li className="flex items-center justify-between gap-4">
+    <li className="flex items-center justify-between gap-4 py-3.5">
       <span className="min-w-0">
-        <span id={labelId} className="block text-[14px] font-semibold">
+        <span id={labelId} className="block text-[15px] font-semibold">
           {label}
         </span>
-        <span id={descriptionId} className="subtitle block text-[12px]">
+        <span id={descriptionId} className="subtitle block text-[13px]">
           {description}
         </span>
       </span>
@@ -52,7 +52,7 @@ function SwitchRow({ label, description, checked, disabled, onChange }: SwitchRo
         onCheckedChange={onChange}
         aria-labelledby={labelId}
         aria-describedby={descriptionId}
-        className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full bg-muted transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid disabled:cursor-not-allowed disabled:opacity-60 data-[state=checked]:bg-primary"
+        className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full bg-input transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid disabled:cursor-not-allowed disabled:opacity-60 data-[state=checked]:bg-primary"
       >
         <Switch.Thumb className="block size-5 translate-x-0.5 rounded-full bg-card shadow transition-transform data-[state=checked]:translate-x-[22px]" />
       </Switch.Root>
@@ -89,7 +89,7 @@ export function NotificationPreferencesForm() {
   const current = preferences.data
   return (
     <div className="grid gap-4">
-      <ul className="grid gap-4">
+      <ul className="divide-y divide-border border-y border-border">
         {ROWS.map((row) => (
           <SwitchRow
             key={row.field}
@@ -101,12 +101,12 @@ export function NotificationPreferencesForm() {
         ))}
       </ul>
       {save.isError && (
-        <p role="alert" className="text-[12px] font-semibold text-destructive">
+        <p role="alert" className="text-[13px] font-semibold text-destructive">
           {toAppError(save.error).message}
         </p>
       )}
       {save.isSuccess && !save.isPending && (
-        <p role="status" className="text-[12px] font-semibold text-success">
+        <p role="status" className="text-[13px] font-semibold text-success">
           Preferences saved.
         </p>
       )}

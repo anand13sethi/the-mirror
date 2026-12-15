@@ -109,10 +109,17 @@ function renderFeed(
   return { service }
 }
 
+/** The article of the post that shows `text`. */
+function cardOf(text: string): HTMLElement {
+  const card = screen.getByText(text).closest('article')
+  if (!card) throw new Error(`no post shows "${text}"`)
+  return card
+}
+
 describe('Feed', () => {
   it('shows the empty state and calls nothing when Supabase is not configured', () => {
     const { service } = renderFeed(undefined, { isConfigured: false })
-    expect(screen.getByRole('heading', { level: 2, name: 'Feed' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'From the circle' })).toBeInTheDocument()
     expect(screen.getByText('Updates from the group will show here.')).toBeInTheDocument()
     for (const call of Object.values(service)) expect(call).not.toHaveBeenCalled()
   })
@@ -120,7 +127,7 @@ describe('Feed', () => {
   it('says there are no posts yet, when there are none', async () => {
     renderFeed(fakeFeedService())
     expect(await screen.findByText('No posts yet')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Feed' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'From the circle' })).toBeInTheDocument()
   })
 
   it('shows posts in the order the service gives them, with the author, time and category', async () => {
@@ -135,11 +142,98 @@ describe('Feed', () => {
     expect(screen.getByRole('img', { name: 'Test User' })).toBeInTheDocument()
   })
 
-  it('shows a Showing Off photo with a neutral alt text and its category', async () => {
-    renderFeed(fakeFeedService({ pages: [[SHOWING_OFF_POST]] }))
-    const photo = await screen.findByRole('img', { name: 'Photo from Alice' })
+  it('gives every post the same outer size, with a photo or without', async () => {
+    renderFeed(fakeFeedService({ pages: [[ALICE_POST, SHOWING_OFF_POST, CHECKIN_POST]] }))
+    await screen.findByText('Ran five kilometres before work')
+    const cards = screen.getAllByRole('article')
+    expect(cards).toHaveLength(3)
+    for (const card of cards) expect(card).toHaveClass('min-h-[468px]', 'sm:min-h-[480px]')
+  })
+
+  it('sets a text-only post as a large quote on a colour field, not as a missing photo', async () => {
+    renderFeed(fakeFeedService({ pages: [[ALICE_POST]] }))
+    // The button's name carries the quote itself, so a screen reader hears the post.
+    const quote = await screen.findByRole('button', {
+      name: "Open Alice's post, Workout: Ran five kilometres before work",
+    })
+    expect(quote).toHaveClass('bg-success-soft')
+    expect(screen.queryByRole('img', { name: /Photo/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('Photo unavailable')).not.toBeInTheDocument()
+    expect(screen.queryByText('Tap to view')).not.toBeInTheDocument()
+  })
+
+  it('says who can see every post, quietly', async () => {
+    renderFeed(fakeFeedService({ pages: [[ALICE_POST, SHOWING_OFF_POST, CHECKIN_POST]] }))
+    await screen.findByText('Ran five kilometres before work')
+    const labels = screen.getAllByText(/^Visible to the circle/)
+    expect(labels).toHaveLength(3)
+    expect(screen.getByText(/Body metrics stay private/)).toBeInTheDocument()
+    expect(screen.getByText(/Feedback is voluntary and attributed/)).toBeInTheDocument()
+  })
+
+  it('shows a photo with real alt text, a Tap to view hint, and the category', async () => {
+    renderFeed(
+      fakeFeedService({ pages: [[{ ...SHOWING_OFF_POST, body: 'New jacket, same excuses.' }]] }),
+    )
+    const photo = await screen.findByRole('img', {
+      name: 'Photo from Alice: New jacket, same excuses.',
+    })
     expect(photo).toHaveAttribute('src', 'https://signed.example.test/photo.jpg')
+    expect(screen.getByText('Tap to view')).toBeInTheDocument()
     expect(screen.getByText('Grooming / Style')).toBeInTheDocument()
+  })
+
+  it('opens the photo fullscreen, closes it with Escape, and returns focus to the photo', async () => {
+    renderFeed(fakeFeedService({ pages: [[SHOWING_OFF_POST]] }))
+    const opener = await screen.findByRole('button', { name: 'View photo from Alice fullscreen' })
+    await userEvent.click(opener)
+    const viewer = await screen.findByRole('dialog', { name: 'Photo from Alice' })
+    expect(within(viewer).getByRole('img', { name: 'Photo from Alice' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(opener).toHaveFocus())
+  })
+
+  it('closes the fullscreen photo with its button, and by tapping outside the photo', async () => {
+    renderFeed(fakeFeedService({ pages: [[SHOWING_OFF_POST]] }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'View photo from Alice fullscreen' }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Close photo' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await userEvent.click(screen.getByRole('button', { name: 'View photo from Alice fullscreen' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Photo from Alice' })
+    await userEvent.click(dialog)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('opens the whole post from a photo caption, and the photo from inside that sheet', async () => {
+    renderFeed(
+      fakeFeedService({ pages: [[{ ...SHOWING_OFF_POST, body: 'New jacket, same excuses.' }]] }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'New jacket, same excuses.' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Alice, Grooming / Style' })
+    await userEvent.click(within(sheet).getByRole('button', { name: /View photo from Alice/ }))
+    // The sheet makes way for the photo, so only one dialog is ever open.
+    expect(await screen.findByRole('dialog', { name: /Photo from Alice/ })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('dialog', { name: 'Alice, Grooming / Style' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('offers Go to post only for a waiting post that is on the page', async () => {
+    const ratingsService = fakeRatingsService({
+      pending: [
+        { postId: 'post-3', authorName: 'Bob', createdAt: '2026-12-15T09:00:00Z' },
+        { postId: 'post-1', authorName: 'Alice', createdAt: '2026-12-14T09:00:00Z' },
+      ],
+    })
+    renderFeed(fakeFeedService({ pages: [[ALICE_POST]] }), { ratingsService })
+    await screen.findByRole('heading', { name: 'Waiting for your rating' })
+    const links = screen.getAllByRole('link', { name: 'Go to post' })
+    expect(links).toHaveLength(1)
+    expect(links[0]).toHaveAttribute('href', '#post-post-1')
   })
 
   it('shows Photo unavailable on a post whose photo cannot be signed, and still shows the others', async () => {
@@ -155,9 +249,11 @@ describe('Feed', () => {
     expect(screen.getByText('Ran five kilometres before work')).toBeInTheDocument()
   })
 
-  it('shows a daily check-in as a check-in, with no delete button', async () => {
+  it('shows a daily check-in as a check-in, and never offers to delete it', async () => {
     renderFeed(fakeFeedService({ pages: [[CHECKIN_POST]] }))
     expect(await screen.findByText('Daily check-in')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Comments, 0' }))
+    await screen.findByRole('dialog')
     expect(screen.queryByRole('button', { name: 'Delete post' })).not.toBeInTheDocument()
   })
 
@@ -166,18 +262,30 @@ describe('Feed', () => {
     await screen.findByText('Slept eight hours')
     expect(document.body).not.toHaveTextContent(/@/)
     expect(document.body).not.toHaveTextContent(TEST_USER.email)
+    expect(screen.queryByRole('heading', { name: 'Ratings' })).not.toBeInTheDocument()
   })
 
-  it('gives a Showing Off post a ratings panel, and no other post one', async () => {
+  it('keeps the ratings out of the card: a compact Review opens them, only on Showing Off', async () => {
     renderFeed(fakeFeedService({ pages: [[ALICE_POST, SHOWING_OFF_POST]] }))
     await screen.findByText('Grooming / Style')
-    expect(await screen.findAllByRole('heading', { name: 'Ratings' })).toHaveLength(1)
-    const showingOff = screen.getByText('Grooming / Style').closest('li')
+    const showingOff = screen.getByText('Grooming / Style').closest('article')
     if (!showingOff) throw new Error('post not found')
-    expect(within(showingOff).getByRole('button', { name: 'Save rating' })).toBeInTheDocument()
-    const update = screen.getByText('Ran five kilometres before work').closest('li')
-    if (!update) throw new Error('post not found')
-    expect(within(update).queryByRole('heading', { name: 'Ratings' })).not.toBeInTheDocument()
+    expect(
+      within(cardOf('Ran five kilometres before work')).queryByRole('button', { name: 'Review' }),
+    ).not.toBeInTheDocument()
+    await userEvent.click(within(showingOff).getByRole('button', { name: 'Review' }))
+    expect(await screen.findByRole('heading', { name: 'Ratings' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save rating' })).toBeInTheDocument()
+  })
+
+  it('gives the author of a Showing Off post See reviews instead of Review', async () => {
+    renderFeed(
+      fakeFeedService({
+        pages: [[{ ...SHOWING_OFF_POST, authorId: TEST_USER.id, authorName: 'Test User' }]],
+      }),
+    )
+    expect(await screen.findByRole('button', { name: 'See reviews' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Review' })).not.toBeInTheDocument()
   })
 
   it('reads the ratings of every Showing Off post on the page in one request', async () => {
@@ -193,7 +301,7 @@ describe('Feed', () => {
     await waitFor(() => expect(ratingsService.getSummaries).toHaveBeenCalled())
     expect(ratingsService.getSummaries).toHaveBeenCalledTimes(1)
     expect(ratingsService.getSummaries).toHaveBeenCalledWith({ postIds: ['post-3', 'post-5'] })
-    // Each panel is answered from the batch, so no post asks for its own summary.
+    // Nothing asks for a single summary until a sheet with ratings is opened.
     expect(ratingsService.getSummary).not.toHaveBeenCalled()
   })
 
@@ -220,9 +328,11 @@ describe('Feed', () => {
   it('toggles your own reaction through the service', async () => {
     const { service } = renderFeed()
     await screen.findByText('Ran five kilometres before work')
-    const post = screen.getByText('Ran five kilometres before work').closest('li')
-    if (!post) throw new Error('post not found')
-    await userEvent.click(within(post).getByRole('button', { name: 'Fire reaction, 2' }))
+    const post = cardOf('Ran five kilometres before work')
+    await userEvent.click(
+      within(post).getByRole('button', { name: 'Reactions, 2 so far. Choose a reaction' }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Fire reaction, 2' }))
     await waitFor(() =>
       expect(service.setReaction).toHaveBeenCalledWith({
         userId: TEST_USER.id,
@@ -235,6 +345,12 @@ describe('Feed', () => {
 
   it('removes your own reaction when you press a reaction you already chose', async () => {
     const { service } = renderFeed()
+    await screen.findByText('Slept eight hours')
+    await userEvent.click(
+      within(cardOf('Slept eight hours')).getByRole('button', {
+        name: 'Reactions, 1 so far, including yours. Choose a reaction',
+      }),
+    )
     const mine = await screen.findByRole('button', { name: 'Fire reaction, 1' })
     expect(mine).toHaveAttribute('aria-pressed', 'true')
     await userEvent.click(mine)
@@ -251,8 +367,12 @@ describe('Feed', () => {
   it('offers exactly the six reactions', async () => {
     renderFeed()
     await screen.findByText('Ran five kilometres before work')
-    const group = screen.getAllByRole('group', { name: 'Reactions' })[0]
-    if (!group) throw new Error('no reactions group')
+    await userEvent.click(
+      within(cardOf('Ran five kilometres before work')).getByRole('button', {
+        name: /Reactions, 2 so far/,
+      }),
+    )
+    const group = await screen.findByRole('group', { name: 'Reactions' })
     expect(within(group).getAllByRole('button')).toHaveLength(REACTION_EMOJIS.length)
   })
 
@@ -260,9 +380,10 @@ describe('Feed', () => {
     renderFeed(fakeFeedService({ pages: [[ALICE_POST]], comments: [BOB_COMMENT] }), {
       access: ADMIN,
     })
-    const button = await screen.findByRole('button', { name: 'Fire reaction, 2' })
-    expect(button).toBeDisabled()
-    await userEvent.click(screen.getByRole('button', { name: 'Comments (1)' }))
+    await userEvent.click(await screen.findByRole('button', { name: /Reactions, 2 so far/ }))
+    expect(await screen.findByRole('button', { name: 'Fire reaction, 2' })).toBeDisabled()
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(screen.getByRole('button', { name: 'Comments, 1' }))
     expect(await screen.findByText('Great work')).toBeInTheDocument()
     expect(screen.queryByLabelText('Add a comment')).not.toBeInTheDocument()
   })
@@ -284,22 +405,28 @@ describe('Feed', () => {
     expect(screen.getAllByText('Ran five kilometres before work')).toHaveLength(1)
   })
 
-  it('offers delete only on your own post, and asks first', async () => {
+  it('offers delete only on your own post, inside its sheet, and asks first', async () => {
     const { service } = renderFeed()
     await screen.findByText('Slept eight hours')
-    const mine = screen.getByText('Slept eight hours').closest('li')
-    if (!mine) throw new Error('post not found')
-    expect(within(mine).getByRole('button', { name: 'Delete post' })).toBeInTheDocument()
+    // Someone else's post: no delete in its sheet.
+    await userEvent.click(
+      within(cardOf('Ran five kilometres before work')).getByRole('button', {
+        name: 'Comments, 1',
+      }),
+    )
+    await screen.findByRole('dialog')
+    expect(screen.queryByRole('button', { name: 'Delete post' })).not.toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
-    const others = screen.getByText('Ran five kilometres before work').closest('li')
-    if (!others) throw new Error('post not found')
-    expect(within(others).queryByRole('button', { name: 'Delete post' })).not.toBeInTheDocument()
-
-    await userEvent.click(within(mine).getByRole('button', { name: 'Delete post' }))
-    expect(within(mine).getByText('Delete this post?')).toBeInTheDocument()
+    await userEvent.click(
+      within(cardOf('Slept eight hours')).getByRole('button', { name: 'Comments, 0' }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete post' }))
+    expect(screen.getByText('Delete this post?')).toBeInTheDocument()
     expect(service.deletePost).not.toHaveBeenCalled()
 
-    await userEvent.click(within(mine).getByRole('button', { name: 'Cancel' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(service.deletePost).not.toHaveBeenCalled()
   })
 
@@ -311,6 +438,7 @@ describe('Feed', () => {
     }
     const service = fakeFeedService({ pages: [[own]] })
     renderFeed(service)
+    await userEvent.click(await screen.findByRole('button', { name: 'Comments, 0' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Delete post' }))
     await userEvent.click(screen.getByRole('button', { name: 'Confirm delete' }))
     await waitFor(() =>
@@ -319,13 +447,14 @@ describe('Feed', () => {
         photoPath: 'test-user/p.jpg',
       }),
     )
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
-  it('reads the comments only when they are opened, and lists them', async () => {
+  it('reads the comments only when the post is opened, and lists them', async () => {
     const { service } = renderFeed()
     await screen.findByText('Ran five kilometres before work')
     expect(service.listComments).not.toHaveBeenCalled()
-    await userEvent.click(screen.getAllByRole('button', { name: 'Comments (1)' })[0]!)
+    await userEvent.click(screen.getAllByRole('button', { name: 'Comments, 1' })[0]!)
     expect(await screen.findByText('Great work')).toBeInTheDocument()
     expect(screen.getByText('Bob')).toBeInTheDocument()
     expect(service.listComments).toHaveBeenCalledWith({ postId: 'post-1' })
@@ -333,25 +462,24 @@ describe('Feed', () => {
 
   it('refuses an empty comment and one over 500 characters, without calling the service', async () => {
     const { service } = renderFeed()
-    await userEvent.click((await screen.findAllByRole('button', { name: 'Comments (1)' }))[0]!)
-    const input = await screen.findAllByLabelText('Add a comment')
-    const box = input[0]!
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Comments, 1' }))[0]!)
+    const box = await screen.findByLabelText('Add a comment')
     await userEvent.type(box, '   ')
-    await userEvent.click(screen.getAllByRole('button', { name: 'Comment' })[0]!)
+    await userEvent.click(screen.getByRole('button', { name: 'Comment' }))
     expect(await screen.findByText('Write a comment first.')).toBeInTheDocument()
 
     fireEvent.change(box, { target: { value: 'a'.repeat(501) } })
-    await userEvent.click(screen.getAllByRole('button', { name: 'Comment' })[0]!)
+    await userEvent.click(screen.getByRole('button', { name: 'Comment' }))
     expect(await screen.findByText('Use 500 characters or fewer.')).toBeInTheDocument()
     expect(service.addComment).not.toHaveBeenCalled()
   })
 
   it('posts a valid comment on the right post', async () => {
     const { service } = renderFeed()
-    await userEvent.click((await screen.findAllByRole('button', { name: 'Comments (1)' }))[0]!)
-    const box = (await screen.findAllByLabelText('Add a comment'))[0]!
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Comments, 1' }))[0]!)
+    const box = await screen.findByLabelText('Add a comment')
     await userEvent.type(box, '  Keep going  ')
-    await userEvent.click(screen.getAllByRole('button', { name: 'Comment' })[0]!)
+    await userEvent.click(screen.getByRole('button', { name: 'Comment' }))
     await waitFor(() =>
       expect(service.addComment).toHaveBeenCalledWith({
         userId: TEST_USER.id,
@@ -367,6 +495,7 @@ describe('Feed', () => {
       new AppError('network', { cause: new Error('socket hang up at 10.0.0.1') }),
     )
     renderFeed(service)
+    await userEvent.click(await screen.findByRole('button', { name: /Reactions, 2 so far/ }))
     await userEvent.click(await screen.findByRole('button', { name: 'Fire reaction, 2' }))
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent("We couldn't reach the server")
@@ -377,13 +506,18 @@ describe('Feed', () => {
     const service = fakeFeedService({ pages: [[ALICE_POST, MY_POST]] })
     service.setReaction.mockRejectedValueOnce(new AppError('network'))
     renderFeed(service)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Reactions, 2 so far. Choose a reaction' }),
+    )
     await userEvent.click(await screen.findByRole('button', { name: 'Fire reaction, 2' }))
     expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't reach the server")
+    await userEvent.keyboard('{Escape}')
 
-    const mine = screen.getByText('Slept eight hours').closest('li')
-    if (!mine) throw new Error('post not found')
-    await userEvent.click(within(mine).getByRole('button', { name: 'Delete post' }))
-    await userEvent.click(within(mine).getByRole('button', { name: 'Confirm delete' }))
+    await userEvent.click(
+      within(cardOf('Slept eight hours')).getByRole('button', { name: 'Comments, 0' }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete post' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete' }))
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
   })
 

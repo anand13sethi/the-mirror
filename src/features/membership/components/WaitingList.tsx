@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import type { WaitingAccount } from '../types'
+import { ListHeading } from './ListHeading'
 
 /** Local date and time, e.g. "15 Dec, 6:40 PM". Invalid input shows nothing rather than a bad date. */
 function formatSignup(iso: string): string {
@@ -19,7 +20,7 @@ type WaitingListProps = {
   accounts: WaitingAccount[]
   /** A member may propose someone who has no open proposal yet. */
   canPropose: boolean
-  /** The Ghost may admit directly. */
+  /** The admin may admit directly. */
   canAdmit: boolean
   busy: boolean
   onPropose: (candidateId: string) => void
@@ -37,20 +38,18 @@ export function WaitingList({
   const headingId = useId()
   return (
     <section aria-labelledby={headingId}>
-      <h3 id={headingId} className="mb-2 text-[13px]">
-        Waiting for approval
-      </h3>
+      <ListHeading id={headingId}>Waiting for approval</ListHeading>
       {accounts.length === 0 ? (
         <p className="subtitle">No one is waiting.</p>
       ) : (
-        <ul className="grid gap-2">
+        <ul className="divide-y divide-border">
           {accounts.map((account) => (
-            <li key={account.id} className="flex items-center justify-between gap-3">
+            <li key={account.id} className="flex items-center justify-between gap-3 py-3">
               <span className="min-w-0">
-                <span className="block truncate text-[14px] font-semibold">
+                <span className="block truncate text-[15px] font-semibold">
                   {account.displayName}
                 </span>
-                <time className="subtitle block text-[12px]" dateTime={account.signedUpAt}>
+                <time className="subtitle block text-[13px]" dateTime={account.signedUpAt}>
                   Signed up {formatSignup(account.signedUpAt)}
                 </time>
               </span>

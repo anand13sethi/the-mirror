@@ -1,161 +1,147 @@
 # Design system
 
-> Docs index: [README](../README.md#docs-index). Related: [visual-review](visual-review.md), [product-notes](product-notes.md), [decisions](decisions.md#d-12-light-theme-only).
+> Docs index: [README](../README.md#docs-index). Related: [visual-review](visual-review.md), [product-notes](product-notes.md), [decisions](decisions.md#d-39-the-paper-and-ink-redesign).
 
-The look of The Mirror comes from the anonymized wireframe, [wireframes/the-mirror-wireframes.html](wireframes/the-mirror-wireframes.html). Every token below was copied from that file's CSS. When the app and the wireframe disagree, the wireframe wins; compare them with the screenshot tooling in [visual-review.md](visual-review.md).
+The Mirror looks like a quiet, editorial paper: warm off-white surfaces, ink-dark moments, a serif for the words that matter and a sans for everything you operate. It is mobile-first and light only. The aim is premium through restraint: whitespace, tonal changes, type and soft shadows instead of borders, gradients, rings or confetti. The first design (an indigo, dashboard-style wireframe in [wireframes/](wireframes/)) is superseded; see [D-39](decisions.md#d-39-the-paper-and-ink-redesign).
 
-Stack: Tailwind CSS v4 (`@tailwindcss/vite`, no `tailwind.config`), shadcn/ui components (Radix flavour, hand-restyled), `class-variance-authority`, `lucide-react` icons, `sonner` toasts, Inter Variable self-hosted via `@fontsource-variable/inter`.
+Stack: Tailwind CSS v4 (`@tailwindcss/vite`, no `tailwind.config`), shadcn-style components on `radix-ui`, `class-variance-authority`, `lucide-react` icons, `sonner` toasts, Inter Variable (`@fontsource-variable/inter`) and Newsreader Variable (`@fontsource-variable/newsreader`), both self-hosted.
 
-All tokens live in [`src/styles/globals.css`](../src/styles/globals.css). Components use the token utilities (`bg-card`, `text-muted-foreground`, `shadow-card`, ...) and avoid raw hex values.
+All tokens live in [`src/styles/globals.css`](../src/styles/globals.css). Components use the token utilities (`bg-card`, `text-muted-foreground`, `bg-ink`, `shadow-card`, ...) and avoid raw hex values.
 
 ## Colour tokens
 
-| Wireframe             | CSS variable                                   | Value                 | Used for                                                                                                     |
-| --------------------- | ---------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `--bg`                | `--background`                                 | `#f4f5f7`             | Page background                                                                                              |
-| `--surface`           | `--card`, `--popover`                          | `#ffffff`             | Cards, popovers, secondary buttons                                                                           |
-| `--surface2`          | `--muted`, `--secondary`                       | `#f0f1f3`             | Subtle fills                                                                                                 |
-| `--ink`               | `--foreground`                                 | `#17191f`             | Text, toast background                                                                                       |
-| `--muted`             | `--muted-foreground`                           | `#777d89`             | Secondary text, eyebrow, subtitle                                                                            |
-| `--line`              | `--border`, `--input`                          | `#e4e6ea`             | Borders, dividers, skeleton                                                                                  |
-| `--accent`            | `--primary`, `--ring`                          | `#5b63e6`             | Primary button, focus ring                                                                                   |
-| `--accent2`           | `--accent`                                     | `#e9eaff`             | Tag background, empty-state icon                                                                             |
-| (`.tag` colour)       | `--accent-foreground`                          | `#5459c2`             | Text on `--accent` (4.93:1, AA)                                                                              |
-| `--danger`            | `--destructive`                                | `#bd4545`             | Destructive button, errors                                                                                   |
-| `--good`              | `--success`                                    | `#16845b`             | Success pill text                                                                                            |
-| `.pill.green`         | `--success-soft`                               | `#e6f5ee`             | Success pill background                                                                                      |
-| `--warn`              | `--warning`                                    | `#a56818`             | Warning pill text                                                                                            |
-| `.pill.amber`         | `--warning-soft`                               | `#fff2df`             | Warning pill background                                                                                      |
-| (derived, see below)  | `--destructive-soft`                           | `#fbeaea`             | Destructive pill / error icon background                                                                     |
-| `.pill`               | `--pill`, `--pill-foreground`                  | `#f1f2f5` / `#676d78` | Neutral pill                                                                                                 |
-| `.notice`             | `--notice`, `--notice-foreground`              | `#f1f2ff` / `#5359b7` | Soft indigo callout                                                                                          |
-| `.sidebar`            | `--sidebar`                                    | `#111318`             | Navigation sidebar background                                                                                |
-| `.nav button`         | `--sidebar-foreground`                         | `#aeb2be`             | Sidebar text                                                                                                 |
-| `.nav .active/:hover` | `--sidebar-accent` (+ `-foreground` `#ffffff`) | `#262936`             | Sidebar active / hover item                                                                                  |
-| `.sidebar-bottom`     | `--sidebar-border`                             | `#2c303b`             | Sidebar divider                                                                                              |
-| `.brand small`        | `--sidebar-muted-foreground`                   | `#9297a5`             | Sidebar secondary text                                                                                       |
-| `.sidebar-bottom`     | `--sidebar-footer-foreground`                  | `#9ca1ae`             | Sidebar footer text                                                                                          |
-| `.ghostlabel`         | `--sidebar-label-foreground`                   | `#9b9eaa`             | Sidebar small uppercase label                                                                                |
-| (focus ring)          | `--sidebar-ring`                               | `#a9adff`             | Focus ring on the dark sidebar (the brand mark's outline colour; the default indigo is too dim on `#111318`) |
+The palette is the owner's brief. Two text tones are darker than the brief so small text reaches WCAG AA (checked with a script, not by eye).
 
-`--destructive-soft` is the one value not in the wireframe (it has no red pill); it is a pale tint of `--destructive`. For text and border contrast on white, six tokens were darkened after the wireframe copy: `--muted-foreground` is `#686e79`, `--input` `#8f949f`, `--success` `#11734e`, `--warning` `#8a570f`, `--destructive` `#a83838` and `--accent-foreground` `#5459c2`. The table above still shows the wireframe values for those six; `globals.css` is the source of truth. Soft backgrounds are unchanged, and the theme is light only. Touch targets have a 44px minimum height (`min-h-11`): every `Button` size, the `icon` size, the bottom-nav links and the check-in workout options. Avatar palette (background / initials): indigo `#dcdcff` / `#454bc0`, peach `#f7e7d8` / `#94613a`, green `#e4f0e9` / `#38785a`, purple `#eee5f6` / `#78549a` (`--avatar-*`, `bg-avatar-indigo text-avatar-indigo-foreground`, ...).
+| Name          | Variable                                    | Value                       | Used for                                                                                                                                          |
+| ------------- | ------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Paper         | `--paper`, `--background`                   | `#f7f7f2`                   | Page background                                                                                                                                   |
+| Outer         | `--outer`                                   | `#dfe1dc`                   | Desktop backdrop behind the page                                                                                                                  |
+| Surface       | `--surface`, `--card`, `--popover`          | `#fcfcf8`                   | Cards, sheets, popovers, inputs                                                                                                                   |
+| Soft          | `--soft`, `--muted`, `--secondary`          | `#e9ebe3`                   | Tonal panels, secondary buttons, pills, media placeholders                                                                                        |
+| Ink           | `--ink`, `--foreground`, `--primary`        | `#252a27`                   | Text, primary button, sidebar, pill navigation, check-in surface                                                                                  |
+| Divider       | `--divider`, `--border`                     | `#d2d6cd`                   | Hairlines, only where they help                                                                                                                   |
+| Moss          | `--moss`                                    | `#687560`                   | Progress dots, success, the quiet accent                                                                                                          |
+| Clay          | `--clay`, `--clay-text` (`#8a5646` as text) | `#9c6555`                   | Warm accent and the notification dot                                                                                                              |
+| Blue          | `--blue`, `--ring`                          | `#596781`                   | Focus ring, notice callouts                                                                                                                       |
+| Brass         | `--brass`                                   | `#c8ab76`                   | Very sparingly, and only on ink (tonight's label, the dot on a notice)                                                                            |
+| Muted text    | `--muted-foreground`                        | `#5f665f` (brief `#747b75`) | Secondary text: 5.5:1 on paper, 4.9:1 on surface and soft. The brief's `#747b75` is kept as `--muted-soft`, for decoration (dots, hairlines) only |
+| Field outline | `--input`                                   | `#80877c`                   | Form fields need 3:1 (WCAG 1.4.11), unlike dividers                                                                                               |
 
-## Type scale
+Status tones (`--success`, `--warning`, `--destructive` and their `-soft` backgrounds) are muted to fit the palette and all pass AA as text. Meaning is always in the words as well as the colour (for example "Target met" and "2 to go", "Complete" and "Incomplete"); there is no red-and-green anywhere, and the private body trends use no good-or-bad colour at all. Avatars use four tones (`moss`, `clay`, `blue`, `brass`), picked from the name by `getAvatarTone` in `src/lib/avatar.ts`.
 
-Font: Inter Variable (falls back to the wireframe's system stack). Base is 15px / 1.45.
+The dark surfaces (sidebar, pill navigation, the check-in card) share the ink and have their own `--sidebar-*` text tones. Once today's check-in is saved the card turns `--checkin-done` (a deep moss), quietly.
 
-| Element     | Size                        | Weight | Tracking  | Notes                      |
-| ----------- | --------------------------- | ------ | --------- | -------------------------- |
-| `h1`        | 25px, 30px from `sm` upward | 700    | `-0.04em` | Margin 5px 0               |
-| `h2`        | 18px                        | 700    | `-0.02em` | Margin-bottom 14px         |
-| `h3`        | 15px                        | 700    |           | Margin-bottom 7px          |
-| body        | 15px                        | 400    |           |                            |
-| `.eyebrow`  | 10px, uppercase             | 800    | `0.12em`  | Muted. Tailwind `@utility` |
-| `.subtitle` | 13px                        | 400    |           | Muted. Tailwind `@utility` |
-| stat value  | 27px (23px on phones)       | 800    | `-0.05em` | Not a component yet        |
+## Type
 
-Headings are styled by element in `@layer base`, so a plain `<h1>` is already correct. Use `eyebrow` and `subtitle` as class names.
+Body is Inter at 15px/1.5. Newsreader (`font-display`) carries the greeting, page titles, `h2`, big numbers on Progress and the post quote. Headings are styled by element in `@layer base`, so a plain `<h1>` is already right.
 
-## Breakpoints, radii, shadows
+| Element     | Size                     | Weight | Tracking   | Notes                        |
+| ----------- | ------------------------ | ------ | ---------- | ---------------------------- |
+| `h1`        | `clamp(30px, 6vw, 42px)` | 500    | `-0.025em` | Serif                        |
+| `h2`        | 22px                     | 500    | `-0.015em` | Serif                        |
+| `h3`        | 15px                     | 600    |            | Sans                         |
+| body        | 15px                     | 400    |            | 14 to 16px in components     |
+| `.subtitle` | 14px                     | 400    |            | Muted. A Tailwind `@utility` |
+| `.eyebrow`  | 11px, uppercase          | 600    | `0.1em`    | Muted. Used sparingly        |
 
-Breakpoints. The wireframe is desktop-first (`max-width: 900px` / `640px`); Tailwind is mobile-first (`min-width`), so each threshold is one pixel higher. Only two exist; Tailwind's defaults (`lg`, `xl`, `2xl`) are removed on purpose.
+Nothing important is below 11px; metadata is 12 to 13px. Text sizes are fixed pixels, so the layout is built to survive browser page zoom (reflow), not a font-size-only setting; cards use `min-height`, never a fixed height, so large text grows them instead of clipping.
 
-| Name | Min width | Wireframe equivalent | Layout                        |
-| ---- | --------- | -------------------- | ----------------------------- |
-| base | 0         | `max-width: 640px`   | Phone: bottom nav, no sidebar |
-| `sm` | 641px     | above 640px          | Tablet: sidebar visible       |
-| `md` | 901px     | above 900px          | Desktop: full grids           |
+## Breakpoints, radii, shadows, motion
 
-Radii (`--radius` is the control radius): `rounded-sm` 7px (tag), `rounded-md` 10px (inputs), `rounded-lg` 12px (buttons, notice), `rounded-xl` 18px (cards; 15px on phones), `rounded-2xl` 22px (modals), `rounded-full` (pills, avatars).
+Tailwind is mobile-first. Only two breakpoints exist (the defaults `lg`, `xl` and `2xl` are removed on purpose):
 
-Shadows: `shadow-card` `0 2px 8px rgba(20,24,40,.025)`, `shadow-modal` `0 14px 40px rgba(20,24,40,.09)`, `shadow-primary` (primary button's indigo glow) `0 5px 14px rgba(91,99,230,.2)`.
+| Name | Min width | Layout                                                                           |
+| ---- | --------- | -------------------------------------------------------------------------------- |
+| base | 0         | Phone: compact header, floating pill navigation, one column                      |
+| `sm` | 641px     | Tablet: no sidebar, pill navigation stays, two columns where they read well      |
+| `md` | 901px     | Desktop: dark 220px sidebar, content up to 1120px, the pill navigation is hidden |
+
+Radii: `rounded-sm` 8px, `md` 12px, `lg` 14px (controls), `xl` 20px, `2xl` 28px, `rounded-card` `24px 24px 24px 10px` (the signature surface: one tighter corner), `rounded-pill` (fully round). Shadows are soft: `shadow-card`, `shadow-float` (the pill navigation), `shadow-modal` (sheets and the viewer).
+
+Motion is 150 to 220ms, on colour and opacity (sheets also rise 14px). Nothing loops, counts up, pulses or celebrates. `prefers-reduced-motion: reduce` turns every animation and transition off globally.
 
 ## Layout tokens and z-index scale
 
-Plain CSS variables in `:root` (`globals.css`), used with arbitrary-value utilities such as `max-w-(--content-max-width)` and `z-(--z-topbar)`.
+| Variable                | Value                                        | Used for                            |
+| ----------------------- | -------------------------------------------- | ----------------------------------- |
+| `--content-max-width`   | `1120px`                                     | Page content cap (`PageContainer`)  |
+| `--gutter`              | `20px`, `clamp(28px, 4.5vw, 52px)` from `sm` | Side padding of the page and header |
+| `--sidebar-width`       | `220px`                                      | Sidebar from `md`                   |
+| `--topbar-height`       | `64px`                                       | Compact header                      |
+| `--pill-nav-*`          | `318px` wide, `52px` high, `10px` gap        | The floating pill navigation        |
+| `--toast-offset-bottom` | pill + gap + safe area, `24px` from `md`     | Toasts sit above the pill           |
 
-| Variable                 | Value                                | Used for                                                       |
-| ------------------------ | ------------------------------------ | -------------------------------------------------------------- |
-| `--content-max-width`    | `1120px`                             | Page content width cap (`PageContainer`)                       |
-| `--sidebar-width`        | `250px`                              | Sidebar from `md` (901px) up                                   |
-| `--sidebar-width-sm`     | `205px`                              | Sidebar between `sm` and `md` (641-900px); hidden below `sm`   |
-| `--topbar-height`        | `76px`                               | Topbar from `sm` up                                            |
-| `--topbar-height-mobile` | `62px`                               | Topbar on phones                                               |
-| `--toast-offset-bottom`  | `64px` + safe area, `24px` from `sm` | Toast gap from the bottom edge, clearing `BottomNav` on phones |
+| z-index          | Value | Layer                    |
+| ---------------- | ----- | ------------------------ |
+| `--z-topbar`     | 5     | Sticky header            |
+| `--z-mobile-nav` | 10    | Pill navigation          |
+| `--z-modal`      | 20    | Sheets, popovers, viewer |
+| `--z-toast`      | 30    | Toasts, skip link        |
 
-| z-index          | Value | Layer                         |
-| ---------------- | ----- | ----------------------------- |
-| `--z-topbar`     | 5     | Sticky topbar                 |
-| `--z-mobile-nav` | 10    | Phone bottom navigation       |
-| `--z-modal`      | 20    | Modals and dialogs (none yet) |
-| `--z-toast`      | 30    | Toasts, skip link             |
-
-Our own code sets no z-index outside this scale; a new layer gets a new step in it. The one third-party exception is sonner, whose stylesheet hardcodes `z-index: 999999999` on the toaster and has no prop for it. `Toaster` overrides that with an inline `zIndex: var(--z-toast)` style, so toasts sit on the scale too (the per-toast stacking values sonner sets inside the toaster are local to it). Radix portals (future dialogs and menus) must use `--z-modal` the same way.
-
-The shell uses `100dvh` (`min-h-dvh`, `h-dvh`) so mobile browser toolbars don't cut it off, and the bottom nav adds `env(safe-area-inset-bottom)` (the viewport meta has `viewport-fit=cover`).
+Our code sets no z-index outside this scale. The shell uses `100dvh`, and the pill navigation and sheets add `env(safe-area-inset-bottom)` (the viewport meta has `viewport-fit=cover`).
 
 ## Components
 
-In `src/components/ui/` (shadcn-style, restyled to the wireframe):
+In `src/components/ui/` (shadcn-style, hand-restyled):
 
-| Component  | Variants / parts                                                                                                                                                                                                                                   |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Button`   | `variant`: `default` (glow), `secondary` (white + border), `ghost`, `destructive`. `size`: `default`, `sm`, `icon`. `asChild` renders a link with button styles.                                                                                   |
-| `Card`     | `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`                                                                                                                                                                  |
-| `Badge`    | `variant`: `neutral`, `success`, `warning`, `destructive` (pills) and `tag` (uppercase indigo label)                                                                                                                                               |
-| `Avatar`   | `name` (initials, label, colour), optional `src`, `tone`, `size`: `default` (34px), `lg` (58px). Colour is chosen from `name` by `getAvatarTone` in `src/lib/avatar.ts`.                                                                           |
-| `Notice`   | Soft indigo callout, `role="note"`                                                                                                                                                                                                                 |
-| `Input`    | Wireframe `.formrow` field: white, 1px border, 10px radius (`rounded-md`, the "inputs" radius token), 11px padding. 16px text on phones so iOS doesn't zoom on focus, 15px from `sm`. Indigo border and outline on focus, red when `aria-invalid`. |
-| `Label`    | 12px bold, sits above the field (the wireframe's `.formrow label`)                                                                                                                                                                                 |
-| `Skeleton` | Pulsing placeholder (animation off with reduced motion)                                                                                                                                                                                            |
-| `Toaster`  | sonner, dark pill at the bottom centre, lifted above the phone `BottomNav` by `--toast-offset-bottom` (24px from `sm` up). Mounted once in `App`.                                                                                                  |
+| Component                    | Notes                                                                                                                                                                                                      |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`                     | `variant`: `default` (ink), `secondary` (soft), `ghost`, `destructive`, `inverse` (paper on a dark surface). `size`: `default` (44px), `sm`, `icon`. All are at least 44px tall. `asChild` renders a link. |
+| `Card`                       | A `surface` (soft shadow, no border); `variant="soft"` is a tonal panel instead                                                                                                                            |
+| `Badge`                      | `neutral`, `success`, `warning`, `destructive` pills and `tag`. Meaning is in the words                                                                                                                    |
+| `Avatar`                     | Initials in one of four tones, `name`, optional `src`, `size`                                                                                                                                              |
+| `Notice`                     | Quiet blue-grey callout, `role="note"`                                                                                                                                                                     |
+| `Input`, `Textarea`, `Label` | 1px field outline at 3:1, 16px text on phones so iOS does not zoom, blue focus ring                                                                                                                        |
+| `Sheet`                      | A Radix dialog: a bottom sheet on phones, a centred panel (540 or 680px) from `sm` up. Traps focus, closes on Escape and outside tap, locks scroll, **returns focus to what opened it**                    |
+| `Popover`                    | The reaction picker. Radix gives it focus handling for free                                                                                                                                                |
+| `Skeleton`, `Toaster`        | Skeleton stops pulsing with reduced motion. Toasts are small and calm, above the pill                                                                                                                      |
 
-In `src/components/common/`: `LoadingState` (skeleton lines, `role="status"`, screen-reader label), `EmptyState` (icon, title, description, action slot), `ErrorState` (`role="alert"`, optional retry button), `FormField` (label + `Input` + hint + error, wires `htmlFor`, `aria-invalid` and `aria-describedby`), `FormAlert` (`role="alert"` form-level error), `SubmitButton` (disabled with a spinner and a pending label), `FullPageLoading`, `OfflineBanner` (a `role="status"` strip driven by `useOnlineStatus` in `src/hooks/`; rendered by `AppShell` and `CenteredPage`, takes no space while online).
+`Sheet` and the fullscreen photo viewer open from ordinary buttons rather than a Radix `Trigger`, and Radix only returns focus to a trigger. [`use-return-focus.ts`](../src/components/ui/use-return-focus.ts) remembers the opener (falling back to the last thing pressed, because Safari does not focus a button on click) and focuses it again on close.
 
-`src/routes/design.tsx` is a preview of all of the above at `/design`. It is registered only when `import.meta.env.DEV` is true, so it is not in production builds. Forms are built with react-hook-form and zod; see [auth.md](auth.md).
+In `src/components/common/`: `LoadingState`, `EmptyState`, `ErrorState` (`role="alert"`, optional retry), `FormField`, `FormAlert`, `SubmitButton`, `FullPageLoading`, `OfflineBanner`.
 
-Layout (`src/components/layout/`, `src/components/navigation/`): `AppShell` (sidebar, topbar, `<main id="main">`, skip link, focus moves to the page heading after navigation), `Sidebar`, `Topbar` (breadcrumb comes from the route's `handle.title`), `BottomNav`, `PageHeader` (eyebrow, title, subtitle, actions slot), `PageContainer`, `CenteredPage` / `AuthLayout` (pages outside the shell), `BrandMark`. Navigation items live only in `nav-items.ts`. Pages are lazy modules in `src/routes/`; the route tree and route metadata (`handle: { title }`) are in `src/app/router.tsx`.
+Shell (`src/components/layout/`, `src/components/navigation/`): `AppShell` (skip link, `<main id="main">`, focus moves to the new page's heading after navigation), `Topbar` (logo and wordmark on the left, the bell and the profile avatar on the right; on desktop the sidebar carries the brand), `Sidebar`, `BottomNav` (the floating pill), `PageHeader`, `PageContainer`, `CenteredPage`, `BrandMark`. Navigation lives only in `nav-items.ts`: Home, Progress, Update, Profile, **all equal**: Update is an ordinary item, not a call to action. The active item is marked by colour, a tiny dot and `aria-current="page"`; every icon has an accessible name; every target is at least 44px.
 
-The secondary button is white with a border (the wireframe's `.btn.secondary`), while shadcn's `--secondary` token is the grey fill. We kept both: `Button variant="secondary"` does not use `bg-secondary`. When pasting shadcn code that says `bg-secondary`, decide which one is meant.
+`src/routes/design.tsx` is a preview of the primitives at `/design`, registered only when `import.meta.env.DEV` is true.
+
+## The screens
+
+- **Home**: a quiet header; the greeting beside tonight's check-in; the week's progress beside the condensed leaderboard on one surface; a line about the circle only when something needs the viewer; then the feed, which carries the most visual weight.
+- **Feed posts**: every post has the same outer size (a minimum height, so large text grows it). A photo post is a portrait-friendly crop with the text, reactions, comments and audience in a lower overlay and a visible "Tap to view"; tapping the photo opens the original fullscreen (scroll lock, Escape, outside tap or close button, focus restored). A text-only post is a soft colour field with the text set large as a quote, so it never looks like a missing photo. Reactions open in a popover; comments, ratings and delete open in a sheet. Every post has a quiet audience line.
+- **Progress**: "Progress without the spreadsheet." This week so far, then the private body check-in and trends, then the check-in history. Body numbers are private to the person and never in any ranking.
+- **Update**: "Leave a little evidence." Three modes as pills (Update, Showing Off, Metrics), a live preview beside the form on desktop and below it on phones. A photo is optional everywhere except Showing Off.
+- **Profile**: kept simple on purpose: who you are, "Invite someone good.", and the account (status and sign-out). Notification settings are behind the bell. No roast, visibility or body-metric panels.
 
 ## Brand assets
 
-`public/logo.svg` is the wireframe's brand mark: an outlined rounded square with an "M". It is transparent with light strokes (`#a9adff`, `#c4c7ff`), so it is meant for dark backgrounds. `BrandMark` always draws it on the sidebar colour, so it works on light pages too. The install icons (`pwa-*.png`, maskable and Apple variants, `favicon.ico`) are generated from `public/pwa-icon.svg`; see [pwa.md](pwa.md). `public/favicon.svg` is the same mark on a `#111318` fill so it stays visible on light browser tabs.
+The mark is "reflection": two balanced mirrored arcs and a thin central line, round caps, no enclosing circle, no gradient. `BrandMark` (`src/components/layout/BrandMark.tsx`) draws it in `currentColor`, so it works dark on paper, pale on the sidebar, at 24 to 28px. The install icons (`pwa-*.png`, maskable and Apple variants, `favicon.ico`) are generated from `public/pwa-icon.svg`; see [pwa.md](pwa.md). `public/favicon.svg` is the mark on the ink.
 
 ## Voice and copy
 
-Dry, self-deprecating, never mean. The app teases; it doesn't shame. Examples from the wireframe:
+Dry, self-deprecating, never mean. The app teases behaviour, excuses and inconsistency, and never bodies, health conditions, appearance or missing body data. Examples: "A little progress beats another elaborate excuse.", "Close the loop.", "Invite someone good.", "Saved. One less thing to negotiate with yourself.". Toasts are short and calm ("Logged for Tuesday."): no confetti, no streak animation. Errors and empty states can joke, but must still say what happened and what to do next.
 
-- "A little progress beats another elaborate excuse."
-- "Leg day done. Stairs are now an optional extreme sport."
-- "You are all caught up. Suspicious."
-- "Reaction added. Your standards remain low."
-- "Missing data is shown as missing, never silently treated as zero." (plain wording wins when the user needs facts)
+## Accessibility checklist for new UI
 
-Errors and empty states can joke, but must still say what happened and what to do next.
+- Interactive things are real `button`s and `a`s, at least 44px tall (`min-h-11`), with an accessible name when they hold only an icon (decorative icons are `aria-hidden`).
+- Meaning is never colour alone. Progress values are readable by a screen reader as a sentence ("Sleep: 5 of 7 nights with 7 hours of sleep or more. 2 to go.").
+- Small text uses `--muted-foreground`, never `--muted-soft`. Brass only on ink.
+- Anything that opens over the page is a `Sheet`, `Popover` or the media viewer, so it gets focus trap, Escape and focus return. Do not expand content inline in the feed: cards keep their size.
+- Nothing animates for longer than 220ms or loops.
 
 ## Light only, and adding dark mode later
 
-Only light is defined. There is no theme provider or toggle. To add dark mode later: add a `.dark { ... }` block in `globals.css` that overrides the variables in `:root`, add `@custom-variant dark (&:is(.dark *));`, and a provider that toggles the `dark` class on `<html>`. Components only use token utilities, so they follow automatically; check the avatar and soft-pill tokens by eye.
+Only light is defined. To add dark mode later: add a `.dark { ... }` block in `globals.css` that overrides the variables in `:root`, add `@custom-variant dark (&:is(.dark *));`, and a provider that toggles the `dark` class on `<html>`. Components only use token utilities, so they follow; check the avatar and soft tones by eye.
 
 ## Adding a shadcn component
 
-The shadcn CLI is not a dependency (it pulls in about 170 packages). Run it on demand, keeping its npm cache inside the repo (`.cache/` is gitignored and ignored by ESLint; `npm_config_cache` makes nested npm processes use it too) so nothing lands in your home directory. Delete `.cache/` when you are done:
+The shadcn CLI is not a dependency (it pulls in about 170 packages). Run it on demand, keeping its npm cache inside the repo (`.cache/` is gitignored and ignored by ESLint) so nothing lands in your home directory. Delete `.cache/` when you are done:
 
 ```sh
 npm_config_cache=./.cache/npm npm exec --yes --cache ./.cache/npm --package=shadcn@4.24.1 -- shadcn add dialog --dry-run   # preview
 npm_config_cache=./.cache/npm npm exec --yes --cache ./.cache/npm --package=shadcn@4.24.1 -- shadcn add dialog
 ```
 
-`components.json` points it at `src/components/ui` and `src/styles/globals.css`. After adding, check:
-
-1. It did not overwrite `globals.css` tokens or the existing components (read the diff).
-2. Replace default shadcn colours and radii with the tokens above (`rounded-xl` for cards, `rounded-lg` for controls, `bg-card`, `border-border`); no raw hex or `neutral-*`/`zinc-*`.
-3. New dependencies are pinned exactly (`.npmrc` has `save-exact`). Animated overlays (dialog, popover) need `tw-animate-css`: install it and add `@import 'tw-animate-css';` below the Tailwind import.
-4. Pasted code may use `lg:`, `xl:` or `2xl:` classes. Those breakpoints are removed here, so such classes silently produce no CSS. Rewrite them with `sm`/`md` semantics.
-5. `npm run lint`, `typecheck`, `test`, and compare against the wireframe with `npm run screenshots`.
-
-The Prettier Tailwind plugin sorts class names (also inside `cn()` and `cva()`); run `npm run format`.
+After adding, check: it did not overwrite `globals.css` tokens or existing components; its colours and radii are replaced with the tokens above (no raw hex, no `neutral-*`); new dependencies are pinned exactly; it does not use `lg:`, `xl:` or `2xl:` (removed here); and the result passes lint, typecheck and tests, and looks right in the preview harness ([visual-review.md](visual-review.md)). The Prettier Tailwind plugin sorts class names; run `npm run format`.
 
 ## Deferred
 

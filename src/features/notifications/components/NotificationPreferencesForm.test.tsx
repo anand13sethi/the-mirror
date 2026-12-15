@@ -96,7 +96,7 @@ describe('NotificationPreferencesForm', () => {
     expect(await activitySwitch()).toBeChecked()
   })
 
-  it('is not shown to the Ghost, who is not a member, and reads nothing', async () => {
+  it('is not shown to the admin, who is not a member, and reads nothing', async () => {
     const service = fakeNotificationService()
     renderForm(service, { access: ADMIN })
     await waitFor(() => expect(screen.queryByRole('switch')).not.toBeInTheDocument())

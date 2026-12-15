@@ -632,6 +632,56 @@ Each item lists options and a recommendation. Nothing here has been changed in t
   **Reference.** `supabase/migrations/20261216130000_web_push.sql`, `supabase/functions/send-push/`,
   `src/features/notifications/push/`, `public/push-sw.js`.
 
+### D-39 The paper-and-ink redesign
+
+- **Context.** The first design was a dashboard-like indigo wireframe. The owner asked for a premium,
+  mobile-first, editorial look and feel: quiet, warm and fluid, with the feed as the visual centre. The
+  full result is in [design.md](design.md).
+- **Decision.**
+  - **Look.** A paper-and-ink palette, Newsreader (serif) for headings, greetings and big numbers and
+    Inter (sans) for controls, a "reflection" logo mark, soft shadows and tonal panels instead of borders,
+    no gradients, rings, count-up or confetti, motion of 150 to 220ms, all of it off with reduced motion.
+  - **Shell.** A dark 220px sidebar from 901px; below that a compact header and a floating dark pill
+    navigation (Home, Progress, Update, Profile). The four items have equal weight: Update is not a
+    button or a call to action.
+  - **Home.** Greeting beside tonight's check-in (a dark soft surface with one button and a form in a
+    sheet), the week's progress beside a condensed leaderboard, a line about the circle only when
+    something needs the viewer, then the feed.
+  - **Feed.** Every post has the same outer size. A photo is a portrait-friendly crop that opens fullscreen
+    on tap; a text-only post is a large quote on a colour field. Reactions open in a popover and comments,
+    peer ratings and delete open in a sheet, so cards never expand. Every post carries a quiet audience line.
+  - **Pages.** Progress, Update (Update, Showing Off and Metrics as pills, with a live preview) and Profile
+    (identity, invite, account) were rebuilt as the brief describes.
+- **Judgement calls** (the owner can reverse each one).
+  - **Body metrics are private, and the database now says so.** The old weekly report showed every
+    member's weight, waist and body-fat changes to the group. The new design never shows them, and the
+    database function `weekly_report_body` now returns only the caller's own row (migration
+    `20261216140000_weekly_body_own_only.sql`). The leaderboard ranks consistency only.
+  - **Muted text and clay text are darker than the brief** (`#5f665f` instead of `#747b75`; clay as text
+    `#8a5646`), because the brief's tones fail WCAG AA at small sizes. The brief's tones remain for
+    decoration.
+  - **Brass appears only on ink.**
+  - **Notification settings moved behind the bell,** and the circle (people at the door, votes) moved from
+    a Home card to a notice and a sheet, so Profile can stay simple. Nothing was removed from the product.
+  - **"Yesterday is still waiting" reads "Yesterday was not logged. Today still counts."** because the
+    database accepts a check-in for today only, so yesterday cannot be filled in later.
+  - **There is no username and no photo upload for the profile photo,** because the database has neither;
+    the profile shows initials and the name. An audience selector is not offered either: every post is
+    visible to the whole circle, and the label says so.
+  - **Card heights are minimums.** Posts are the same size at normal text, and grow rather than clip when
+    text is larger.
+  - **A second serif font** adds two Latin files to the precache (see [pwa.md](pwa.md)).
+- **Consequences.**
+  - The owner must run `20261216140000_weekly_body_own_only.sql` on the hosted database.
+  - The roast copy approved earlier (D-36) was not changed. Two groups of lines go further than the new
+    tone rule ("never bodies, appearance or missing body data"): the Monday weigh-in reminders, and a few
+    rating notifications that joke about hair, face or grooming. They are the owner's to rewrite.
+  - Peer ratings of Showing Off posts (including the averages by appearance category) are still visible to
+    the circle. That is a product feature from before the redesign; the owner may want the averages shown
+    to the author only.
+  - A dev-only preview harness (`/preview.html`) now exists for visual review ([visual-review.md](visual-review.md)).
+- **Status.** Built on `feat/redesign`.
+
 ### O-01 Supabase email delivery (SMTP)
 
 The built-in sender delivers only to members of your Supabase organization and allows roughly two

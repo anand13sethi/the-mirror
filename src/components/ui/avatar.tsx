@@ -6,16 +6,22 @@ import { cn } from '@/lib/utils'
 
 // Static class names so Tailwind can see them.
 const toneClasses: Record<AvatarTone, string> = {
-  indigo: 'bg-avatar-indigo text-avatar-indigo-foreground',
-  peach: 'bg-avatar-peach text-avatar-peach-foreground',
-  green: 'bg-avatar-green text-avatar-green-foreground',
-  purple: 'bg-avatar-purple text-avatar-purple-foreground',
+  moss: 'bg-avatar-moss text-avatar-moss-foreground',
+  clay: 'bg-avatar-clay text-avatar-clay-foreground',
+  blue: 'bg-avatar-blue text-avatar-blue-foreground',
+  brass: 'bg-avatar-brass text-avatar-brass-foreground',
 }
 
 const avatarVariants = cva(
-  'relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-extrabold select-none',
+  'relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold select-none',
   {
-    variants: { size: { default: 'size-[34px] text-[12px]', lg: 'size-[58px] text-[18px]' } },
+    variants: {
+      size: {
+        sm: 'size-8 text-[12px]',
+        default: 'size-[38px] text-[13px]',
+        lg: 'size-[72px] font-display text-[24px] font-medium',
+      },
+    },
     defaultVariants: { size: 'default' },
   },
 )

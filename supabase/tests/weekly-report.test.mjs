@@ -179,11 +179,6 @@ describe('who can read the weekly report', () => {
       expect(
         await rowsAs(db, user, 'select week_start::text as week from public.weekly_reports'),
       ).toEqual([{ week: WEEK }])
-      expect(
-        await rowsAs(db, user, 'select display_name from public.weekly_report_body($1::date)', [
-          WEEK,
-        ]),
-      ).toHaveLength(3)
     }
   })
 
@@ -533,24 +528,27 @@ describe('body metrics', () => {
 
   // PGlite hands numeric columns back as strings ("79.00"); PostgREST sends them as JSON numbers.
   const number = (value) => (value === null ? null : Number(value))
-  const bodyRows = async (as = bob) =>
+  // Each person can read only their own body row, so this asks for each of them as themselves.
+  const bodyRowsFor = (as) =>
+    rowsAs(
+      db,
+      as,
+      'select display_name, weight_kg, waist_cm, body_fat_pct, prev_weight_kg, prev_waist_cm, prev_body_fat_pct, weight_change_kg, waist_change_cm, body_fat_change_pct, weight_overall_change_kg, waist_overall_change_cm, body_fat_overall_change_pct from public.weekly_report_body($1::date)',
+      [WEEK],
+    )
+  const bodyRows = async () =>
     Object.fromEntries(
-      (
-        await rowsAs(
-          db,
-          as,
-          'select display_name, weight_kg, waist_cm, body_fat_pct, prev_weight_kg, prev_waist_cm, prev_body_fat_pct, weight_change_kg, waist_change_cm, body_fat_change_pct, weight_overall_change_kg, waist_overall_change_cm, body_fat_overall_change_pct from public.weekly_report_body($1::date)',
-          [WEEK],
-        )
-      ).map((row) => [
-        row.display_name,
-        Object.fromEntries(
-          Object.entries(row).map(([key, value]) => [
-            key,
-            key === 'display_name' ? value : number(value),
-          ]),
-        ),
-      ]),
+      (await Promise.all([alice, bob, cara].map((user) => bodyRowsFor(user))))
+        .flat()
+        .map((row) => [
+          row.display_name,
+          Object.fromEntries(
+            Object.entries(row).map(([key, value]) => [
+              key,
+              key === 'display_name' ? value : number(value),
+            ]),
+          ),
+        ]),
     )
 
   it('gives the weekly change against last Monday and the overall change against the join baseline', async () => {
@@ -606,9 +604,21 @@ describe('body metrics', () => {
     await expect(
       asUser(db, dana, 'select * from public.weekly_report_body($1::date)', [WEEK]),
     ).rejects.toThrow(NOT_MEMBER)
-    expect(Object.keys(await bodyRows(ghost)).sort()).toEqual(['Alice', 'Bob', 'Cara'])
     await publish(WEEK)
     expect(JSON.stringify(await snapshot(WEEK))).not.toMatch(/weight|waist|body_fat/)
+  })
+
+  it('gives each person only their own body row, and the Ghost none', async () => {
+    for (const [user, name] of [
+      [alice, 'Alice'],
+      [bob, 'Bob'],
+      [cara, 'Cara'],
+    ]) {
+      const rows = await bodyRowsFor(user)
+      expect(rows.map((row) => row.display_name)).toEqual([name])
+    }
+    expect(await bodyRowsFor(ghost)).toEqual([])
+    expect(Object.keys(await bodyRows()).sort()).toEqual(['Alice', 'Bob', 'Cara'])
   })
 })
 

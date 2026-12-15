@@ -13,12 +13,24 @@ reactions, comments and own-post delete that go with them. Schema and row level 
   - **Showing Off**: a category (Face & Skin, Hair, Lifestyle & Presentation, Outfit / Wardrobe,
     Grooming / Style), a photo that is required, and an optional caption.
   - Group challenges are not offered.
-- **Feed** (`src/features/feed/`, shown in the Feed card on Home). Posts newest first, 20 per page with
-  a "Load more" button, and an empty state when there are none. Each post shows the author's display
-  name, the time, its category, the text, and the photo.
-  - Six reactions (🔥 💪 👏 😂 💀 🙌), one per emoji per person. A press toggles your own.
-  - Comments: opened per post, read oldest first, added with 1 to 500 characters.
-  - Delete your own Update or Showing Off post, after a confirm step.
+- **Feed** (`src/features/feed/`, "From the circle" on Home). Posts newest first, 20 per page with
+  a "Load more" button, and an empty state when there are none. Every post is a card of the same
+  outer size (a minimum height, so larger text grows it instead of clipping):
+  - **A photo post** is a portrait-friendly crop with the author, time, text, reactions, comments and
+    audience in a lower overlay and a visible "Tap to view". Tapping the photo opens the original
+    fullscreen (scroll locked, Escape, outside tap or the close button, focus returned to the photo).
+    Tapping the caption opens the whole post.
+  - **A text-only post** is a soft colour field with the text set large as a quote, so it never looks like
+    a missing photo. Tapping it opens the whole post.
+  - **Every post** has a quiet audience line: "Visible to the circle", plus "Body metrics stay private" on a
+    check-in and "Feedback is voluntary and attributed" on Showing Off.
+  - Six reactions (🔥 💪 👏 😂 💀 🙌), one per emoji per person, chosen in a popover from one button. A press
+    toggles your own.
+  - **The post sheet** ("Comments, N", or the Review button on Showing Off): the whole text, the photo (tap to
+    open it fullscreen), the peer ratings of a Showing Off post, the comments (read oldest first, added with
+    1 to 500 characters), and delete for your own Update or Showing Off post, after a confirm step.
+  - "Waiting for your rating" lists up to five Showing Off posts to rate above the feed. Its "Go to post"
+    link is shown only for a post that is on the page.
 - **Check-in posts** (kind `checkin`, made by the database when a daily check-in is saved) appear in the
   feed as "Daily check-in". Their author cannot delete them.
 

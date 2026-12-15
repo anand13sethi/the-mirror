@@ -1,0 +1,98 @@
+import { SmilePlus } from 'lucide-react'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
+import type { ReactionEmoji, ReactionSummary } from '../types'
+
+const REACTION_NAMES: Record<ReactionEmoji, string> = {
+  '🔥': 'Fire',
+  '💪': 'Flexed biceps',
+  '👏': 'Clapping hands',
+  '😂': 'Laughing',
+  '💀': 'Skull',
+  '🙌': 'Raising hands',
+}
+
+type ReactionPopoverProps = {
+  reactions: ReactionSummary[]
+  /** Only members react. The Ghost sees the counts without the buttons working. */
+  canReact: boolean
+  busy: boolean
+  onToggle: (emoji: ReactionEmoji, on: boolean) => void
+}
+
+/**
+ * The reactions on a post, kept quiet: a small summary of what people chose, and a popover with the
+ * six reactions to choose from. A press toggles the signed-in person's own reaction.
+ */
+export function ReactionPopover({ reactions, canReact, busy, onToggle }: ReactionPopoverProps) {
+  const total = reactions.reduce((sum, reaction) => sum + reaction.count, 0)
+  const top = [...reactions]
+    .filter((reaction) => reaction.count > 0)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 3)
+  const mine = reactions.some((reaction) => reaction.mine)
+
+  return (
+    <Popover>
+      <PopoverTrigger
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-pill px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-soft hover:text-foreground aria-expanded:bg-soft aria-expanded:text-foreground"
+        aria-label={
+          total === 0
+            ? 'React to this post'
+            : `Reactions, ${total} so far${mine ? ', including yours' : ''}. Choose a reaction`
+        }
+      >
+        {top.length === 0 ? (
+          <>
+            <SmilePlus aria-hidden="true" className="size-[18px]" strokeWidth={1.75} />
+            <span aria-hidden="true">React</span>
+          </>
+        ) : (
+          <>
+            <span aria-hidden="true" className="flex gap-0.5 text-[15px]">
+              {top.map((reaction) => (
+                <span key={reaction.emoji}>{reaction.emoji}</span>
+              ))}
+            </span>
+            <span aria-hidden="true" className={cn('tabular-nums', mine && 'text-foreground')}>
+              {total}
+            </span>
+          </>
+        )}
+      </PopoverTrigger>
+      <PopoverContent aria-label="Reactions" className="p-1.5" align="start" side="top">
+        <div
+          role="group"
+          aria-label="Reactions"
+          aria-busy={busy}
+          className="grid grid-cols-3 gap-1 sm:grid-cols-6"
+        >
+          {reactions.map(({ emoji, count, mine: isMine }) => (
+            <button
+              key={emoji}
+              type="button"
+              aria-pressed={isMine}
+              aria-label={`${REACTION_NAMES[emoji]} reaction, ${count}`}
+              disabled={!canReact || busy}
+              onClick={() => onToggle(emoji, !isMine)}
+              className={cn(
+                'flex min-h-11 min-w-12 flex-col items-center justify-center rounded-xl px-2 py-1 transition-colors hover:bg-soft disabled:opacity-50',
+                isMine && 'bg-soft ring-1 ring-ink/25',
+              )}
+            >
+              <span aria-hidden="true" className="text-[20px]/none">
+                {emoji}
+              </span>
+              <span
+                aria-hidden="true"
+                className="mt-1 text-[12px]/none text-muted-foreground tabular-nums"
+              >
+                {count}
+              </span>
+            </button>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}

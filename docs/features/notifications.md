@@ -8,8 +8,8 @@ Notifications are in-app, and members can also get them on their phone (web push
 
 - **The bell.** A 44-pixel button in the topbar. Its accessible name includes the unread count ("Notifications, 3 unread"), and the badge shows it too. It opens a panel with the newest 50 notifications, with the copy from `copy.ts` and the time of each. Unread rows have a dot and a hidden "Unread" label. **Mark all as read** marks the caller's unread rows. Escape closes the panel and returns focus to the bell. The count and the list are read again when the window regains focus.
 - **Empty, loading and error states.** "All quiet. Suspiciously quiet." when there is nothing. A safe message with a retry when a read fails. A failed "mark all" shows a safe message, never the server text.
-- **The two preferences.** On the profile page, under Preferences: **Activity notifications** ("Group posts and milestones") and **Accountability nudges** ("Reminders for your commitments"). Both are on by default. A change saves both values at once. A failed save leaves the switch where it was and says so. The card is not shown to anyone who is not a member.
-- **Who sees it.** Members only. The Ghost is an admin and not a member, so the Ghost sees no bell, no preferences card, and makes no notification calls.
+- **The two preferences.** In the notification settings, opened from the bell (they used to sit on the profile page, which is now deliberately simple): **Activity notifications** ("Group posts and milestones") and **Accountability nudges** ("Reminders for your commitments"). Both are on by default. A change saves both values at once. A failed save leaves the switch where it was and says so. The settings are not shown to anyone who is not a member.
+- **Who sees it.** Members only. The Ghost is an admin and not a member, so the Ghost sees no bell, no notification settings, and makes no notification calls.
 
 ## Which events notify
 
@@ -63,7 +63,7 @@ The migration creates the extension and these two jobs only where `pg_cron` is a
 
 ## Phone notifications (web push)
 
-A member turns on phone notifications in the Preferences card, under the two switches. Each browser, or
+A member turns on phone notifications in the notification settings (the bell), under the two switches. Each browser, or
 each Home Screen app on iPhone, gets its own subscription. The design is
 [D-38](../decisions.md#d-38-phone-notifications-by-web-push-a-database-trigger-and-an-edge-function).
 
@@ -144,7 +144,7 @@ email. The only name used is the actor's display name.
 - `supabase/tests/notifications.test.mjs`: the database tests (PGlite).
 - `src/features/notifications/`: `copy.ts` (the approved copy), `types/`, `services/` (the seam, the Supabase service, an inert one for unconfigured builds), `hooks/` (query keys and hooks, scoped by user id), `components/NotificationBell.tsx`, `components/NotificationPreferencesForm.tsx`, and the public entry `index.ts`.
 - `src/components/layout/Topbar.tsx`: renders the bell beside the avatar.
-- `src/features/profile/components/PreferencesCard.tsx`: the card, now with the working switches.
+- `src/features/notifications/components/NotificationSettingsSheet.tsx`: the settings, in a sheet opened from the bell. They used to be a card on Profile; Profile is now deliberately simple (see [D-39](../decisions.md#d-39-the-paper-and-ink-redesign)).
 - `src/lib/supabase/database.types.ts`: the new tables and functions, in the generated shape.
 - `src/test/fake-notification-service.ts`: an in-memory service for tests.
 
@@ -152,4 +152,4 @@ email. The only name used is the actor's display name.
 
 - `supabase/tests/notifications.test.mjs`: the triggers (reactions, comments, proposals, decisions), no self-notification, no notification for a removed member or the Ghost, the preference switches (including a missing row), the upsert a client uses, reminders for members who have not checked in, the once-a-day and once-a-week rule, the nudges switch, reading and marking only own rows, no client insert or delete, anon gets nothing, function privileges, and the `pg_cron` block being skipped without the extension.
 - `src/features/notifications/`: the bell (unread count in the accessible name, the list and its copy, mark all as read, Escape, keyboard, focus refetch, safe errors, no email, nothing for the Ghost or a non-member, no calls when Supabase is not configured), the switches (defaults, saved values, a change saving both values, a failed save, a load failure), and the Supabase mapping (unknown kinds dropped, no email selected, defaults when no row, upserts, safe errors).
-- `src/features/profile/`: the switches are working and saved for the signed-in person, replacing the disabled-note assertions.
+- The switches are tested through the settings sheet (they are saved for the signed-in person).

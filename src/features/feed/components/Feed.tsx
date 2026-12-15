@@ -3,9 +3,8 @@ import { useRef } from 'react'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { FormAlert } from '@/components/common/FormAlert'
-import { LoadingState } from '@/components/common/LoadingState'
 import { Button } from '@/components/ui/button'
-import { Card, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
 import { canEnter, useAccess } from '@/features/access'
 import { useAuth } from '@/features/auth'
 import { PendingRatings, useRatingSummaries } from '@/features/ratings'
@@ -18,7 +17,7 @@ type FeedProps = {
   className?: string
 }
 
-const TITLE = 'Feed'
+const TITLE = 'From the circle'
 const PLACEHOLDER_TEXT = 'Updates from the group will show here.'
 
 /**
@@ -53,7 +52,7 @@ export function Feed({ className }: FeedProps) {
   if (!role) {
     if (access.isError) {
       return (
-        <Card className={className}>
+        <Card variant="soft" className={className}>
           <ErrorState
             as="h2"
             title={TITLE}
@@ -70,7 +69,7 @@ export function Feed({ className }: FeedProps) {
   if (!posts.data) {
     if (posts.isError) {
       return (
-        <Card className={className}>
+        <Card variant="soft" className={className}>
           <ErrorState
             as="h2"
             title={TITLE}
@@ -95,40 +94,49 @@ export function Feed({ className }: FeedProps) {
   }
 
   return (
-    <Card className={className}>
-      <CardHeader>
-        <CardTitle>{TITLE}</CardTitle>
-      </CardHeader>
-      <div className="grid gap-4">
-        <PendingRatings enabled={role.isMember} />
+    <section aria-labelledby="feed-heading" className={className}>
+      <div className="mb-4 flex items-baseline justify-between gap-3">
+        <h2 id="feed-heading" className="mb-0">
+          {TITLE}
+        </h2>
+        <span className="eyebrow">Newest first</span>
+      </div>
+      <div className="grid gap-5">
+        <PendingRatings
+          enabled={role.isMember}
+          loadedPostIds={new Set(list.map((post) => post.id))}
+        />
         {actionError && <FormAlert message={toAppError(actionError).message} />}
         {list.length === 0 ? (
-          <EmptyState
-            as="h3"
-            icon={Inbox}
-            title="No posts yet"
-            description="Share an update and it will show up here."
-          />
+          <Card variant="soft">
+            <EmptyState
+              as="h3"
+              icon={Inbox}
+              title="No posts yet"
+              description="Share an update and it will show up here."
+            />
+          </Card>
         ) : (
-          <ul className="grid gap-4">
+          <ul className="grid gap-5 sm:grid-cols-2 sm:gap-6">
             {list.map((post) => (
-              <PostCard
-                key={post.id}
-                post={post}
-                userId={userId}
-                canInteract={role.isMember}
-                ratingsReady={ratingsReady}
-                busy={busy}
-                onReact={(emoji, on) => {
-                  remove.reset()
-                  react.mutate({ postId: post.id, emoji, on })
-                }}
-                onDelete={() => {
-                  react.reset()
-                  remove.mutate(post)
-                }}
-                onPhotoError={() => retryPhotos(post.id)}
-              />
+              <li key={post.id} id={`post-${post.id}`} className="scroll-mt-20">
+                <PostCard
+                  post={post}
+                  userId={userId}
+                  canInteract={role.isMember}
+                  ratingsReady={ratingsReady}
+                  busy={busy}
+                  onReact={(emoji, on) => {
+                    remove.reset()
+                    react.mutate({ postId: post.id, emoji, on })
+                  }}
+                  onDelete={() => {
+                    react.reset()
+                    remove.mutate(post)
+                  }}
+                  onPhotoError={() => retryPhotos(post.id)}
+                />
+              </li>
             ))}
           </ul>
         )}
@@ -153,7 +161,7 @@ export function Feed({ className }: FeedProps) {
           </div>
         )}
       </div>
-    </Card>
+    </section>
   )
 }
 
@@ -173,19 +181,23 @@ function uniquePosts(pages: FeedPage[]): FeedPost[] {
 
 function EmptyFeed({ className }: { className?: string }) {
   return (
-    <Card className={className}>
+    <Card variant="soft" className={className}>
       <EmptyState as="h2" icon={Inbox} title={TITLE} description={PLACEHOLDER_TEXT} />
     </Card>
   )
 }
 
+/** Three still placeholder cards of the real size, so the page does not jump when the posts arrive. */
 function LoadingFeed({ className }: { className?: string }) {
   return (
-    <Card className={className}>
-      <CardHeader>
-        <CardTitle>{TITLE}</CardTitle>
-      </CardHeader>
-      <LoadingState label="Loading the feed…" />
-    </Card>
+    <section aria-labelledby="feed-heading" className={className}>
+      <h2 id="feed-heading">{TITLE}</h2>
+      <div role="status" className="grid gap-5 sm:grid-cols-2 sm:gap-6">
+        <span className="sr-only">Loading the feed…</span>
+        {[0, 1].map((key) => (
+          <div key={key} aria-hidden="true" className="h-[468px] surface-soft sm:h-[480px]" />
+        ))}
+      </div>
+    </section>
   )
 }

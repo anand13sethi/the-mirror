@@ -45,22 +45,22 @@ export function PhoneNotifications({ vapidPublicKey, support }: PhoneNotificatio
     Notification.permission === 'denied'
 
   return (
-    <section aria-labelledby={headingId} className="grid gap-3 border-t border-border pt-4">
+    <section aria-labelledby={headingId} className="grid gap-3 pt-2">
       <div className="grid gap-0.5">
-        <h3 id={headingId} className="text-[14px] font-semibold">
+        <h3 id={headingId} className="mb-0 font-display text-[19px]/[1.2] font-medium">
           Phone notifications
         </h3>
-        <p className="subtitle text-[12px]">
+        <p className="subtitle text-[13px]">
           Get a notification on this device when something happens, even when The Mirror is closed.
         </p>
       </div>
 
       {current === 'unsupported' && (
-        <p className="text-[13px]">This browser can’t receive phone notifications.</p>
+        <p className="text-[14px]">This browser can’t receive phone notifications.</p>
       )}
 
       {current === 'needs-home-screen' && (
-        <p className="text-[13px]">
+        <p className="text-[14px]">
           On iPhone and iPad, first add The Mirror to your Home Screen (Share, then Add to Home
           Screen). Open it from there and turn this on.
         </p>
@@ -68,14 +68,14 @@ export function PhoneNotifications({ vapidPublicKey, support }: PhoneNotificatio
 
       {current === 'supported' &&
         (endpoint.isError ? (
-          <p role="alert" className="text-[12px] font-semibold text-destructive">
+          <p role="alert" className="text-[13px] font-semibold text-destructive">
             {toAppError(endpoint.error).message}
           </p>
         ) : endpoint.isPending ? (
-          <p className="text-[13px] text-muted-foreground">Checking this browser…</p>
+          <p className="text-[14px] text-muted-foreground">Checking this browser…</p>
         ) : endpoint.data ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[13px]">On for this browser.</p>
+            <p className="text-[14px] font-semibold">On for this browser.</p>
             <Button variant="secondary" disabled={busy} onClick={() => disable.mutate()}>
               Turn off
             </Button>
@@ -88,7 +88,7 @@ export function PhoneNotifications({ vapidPublicKey, support }: PhoneNotificatio
               </Button>
             </div>
             {blocked && (
-              <p className="text-[12px] text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 Notifications are blocked for The Mirror. Allow them in your browser or phone
                 settings, then try again.
               </p>
@@ -97,7 +97,7 @@ export function PhoneNotifications({ vapidPublicKey, support }: PhoneNotificatio
         ))}
 
       {failure && (
-        <p role="alert" className="text-[12px] font-semibold text-destructive">
+        <p role="alert" className="text-[13px] font-semibold text-destructive">
           {toAppError(failure).message}
         </p>
       )}

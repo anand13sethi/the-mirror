@@ -3,7 +3,7 @@ import { defineConfig } from '@vite-pwa/assets-generator/config'
 // Generates the PWA icon PNGs and favicon.ico into public/ from public/pwa-icon.svg.
 // Run `npm run pwa:assets` after changing the source, and commit the results. CI does not run it.
 // `padding` shrinks the artwork: size * (1 - padding).
-const SIDEBAR_DARK = '#111318'
+const SIDEBAR_DARK = '#252a27'
 
 export default defineConfig({
   headLinkOptions: { preset: '2023' },

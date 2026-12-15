@@ -28,12 +28,12 @@ export function FormField({ label, error, hint, className, ...inputProps }: Form
         {...inputProps}
       />
       {hint && (
-        <p id={hintId} className="text-[11px] text-muted-foreground">
+        <p id={hintId} className="text-[12px] text-muted-foreground">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errorId} className="text-[12px] font-semibold text-destructive">
+        <p id={errorId} className="text-[13px] font-medium text-destructive">
           {error}
         </p>
       )}

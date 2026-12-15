@@ -32,7 +32,7 @@ export function ErrorState({
       >
         <TriangleAlert className="size-5" />
       </span>
-      <Heading className="mb-1 text-[15px] tracking-normal">{title}</Heading>
+      <Heading className="mb-1 font-display text-[19px] tracking-normal">{title}</Heading>
       {message && <p className="subtitle max-w-xs">{message}</p>}
       {onRetry && (
         <Button variant="secondary" size="sm" className="mt-4" onClick={onRetry}>

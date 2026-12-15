@@ -25,7 +25,19 @@ export const supabaseProfileService: ProfileService = {
         .maybeSingle()
       if (error) throw error
       if (!data) throw new AppError('not_found')
-      return { id: data.id, displayName: data.display_name }
+      // The join date lives on the membership row (members can read memberships). Anyone who is not
+      // a member has no row, so their date is simply absent.
+      const membership = await getSupabase()
+        .from('memberships')
+        .select('joined_at')
+        .eq('user_id', userId)
+        .maybeSingle()
+      if (membership.error) throw membership.error
+      return {
+        id: data.id,
+        displayName: data.display_name,
+        memberSince: membership.data?.joined_at ?? null,
+      }
     } catch (error) {
       throw toAppError(error)
     }

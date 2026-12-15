@@ -3,6 +3,7 @@ import type { DailyCheckin } from '@/features/checkins'
 import {
   checkinHistory,
   formatHistoryDay,
+  historyWeeks,
   historyWindow,
   sleepLabel,
   stepsHistoryLabel,
@@ -119,5 +120,133 @@ describe('checkinHistory', () => {
     const input = [row({ day: '2026-12-01' }), row({ day: '2026-12-15' })]
     checkinHistory(input, TODAY)
     expect(input.map((item) => item.day)).toEqual(['2026-12-01', '2026-12-15'])
+  })
+})
+
+describe('historyWeeks', () => {
+  // Today is Tuesday 15 Dec 2026. The current week is Monday 14 to Sunday 20 December.
+  const full = (weekStart: string): DailyCheckin[] =>
+    Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(`${weekStart}T00:00:00Z`)
+      date.setUTCDate(date.getUTCDate() + index)
+      return row({ day: date.toISOString().slice(0, 10), sleepHours: 7, workout: true, stepsK: 8 })
+    })
+
+  it('calls the current week In progress, and never counts today as missing', () => {
+    const [current] = historyWeeks({
+      rows: [row({ day: '2026-12-14', sleepHours: 7, workout: true, stepsK: 8 })],
+      today: TODAY,
+    })
+    expect(current).toMatchObject({
+      weekStart: '2026-12-14',
+      range: '14 to 20 Dec',
+      status: 'in-progress',
+      statusLabel: 'In progress',
+      loggedDays: 1,
+      missingDays: [],
+    })
+    expect(current?.detail).toBe('Every day so far is logged. Today is not logged yet.')
+  })
+
+  it('names the days not logged earlier in the current week', () => {
+    const [current] = historyWeeks({
+      rows: [
+        row({ day: '2026-12-14', sleepHours: 7, workout: true, stepsK: 8 }),
+        row({ day: '2026-12-16', sleepHours: 7, workout: true, stepsK: 8 }),
+      ],
+      today: '2026-12-17',
+    })
+    // Thursday is today. Monday and Wednesday are saved, Tuesday is not.
+    expect(current?.missingDays).toEqual(['Tue'])
+    expect(current?.detail).toBe('1 day not logged: Tue. Today is not logged yet.')
+  })
+
+  it('says so when nothing is logged yet this week', () => {
+    const [current] = historyWeeks({ rows: [], today: TODAY })
+    expect(current?.detail).toBe('Nothing logged yet this week.')
+  })
+
+  it('marks a past week with every day saved as Complete', () => {
+    const weeks = historyWeeks({ rows: [...full('2026-12-07'), row({ day: TODAY })], today: TODAY })
+    expect(weeks[1]).toMatchObject({
+      weekStart: '2026-12-07',
+      status: 'complete',
+      statusLabel: 'Complete',
+      missingDays: [],
+      detail: 'All 7 days logged.',
+    })
+  })
+
+  it('marks a past week with gaps as Incomplete and names each missing day', () => {
+    const rows = full('2026-12-07').filter((r) => r.day !== '2026-12-08' && r.day !== '2026-12-13')
+    const weeks = historyWeeks({ rows: [...rows, row({ day: TODAY })], today: TODAY })
+    expect(weeks[1]).toMatchObject({
+      status: 'incomplete',
+      statusLabel: 'Incomplete',
+      loggedDays: 5,
+      missingDays: ['Tue', 'Sun'],
+      detail: '2 days not logged: Tue, Sun.',
+    })
+  })
+
+  it('uses the singular for one missing day', () => {
+    const rows = full('2026-12-07').filter((r) => r.day !== '2026-12-10')
+    const weeks = historyWeeks({ rows: [...rows, row({ day: TODAY })], today: TODAY })
+    expect(weeks[1]?.detail).toBe('1 day not logged: Thu.')
+  })
+
+  it('lists blank fields without calling the week incomplete', () => {
+    const rows = full('2026-12-07').map((r) =>
+      r.day === '2026-12-11' ? { ...r, sleepHours: null } : r,
+    )
+    const weeks = historyWeeks({ rows: [...rows, row({ day: TODAY })], today: TODAY })
+    expect(weeks[1]?.status).toBe('complete')
+    expect(weeks[1]?.blankDays).toEqual(['Fri'])
+    expect(weeks[1]?.detail).toBe('All 7 days logged. 1 day has a blank field: Fri.')
+  })
+
+  it('does not call the days before the first check-in missing', () => {
+    // First saved day is Thursday 3 December; the rest of that week is saved.
+    const rows = full('2026-12-03').filter((r) => r.day >= '2026-12-03' && r.day <= '2026-12-06')
+    const weeks = historyWeeks({
+      rows: [...rows, ...full('2026-12-07'), row({ day: TODAY })],
+      today: TODAY,
+    })
+    const started = weeks.find((week) => week.weekStart === '2026-11-30')
+    expect(started).toMatchObject({ status: 'complete', missingDays: [] })
+    expect(started?.detail).toBe('Every day since you started is logged.')
+    // And there are no weeks before the one the person started in.
+    expect(weeks[weeks.length - 1]?.weekStart).toBe('2026-11-30')
+  })
+
+  it('shows at most eight weeks, newest first', () => {
+    // A first check-in months ago: the list still stops at eight weeks.
+    const old = [row({ day: '2026-01-05' })]
+    const weeks = historyWeeks({ rows: old, today: TODAY })
+    expect(weeks).toHaveLength(8)
+    expect(weeks.map((w) => w.weekStart)).toEqual([
+      '2026-12-14',
+      '2026-12-07',
+      '2026-11-30',
+      '2026-11-23',
+      '2026-11-16',
+      '2026-11-09',
+      '2026-11-02',
+      '2026-10-26',
+    ])
+  })
+
+  it('sits the published targets and streak on the week they belong to, own numbers only', () => {
+    const weeks = historyWeeks({
+      rows: [...full('2026-12-07'), row({ day: TODAY })],
+      today: TODAY,
+      reports: [{ weekStart: '2026-12-07', range: '7 to 13 Dec', targetsHit: 2, streak: 3 }],
+    })
+    expect(weeks[0]?.report).toBeNull()
+    expect(weeks[1]?.report).toEqual({ targetsHit: 2, streak: 3 })
+  })
+
+  it('keeps the current week when there is no data at all', () => {
+    expect(historyWeeks({ rows: [], today: TODAY })).toHaveLength(1)
   })
 })

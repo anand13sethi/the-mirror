@@ -38,7 +38,7 @@ export function CommentSection({ postId, canComment }: CommentSectionProps) {
             <li key={comment.id} className="grid gap-0.5">
               <p className="text-[13px]">
                 <span className="font-semibold">{comment.authorName ?? 'Former member'}</span>{' '}
-                <time className="subtitle text-[11px]" dateTime={comment.createdAt}>
+                <time className="subtitle text-[12px]" dateTime={comment.createdAt}>
                   {formatPostTime(comment.createdAt)}
                 </time>
               </p>

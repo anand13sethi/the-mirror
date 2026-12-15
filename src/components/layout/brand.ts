@@ -1,4 +1,4 @@
 export const BRAND = {
-  name: 'THE MIRROR',
+  name: 'The Mirror',
   tagline: 'Better, together. Unfortunately.',
 } as const

@@ -14,11 +14,11 @@ describe('Avatar', () => {
     render(
       <>
         <Avatar name="Member B" />
-        <Avatar name="Member B" tone="peach" />
+        <Avatar name="Member B" tone="clay" />
       </>,
     )
     const [derived, forced] = screen.getAllByRole('img')
     expect(derived).toHaveClass(`bg-avatar-${getAvatarTone('Member B')}`)
-    expect(forced).toHaveClass('bg-avatar-peach')
+    expect(forced).toHaveClass('bg-avatar-clay')
   })
 })

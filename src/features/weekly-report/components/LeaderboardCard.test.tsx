@@ -67,8 +67,9 @@ function renderCard(
 describe('LeaderboardCard', () => {
   it('ranks by targets hit, then by streak, and shows names in that order', async () => {
     renderCard()
-    const names = await screen.findAllByText(/^(Alice|Bob|Cara|Eli|Fay)$/)
-    expect(names.map((node) => node.textContent)).toEqual(['Alice', 'Eli', 'Bob', 'Cara', 'Fay'])
+    const rows = await screen.findAllByRole('listitem')
+    const names = rows.map((row) => /Rank \d+: ([A-Za-z]+)/.exec(row.textContent ?? '')?.[1])
+    expect(names).toEqual(['Alice', 'Eli', 'Bob', 'Cara', 'Fay'])
   })
 
   it('gives people level on targets and streak the same rank', async () => {
@@ -80,18 +81,26 @@ describe('LeaderboardCard', () => {
     expect(ranks).toEqual(['1', '2', '3', '4', '4'])
   })
 
-  it('shows the targets hit and the streak for each person', async () => {
+  it('shows the targets hit and the streak for each person, readable by a screen reader', async () => {
     renderCard()
-    expect(await screen.findByText('3 of 3 targets')).toBeInTheDocument()
-    expect(screen.getByText('3 weeks')).toBeInTheDocument() // Alice
-    expect(screen.getByText('4 weeks')).toBeInTheDocument() // Eli
-    expect(screen.getByText('1 week')).toBeInTheDocument() // Bob
-    expect(screen.getAllByText('No streak yet')).toHaveLength(2) // Cara and Fay
+    expect(await screen.findByText('3 of 3 targets hit')).toBeInTheDocument()
+    expect(screen.getByText('3-week streak')).toBeInTheDocument() // Alice
+    expect(screen.getByText('4-week streak')).toBeInTheDocument() // Eli
+    expect(screen.getByText('1-week streak')).toBeInTheDocument() // Bob
+    // Cara and Fay have no streak, so the line is left out rather than shown as zero.
+    expect(screen.getAllByText(/streak$/)).toHaveLength(3)
+  })
+
+  it('says it ranks consistency, not body metrics, and shows no body numbers', async () => {
+    renderCard()
+    await screen.findByText(/^Alice/)
+    expect(screen.getByText('Ranked by consistency, not body metrics.')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/\bkg\b|body fat|waist|weight/i)
   })
 
   it('names the week it is about, and never shows an email', async () => {
     renderCard()
-    await screen.findByText('Alice')
+    await screen.findByText(/^Alice/)
     expect(screen.getByText(/2 Nov to 8 Nov/)).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/@|example\.test|email/i)
   })
@@ -134,7 +143,7 @@ describe('LeaderboardCard', () => {
     expect(document.body.textContent).not.toMatch(/secret/)
 
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText('Alice')).toBeInTheDocument()
+    expect(await screen.findByText(/^Alice/)).toBeInTheDocument()
     expect(service.latestReport).toHaveBeenCalledTimes(2)
   })
 
