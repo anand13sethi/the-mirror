@@ -2,7 +2,7 @@
 
 > Docs index: [README](../README.md#docs-index). Related: [design](design.md), [auth](auth.md), [decisions](decisions.md#d-10-registration-model-an-account-is-not-a-membership), [product decisions ADR](decisions.md#d-33-product-decisions-recorded-15-dec-2026).
 
-This file records product intent. **Nothing here is implemented yet** unless a line says so; it is documentation only. It has two parts:
+This file records product intent. **Nothing here is implemented in the app yet** unless a line says so; it is documentation only. The one exception is the database: its tables and access rules for several of these decisions exist as a migration (see [database.md](database.md)), but no screen uses them yet. It has two parts:
 
 1. [Product decisions (15 Dec 2026)](#product-decisions-15-dec-2026): the owner's decisions, recorded as stated.
 2. [Wireframe-derived notes](#wireframe-derived-notes): behaviours implied by the [wireframe](wireframes/the-mirror-wireframes.html), a prototype. Parts that the decisions replace are marked "Superseded" inline and kept for context.
@@ -118,6 +118,8 @@ A workout post counts as a yes for that day.
 - Overall change: against the join baseline.
 - First week: weekly change is measured against the join baseline.
 
+**Superseded (publish time):** the weekly report always publishes at 11 PM IST on Sunday, never early, not when that day's check-in is saved (see [Decisions before the database](#decisions-15-dec-2026-before-the-database)).
+
 #### Superseded earlier decisions
 
 - "A day with no post is no data" no longer applies to the daily metrics. A blank counts as a miss.
@@ -138,6 +140,22 @@ The owner's answers to questions raised after the tracking decisions.
 - **Leaderboard:** ranked by targets hit this week (0 to 3), with the streak as the tie-break.
 - **Weekly report scope:** one group card with a row for each member. It is also the weekly summary in the Home top row.
 - **Sunday cut-off:** the weekly report waits for Sunday's check-in until 11 PM IST (17:30 UTC), one hour after the reminder. At the cut-off it publishes, and any unsaved fields count as blank, which means a miss.
+
+A later decision the same day makes the publish time fixed: the report always publishes at 11 PM IST on Sunday, never early (see [Decisions before the database](#decisions-15-dec-2026-before-the-database)).
+
+### Decisions (15 Dec 2026, before the database)
+
+Made the same day, before the database schema was written.
+
+- **One group only.** Everyone admitted is in the same friend group. There is no multi-group.
+- **Join flow.** A person signs up and sees "waiting for approval". A member proposes them and members vote. The Ghost can also admit directly. With no members yet, the Ghost admits the first members.
+- **Proposal approval.** A proposal is approved when more than half of the current members vote yes.
+- **Weekly report.** It always publishes at 11 PM IST on Sunday never early.
+- **Daily check-ins.** Only today's (IST) can be filled in, and there are no edits after saving.
+- **Join baseline** (weight, waist, body fat %). It is prompted at join but skippable. Blanks show "not logged".
+- **The Ghost is not a group member.** It only administers: it is not on the leaderboard and doesn't post.
+- **Feed interactions in the first version.** Emoji reactions and comments. No group challenges for now.
+- **Push events (later).** 10 PM daily reminder; Monday 8 AM weigh-in reminder; weekly report published; new membership proposal; someone rated your Showing Off post; someone commented or reacted on your post; roast nudges.
 
 ## Wireframe-derived notes
 
@@ -183,12 +201,12 @@ Showing Off posting is voluntary: "Your post will be available for attributed pe
 
 Members join by proposal and vote: "A member proposed adding a candidate. Admission requires group approval." and "No one can add a member unilaterally. Existing members vote before access is granted." A proposal tracks yes, no and pending votes.
 
-Decided since: proposals and votes live in a card on Home, next to the leaderboard (see [Home](#home)).
+Decided since: proposals and votes live in a card on Home, next to the leaderboard (see [Home](#home)). The group is a single group, a new person sees "waiting for approval" until admitted, a proposal passes when more than half of the current members vote yes, and the Ghost can also admit directly (see [Decisions before the database](#decisions-15-dec-2026-before-the-database)).
 
 ### Leaderboard and challenges
 
 - The weekly leaderboard is "Ranked by consistency, not by who can destroy their knees fastest." It sits in the top row of Home (see [Home](#home)). **Decided since:** it ranks by targets hit this week, with the streak as the tie-break (see [Follow-up answers](#follow-up-answers-15-dec-2026)).
-- A group challenge runs for a set period (e.g. 7 days) with a shared total and a progress bar.
+- A group challenge runs for a set period (e.g. 7 days) with a shared total and a progress bar. **Superseded for now:** no group challenges in the first version (see [Decisions before the database](#decisions-15-dec-2026-before-the-database)).
 - Feed items: member activity posts, peer-review posts, and weekly auto-generated summaries, each with reactions and comments. **Superseded in part:** weekly summaries are generated by code from the metrics, and the weekly report is published as a card at the top of the feed (see [Weekly report](#weekly-report-sunday-10-pm-ist)). The completed daily check-in is also posted to the feed as an update.
 
 ### Preferences and privacy
@@ -208,4 +226,4 @@ Decided since: the Roast frequency setting is removed (the tone is always roast)
 
 A separate, restricted platform console for global administration: users and accounts, groups and memberships, content moderation, metrics and data, plus an audit history. "Invisible to ordinary members, not exempt from audit logs." It is in no navigation. The wireframe is explicit that it is "a visual concept only": "Production access must be enforced server-side with strong authentication and audited."
 
-**Superseded in part:** the Ghost is not a separate button or space in the UI. It is an admin user with a separate account, god-level controls and a different UI for that user, and its role comes from the database (see [The Ghost](#the-ghost) in the decisions above).
+**Superseded in part:** the Ghost is not a separate button or space in the UI. It is an admin user with a separate account, god-level controls and a different UI for that user, and its role comes from the database (see [The Ghost](#the-ghost) in the decisions above). The Ghost is not a group member: it only administers, so it is not on the leaderboard and doesn't post.

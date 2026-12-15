@@ -47,6 +47,7 @@ yet ([verification.md](verification.md)). Pull request numbers refer to the squa
 | D-31 | GitHub workflow                                                      | Process    |
 | D-32 | Documentation checks in CI                                           | Process    |
 | D-33 | Product decisions recorded (15 Dec 2026)                             | Product    |
+| D-34 | Database foundation: single group, RLS, no-edit check-ins            | Database   |
 
 ## Decision log
 
@@ -156,10 +157,11 @@ yet ([verification.md](verification.md)). Pull request numbers refer to the squa
 - **Decision.** Signing up creates an identity and nothing more. Access to group data requires
   membership, granted by proposal and vote, and enforced by row level security. The UI guard is a
   convenience.
-- **Consequences.** A signed-in non-member must get no group data from the API; the policies do not
-  exist yet because there is no schema. Self-registration is open until membership gating exists
-  (open decision O-11 discusses the next phase).
-- **Status.** Accepted (design), not implemented in the database. **Reference.** PR #6, #7;
+- **Consequences.** A signed-in non-member must get no group data from the API. The policies now
+  exist in the core schema migration ([D-34](#d-34-database-foundation-single-group-row-level-security-no-edit-check-ins))
+  and are tested; they have not been applied to a hosted project yet. Self-registration stays open,
+  and a new account sees nothing until it is admitted.
+- **Status.** Accepted; implemented as a migration (PR #11), not applied to a real project. **Reference.** PR #6, #7;
   [auth.md](auth.md), [product-notes.md](product-notes.md).
 
 ### D-11 No group or member name is hardcoded
@@ -406,6 +408,52 @@ yet ([verification.md](verification.md)). Pull request numbers refer to the squa
 - **Status.** Accepted as product intent; nothing in this entry is implemented. **Reference.**
   [product-notes.md](product-notes.md#product-decisions-15-dec-2026).
 
+### D-34 Database foundation: single group, row level security, no-edit check-ins
+
+- **Context.** Step 1 of the agreed build order for turning the foundation into the product. The product
+  decisions ([D-33](#d-33-product-decisions-recorded-15-dec-2026), and the same-day decisions listed
+  in [product-notes.md](product-notes.md#decisions-15-dec-2026-before-the-database)) fix the shape:
+  one friend group, admission by proposal and vote or by the Ghost, a Ghost that only administers,
+  daily and weekly check-ins that cannot be edited, reactions and comments.
+- **Decision.** One migration, `supabase/migrations/20261215120000_core_schema.sql`
+  ([database.md](database.md)):
+  - **One group, no group table.** A row in `memberships` means "a member". `app_admins` lists the
+    Ghost accounts and is written only by the owner with SQL. A trigger pair keeps an account from
+    being both. `admin_admit_member` and `admin_remove_member` are the bootstrap path until proposals
+    and votes exist.
+  - **Deny by default.** RLS on every table; the API roles start with no privileges and each is
+    granted explicitly, down to columns (clients cannot pick ids or timestamps, and cannot create a
+    `checkin` post; a member cannot delete their own one either, only the admin can). `is_member()` and `is_admin()` are `security definer` with an empty
+    `search_path`; policies use `(select auth.uid())`. A signed-in non-member reads only their own
+    profile ([D-10](#d-10-registration-model-an-account-is-not-a-membership)). `anon` can call
+    only `keep_alive()`.
+  - **IST in the database.** `ist_today()` and `week_start()` define "today" and the Monday of the
+    week; check-ins can only be inserted for today (IST) or the current IST week, once per day or
+    week, and have no update or delete privilege for anyone. Blanks are stored as `null`.
+  - **Check-ins reach the feed by trigger.** Saving a daily check-in creates its `checkin` post.
+  - **Profiles table, no email.** A trigger on `auth.users` creates the profile from the trimmed
+    display-name metadata, else the literal "Member" (never the email, because every member can read it;
+    the app's in-memory fallback, shown only to the user, still uses the email prefix)
+    ([O-06](#o-06-profiles-table-as-the-source-of-truth-for-the-display-name)). Text is trimmed with a
+    regexp-based `clean_text()` that also removes Unicode spaces and zero-width characters.
+  - **Private `post-photos` bucket** (5 MB, jpeg, png, webp) with objects under `<user id>/`.
+  - **Keep-alive.** `keep_alive()` plus `.github/workflows/keep-alive.yml`, daily, using two
+    repository secrets that the owner adds.
+  - **Tests without Docker.** The policies are tested with PGlite and a small Supabase shim in
+    `supabase/tests/`, run by `npm test`. `database.types.ts` is written by hand in the generated
+    shape so `npm run db:types` can replace it later.
+- **Consequences.**
+  - Later tables (proposals and votes, ratings, notifications, the weekly report) arrive as new
+    migrations with their own tests, and must follow the same deny-by-default rules.
+  - The weekly report publishes at 11 PM IST on Sunday, which is 17:30 UTC; the scheduler is
+    `pg_cron` in a later step.
+  - Deleting a post does not delete its photo file yet; the code that deletes posts must do both.
+  - A removed member's old posts stay visible to members.
+  - The migration is not idempotent and has not been applied to a real project; the owner applies it
+    ([database.md](database.md#applying-the-migration-the-owner-does-this)).
+  - The emoji set, enums and ranges are constraints, so changing them is a migration.
+- **Status.** Accepted, not verified live. **Reference.** PR #11; [database.md](database.md).
+
 ## Known limitations
 
 - **Missing assets return the app shell** (`200 text/html`, immutable) under Workers SPA mode, which
@@ -420,7 +468,7 @@ yet ([verification.md](verification.md)). Pull request numbers refer to the squa
 - **Email confirmation on another device does not sign you in** (PKCE, D-23).
 - **`/ghost` has no role logic.** It is a guarded visual placeholder; the real check belongs in the
   database.
-- **No password reset, no profiles table, no schema, no RLS policies** (nothing to protect yet).
+- **No password reset.** The schema and its RLS policies exist as a migration but have not been applied to a real project, and no screen uses them yet ([D-34](#d-34-database-foundation-single-group-row-level-security-no-edit-check-ins)).
 - **Tailwind's source detection depends on `.gitignore`**, so a build from a folder that is not a git checkout is much larger (O-12).
 - **Nothing was exercised against a real Supabase project or a real Cloudflare deployment.**
 
@@ -501,6 +549,8 @@ Today the display name lives in `user_metadata`, which the user can edit and whi
 
 **Recommendation.** Add a `profiles` table in the first schema migration and read names from it.
 
+**Resolved (PR #11):** the `profiles` table exists in the core schema migration, created by a trigger on `auth.users` ([D-34](#d-34-database-foundation-single-group-row-level-security-no-edit-check-ins), [database.md](database.md#profiles-and-the-display-name)). The app still reads the name from `user_metadata` until a screen uses the table.
+
 ### O-07 First-deploy risks
 
 - The **`workers.dev` account subdomain** becomes part of the permanent origin (PWA, sessions,
@@ -541,6 +591,8 @@ membership (including how the proposal-and-vote flow is enforced and how a non-m
 out), then a **profiles** table (O-06), then the **composer**. The wireframe and
 [product-notes.md](product-notes.md) describe intent, but entities, columns and policies are for the
 owner to specify; this repository deliberately contains none. Product decisions recorded since are in [D-33](#d-33-product-decisions-recorded-15-dec-2026).
+
+**Updated (PR #11):** the database foundation (step 1 of that build order: tables for one group, memberships, posts, check-ins, reactions and comments, the profiles table, RLS and the photo bucket) is done, see [D-34](#d-34-database-foundation-single-group-row-level-security-no-edit-check-ins). The build order proposed by the agent and agreed to by the owner (not an owner decision) for the rest: navigation, onboarding and the waiting-for-approval screen; composer and feed (with reactions, comments, photos); daily and weekly check-ins and Progress; the weekly report, score, streak and leaderboard (SQL and `pg_cron`); membership proposals and votes; peer ratings; in-app notifications and web push; the Ghost admin UI.
 
 ### O-12 Tailwind scans every non-ignored file (found during the from-scratch check)
 
