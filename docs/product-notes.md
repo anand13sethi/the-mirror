@@ -23,7 +23,8 @@ Where the decisions and the wireframe disagree, **the decisions win**.
 
 - The top row has two columns, the Leaderboard and the weekly summary (stacked on phones). The feed comes after it.
 - Membership proposals and votes live in a card on Home, next to the leaderboard.
-- **Implemented as placeholders only:** the two-column top row (Leaderboard, Week summary), the membership card under the leaderboard, and the Feed, with no data in them.
+- **Implemented as placeholders only:** the two-column top row (Leaderboard, Week summary) and the Feed, with no data in them.
+- **Implemented: membership card.** The card under the leaderboard is real: see [Membership](#membership).
 
 ### Visibility and privacy
 
@@ -202,6 +203,8 @@ Showing Off posting is voluntary: "Your post will be available for attributed pe
 ### Membership
 
 Members join by proposal and vote: "A member proposed adding a candidate. Admission requires group approval." and "No one can add a member unilaterally. Existing members vote before access is granted." A proposal tracks yes, no and pending votes.
+
+**Implemented** (see [D-35](decisions.md#d-35-membership-by-proposal-and-vote), [database.md](database.md#membership-by-proposal-and-vote)): the card on Home lists the display names of waiting accounts (never emails; shown to members and the Ghost only). A member proposes one by name, members vote yes or no, and the card shows who proposed and the yes and no counts. A vote can be changed until the proposal is decided (judgement call). A proposal is approved when yes votes are more than half of the current members, and rejected when no votes are half or more (judgement call). The Ghost sees the same card with Admit and Remove instead of voting.
 
 Decided since: proposals and votes live in a card on Home, next to the leaderboard (see [Home](#home)). The group is a single group, a new person sees "waiting for approval" until admitted, a proposal passes when more than half of the current members vote yes, and the Ghost can also admit directly (see [Decisions before the database](#decisions-15-dec-2026-before-the-database)).
 

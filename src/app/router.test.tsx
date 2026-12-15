@@ -97,7 +97,7 @@ describe('app shell routes', () => {
     ).toBeInTheDocument()
   })
 
-  it('/home shows the Leaderboard, Week summary, Membership and Feed placeholders only', async () => {
+  it('/home shows the Leaderboard, Week summary, Membership and Feed with no data in them', async () => {
     renderAt('/home')
     await screen.findByRole('heading', { level: 1, name: /^Good / })
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)

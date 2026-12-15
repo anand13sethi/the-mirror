@@ -1,0 +1,67 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useAuth } from '@/features/auth'
+import type { MembershipAction } from '../types'
+import { useMembershipService } from './membership-service-context'
+
+/** Query keys for this feature, scoped by user id so nothing carries over between people. */
+export const membershipKeys = {
+  all: (userId: string | null) => ['membership', userId] as const,
+  waiting: (userId: string | null) => [...membershipKeys.all(userId), 'waiting'] as const,
+  proposals: (userId: string | null) => [...membershipKeys.all(userId), 'proposals'] as const,
+  members: (userId: string | null) => [...membershipKeys.all(userId), 'members'] as const,
+}
+
+/** The three reads share one rule: nothing runs unless the caller says it may. */
+function useMembershipQuery<T>(
+  enabled: boolean,
+  key: (userId: string | null) => readonly unknown[],
+  read: (service: ReturnType<typeof useMembershipService>) => Promise<T>,
+) {
+  const { user } = useAuth()
+  const service = useMembershipService()
+  const userId = user?.id ?? null
+  return useQuery({
+    queryKey: key(userId),
+    queryFn: () => read(service),
+    enabled: enabled && userId !== null,
+  })
+}
+
+export function useWaitingAccounts(enabled: boolean) {
+  return useMembershipQuery(enabled, membershipKeys.waiting, (s) => s.listWaiting())
+}
+
+export function useProposals(enabled: boolean) {
+  return useMembershipQuery(enabled, membershipKeys.proposals, (s) => s.listProposals())
+}
+
+export function useMembers(enabled: boolean) {
+  return useMembershipQuery(enabled, membershipKeys.members, (s) => s.listMembers())
+}
+
+/**
+ * Proposing, voting, and the Ghost's admit and remove, as one mutation so the card has a single
+ * pending state and a single error to show. Whatever happens, the lists are read again.
+ */
+export function useMembershipAction() {
+  const { user } = useAuth()
+  const service = useMembershipService()
+  const queryClient = useQueryClient()
+  const userId = user?.id ?? null
+  return useMutation({
+    mutationFn: async (action: MembershipAction) => {
+      switch (action.type) {
+        case 'propose':
+          return service.propose(action.candidateId)
+        case 'vote':
+          await service.vote(action.proposalId, action.yes)
+          return
+        case 'admit':
+          return service.admit(action.userId)
+        case 'remove':
+          return service.remove(action.userId)
+      }
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: membershipKeys.all(userId) }),
+  })
+}

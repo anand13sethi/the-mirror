@@ -5,7 +5,7 @@
 The database is a hosted Supabase Postgres project. The schema lives in
 [`supabase/migrations/`](../supabase/migrations/) and is written for one friend group. This page
 describes what is in it, who can read and write what, how the owner applies it, and how it is tested.
-The only UI that uses it so far is the [access gate](auth.md#the-access-gate-membership), which calls `is_member()` and `is_admin()` and reads no table. The core schema migration was applied to the hosted project on 15 Dec 2026 and
+The UI that uses it so far is the [access gate](auth.md#the-access-gate-membership), which calls `is_member()` and `is_admin()` and reads no table, and the membership card on Home ([membership by proposal and vote](#membership-by-proposal-and-vote)). The core schema migration was applied to the hosted project on 15 Dec 2026 and
 its post-apply checks matched; what is still unverified is listed under [Not verified](#not-verified).
 
 ## The model in one paragraph
@@ -19,16 +19,18 @@ rule stops an account from being both.
 
 ## Tables
 
-| Table            | One row is                                | Notes                                                                                                                                                      |
-| ---------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `profiles`       | a person (one per auth user)              | `display_name` (1 to 40 characters, trimmed). **No email column**: email stays in `auth.users`. Created by a trigger on `auth.users`, plus a backfill.     |
-| `app_admins`     | a Ghost account                           | Written only by the owner with SQL. No client privileges at all.                                                                                           |
-| `memberships`    | a member of the single group              | `joined_at`, and `admitted_by` (the admin who admitted them, if any). Written only through the admin functions below.                                      |
-| `posts`          | a feed item                               | `kind` is `update`, `showing_off` or `checkin`. Category, photo and text rules are table constraints. Never edited.                                        |
-| `daily_checkins` | one person's check-in for one IST day     | `sleep_hours`, `workout`, `steps_k` (steps in thousands), all nullable. Unique per person per day. A trigger posts it to the feed as a `checkin` post.     |
-| `body_checkins`  | a join baseline or a weekly body check-in | `weight_kg`, `waist_cm`, `body_fat_pct`, all nullable ("not logged"). `week_start` is the Monday of the IST week. One join entry per person, one per week. |
-| `reactions`      | one emoji on one post by one person       | Primary key `(post_id, user_id, emoji)`. The emoji is one of six, below.                                                                                   |
-| `comments`       | a comment on a post                       | 1 to 500 characters.                                                                                                                                       |
+| Table                  | One row is                                | Notes                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `profiles`             | a person (one per auth user)              | `display_name` (1 to 40 characters, trimmed). **No email column**: email stays in `auth.users`. Created by a trigger on `auth.users`, plus a backfill.                                                                                                                                                                                                                    |
+| `app_admins`           | a Ghost account                           | Written only by the owner with SQL. No client privileges at all.                                                                                                                                                                                                                                                                                                          |
+| `memberships`          | a member of the single group              | `joined_at`, and `admitted_by` (the member who proposed the candidate, or the admin who admitted them directly; empty if the proposer was deleted before the vote passed, or if the owner added them with SQL). Written only through the admission functions below (the admin functions and the vote that passes).                                                        |
+| `membership_proposals` | a proposal to admit one waiting account   | `candidate_id`, `proposed_by`, `status` (`pending`, `approved`, `rejected`), `decided_at`, `admitted_directly` (true when an admin admitted the person directly, or the owner added them with SQL, which closed the proposal; the card says "Admitted by an admin"). One pending proposal per candidate (partial unique index). Written only through the functions below. |
+| `proposal_votes`       | one member's vote on one proposal         | Primary key `(proposal_id, voter_id)`, `vote` (true = yes), `updated_at`. Written only through `vote_on_proposal`. Secret: no client can read it.                                                                                                                                                                                                                         |
+| `posts`                | a feed item                               | `kind` is `update`, `showing_off` or `checkin`. Category, photo and text rules are table constraints. Never edited.                                                                                                                                                                                                                                                       |
+| `daily_checkins`       | one person's check-in for one IST day     | `sleep_hours`, `workout`, `steps_k` (steps in thousands), all nullable. Unique per person per day. A trigger posts it to the feed as a `checkin` post.                                                                                                                                                                                                                    |
+| `body_checkins`        | a join baseline or a weekly body check-in | `weight_kg`, `waist_cm`, `body_fat_pct`, all nullable ("not logged"). `week_start` is the Monday of the IST week. One join entry per person, one per week.                                                                                                                                                                                                                |
+| `reactions`            | one emoji on one post by one person       | Primary key `(post_id, user_id, emoji)`. The emoji is one of six, below.                                                                                                                                                                                                                                                                                                  |
+| `comments`             | a comment on a post                       | 1 to 500 characters.                                                                                                                                                                                                                                                                                                                                                      |
 
 Enums: `post_kind` (`update`, `showing_off`, `checkin`); `update_category` (`general`, `workout`,
 `walking`, `meal`, `personal_best`, the wireframe's Update categories; there is no group challenge for now, and adding an enum value later is a small migration);
@@ -59,18 +61,20 @@ Row level security is on for every table, and `anon` and `authenticated` start w
 each one below is granted on purpose. "Member" means a row in `memberships`; "Admin" means a row in
 `app_admins`.
 
-| Table / object   | Visitor (`anon`) | Signed in, not a member                  | Member                                                                        | Admin (Ghost)                                              |
-| ---------------- | ---------------- | ---------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `profiles`       | nothing          | read own; edit own name                  | read members' profiles; edit own name                                         | read all; edit own name                                    |
-| `app_admins`     | nothing          | nothing                                  | nothing                                                                       | nothing (call `is_admin()`)                                |
-| `memberships`    | nothing          | nothing (no row)                         | read                                                                          | read                                                       |
-| `posts`          | nothing          | nothing                                  | read; insert own `update` / `showing_off`; delete own, except `checkin` posts | read; delete any (including `checkin` posts)               |
-| `daily_checkins` | nothing          | nothing                                  | read; insert own, today only                                                  | read                                                       |
-| `body_checkins`  | nothing          | nothing                                  | read; insert own, this week only                                              | read                                                       |
-| `reactions`      | nothing          | nothing                                  | read; insert and delete own                                                   | read                                                       |
-| `comments`       | nothing          | nothing                                  | read; insert own; delete own                                                  | read; delete any                                           |
-| `post-photos`    | nothing          | nothing                                  | read all; upload under own folder; delete own                                 | read all; delete any                                       |
-| Functions        | `keep_alive()`   | `is_member()`, `is_admin()`, the helpers | the same                                                                      | the same, plus `admin_admit_member`, `admin_remove_member` |
+| Table / object         | Visitor (`anon`) | Signed in, not a member                  | Member                                                                                              | Admin (Ghost)                                                                                                           |
+| ---------------------- | ---------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `profiles`             | nothing          | read own; edit own name                  | read members' profiles; edit own name                                                               | read all; edit own name                                                                                                 |
+| `app_admins`           | nothing          | nothing                                  | nothing                                                                                             | nothing (call `is_admin()`)                                                                                             |
+| `memberships`          | nothing          | nothing (no row)                         | read                                                                                                | read                                                                                                                    |
+| `membership_proposals` | nothing          | nothing                                  | read (no direct writes)                                                                             | read (no direct writes)                                                                                                 |
+| `proposal_votes`       | nothing          | nothing                                  | nothing: individual votes are secret; only counts and own vote, via `membership_proposal_list()`    | nothing: only counts, via `membership_proposal_list()`                                                                  |
+| `posts`                | nothing          | nothing                                  | read; insert own `update` / `showing_off`; delete own, except `checkin` posts                       | read; delete any (including `checkin` posts)                                                                            |
+| `daily_checkins`       | nothing          | nothing                                  | read; insert own, today only                                                                        | read                                                                                                                    |
+| `body_checkins`        | nothing          | nothing                                  | read; insert own, this week only                                                                    | read                                                                                                                    |
+| `reactions`            | nothing          | nothing                                  | read; insert and delete own                                                                         | read                                                                                                                    |
+| `comments`             | nothing          | nothing                                  | read; insert own; delete own                                                                        | read; delete any                                                                                                        |
+| `post-photos`          | nothing          | nothing                                  | read all; upload under own folder; delete own                                                       | read all; delete any                                                                                                    |
+| Functions              | `keep_alive()`   | `is_member()`, `is_admin()`, the helpers | the same, plus `waiting_accounts`, `membership_proposal_list`, `propose_member`, `vote_on_proposal` | the same, except `propose_member` and `vote_on_proposal` (they raise), plus `admin_admit_member`, `admin_remove_member` |
 
 Details worth knowing:
 
@@ -79,24 +83,32 @@ Details worth knowing:
 - The admin cannot insert posts, check-ins, comments or reactions, because it is not a member.
 - A client cannot choose `id` or `created_at` on check-ins (column-level privileges), and cannot set
   `checkin_id` on a post.
-- `memberships.admitted_by` holds the admin's user id, which members can read. It is an opaque id; the
-  admin's profile is hidden from members.
+- `memberships.admitted_by` holds the user id of the member who proposed the candidate, or of the admin
+  who admitted them directly. Members can read it as an opaque id; the admin's profile is hidden from
+  members.
+- Individual votes are secret ([D-35](decisions.md#d-35-membership-by-proposal-and-vote)).
+  `proposal_votes` has no client privilege and no policy; only the `security definer` functions read it,
+  and they return counts and the caller's own vote.
 - Deleting a post deletes its comments and reactions. It does **not** delete the photo file in storage
   yet; the code that removes a post will also have to remove its photo.
 
 ### Functions
 
-| Function                           | Who can call it       | Does                                                                                     |
-| ---------------------------------- | --------------------- | ---------------------------------------------------------------------------------------- |
-| `ist_today()`                      | signed in             | Today's date in `Asia/Kolkata`.                                                          |
-| `clean_text(t text)`               | signed in             | Trims whitespace, Unicode spaces and zero-width characters from both ends of `t`.        |
-| `week_start(d date)`               | signed in             | The Monday of the week that contains `d`.                                                |
-| `is_member()`, `is_admin()`        | signed in             | Whether the caller is a member or an admin. `security definer`, empty `search_path`.     |
-| `admin_admit_member(target uuid)`  | signed in, admin only | Adds `target` to `memberships` (harmless if they are already in). Raises for non-admins. |
-| `admin_remove_member(target uuid)` | signed in, admin only | Removes `target` from `memberships`.                                                     |
-| `keep_alive()`                     | everyone, no session  | Returns the current time. For the keep-alive workflow; exposes no data.                  |
+| Function                                       | Who can call it       | Does                                                                                                                                                    |
+| ---------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ist_today()`                                  | signed in             | Today's date in `Asia/Kolkata`.                                                                                                                         |
+| `clean_text(t text)`                           | signed in             | Trims whitespace, Unicode spaces and zero-width characters from both ends of `t`.                                                                       |
+| `week_start(d date)`                           | signed in             | The Monday of the week that contains `d`.                                                                                                               |
+| `is_member()`, `is_admin()`                    | signed in             | Whether the caller is a member or an admin. `security definer`, empty `search_path`.                                                                    |
+| `admin_admit_member(target uuid)`              | signed in, admin only | Adds `target` to `memberships` (harmless if they are already in). Raises for non-admins.                                                                |
+| `admin_remove_member(target uuid)`             | signed in, admin only | Removes `target` from `memberships`.                                                                                                                    |
+| `waiting_accounts()`                           | member or admin       | Waiting accounts (no membership, not an admin): `id`, `display_name`, `created_at`, `has_pending_proposal`. No emails.                                  |
+| `propose_member(candidate uuid)`               | member only           | Opens a proposal for a waiting account and returns its id. Raises for the Ghost, for a member or admin as candidate, and for a second pending proposal. |
+| `vote_on_proposal(proposal uuid, yes boolean)` | member only           | Records or changes the caller's vote on a pending proposal, then decides it (rule below). Returns the status. Raises once the proposal is decided.      |
+| `membership_proposal_list()`                   | member or admin       | Pending proposals, then the last 10 decided: candidate and proposer names, status, yes and no counts, the caller's own vote. No emails.                 |
+| `keep_alive()`                                 | everyone, no session  | Returns the current time. For the keep-alive workflow; exposes no data.                                                                                 |
 
-The other functions (`handle_new_user`, `prevent_admin_member`, `create_checkin_post`) are trigger
+The other functions (`handle_new_user`, `prevent_admin_member`, `create_checkin_post`, `close_proposals_on_admission`) are trigger
 functions and have no client privileges.
 
 ### Profiles and the display name
@@ -153,8 +165,10 @@ because it is not idempotent).
    repository.
 
 2. **SQL editor**: open the Supabase dashboard, **SQL Editor**, paste the contents of
-   `supabase/migrations/20261215120000_core_schema.sql` and run it once. Use this for every later
-   migration too, in file order.
+   `supabase/migrations/20261215120000_core_schema.sql` and run it once. Then do the same with
+   `supabase/migrations/20261215150000_membership_votes.sql`. Always apply in file order: the core
+   schema first, then the membership migration (it depends on the core schema). The CLI route
+   (`db push --remote`) applies both in that order, skipping any already recorded.
 
 Do not run the same migration twice (it is not idempotent). Applying it once is enough for existing
 accounts: the profile backfill in the file creates a profile for every account already in
@@ -162,11 +176,13 @@ accounts: the profile backfill in the file creates a profile for every account a
 
 ### Check it worked
 
-Run this in the SQL editor after applying. Every row should read as described (these checks were run
-after the 15 Dec 2026 apply and all matched):
+Run this in the SQL editor after applying both migrations (the core schema and
+`20261215150000_membership_votes.sql`). Every row should read as described. The checks were run
+after the 15 Dec 2026 apply of the core schema alone, when they matched with eight tables; with the
+membership migration applied too they expect ten:
 
 ```sql
--- 1. All eight tables have row level security on (expect eight rows, all true).
+-- 1. All ten tables have row level security on (expect ten rows, all true).
 select c.relname, c.relrowsecurity
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public' and c.relkind = 'r'
@@ -268,11 +284,12 @@ category, photo and length constraints; no edits to posts, check-ins, comments o
 by author and admin only (a check-in post only by the admin); reactions and comments ownership and limits; admitting and removing members
 (admin only, idempotent, admin never a member); `anon` getting nothing but `keep_alive`; storage path,
 read and delete rules; RLS enabled on every public table; no email column in `public`; deny-by-default
-privileges for new tables; cascades from `auth.users`. Several tests were checked by deliberately
+privileges for new tables; cascades from `auth.users`. Membership votes (`supabase/tests/membership.test.mjs`): who can read and call what, no direct writes, proposing rules, the decision rule with one, two and three members, changing a vote while pending, nothing after the decision, the Ghost unable to propose or vote, admitting closing a pending proposal, no emails in any result. Several tests were checked by deliberately
 breaking the migration and seeing them fail.
 
 ### Not covered by the tests
 
+- **Two votes at the same moment.** The proposal row is locked in `vote_on_proposal`, but PGlite runs one connection, so only the sequential "vote after the decision fails" case is tested.
 - **PostgREST, GoTrue and the Storage API.** The tests call SQL directly. The Storage service's file
   size and MIME limits, signed URLs, and what PostgREST does with column-level privileges are not
   exercised.
@@ -300,6 +317,30 @@ without the revoke a visitor could call the function. The test "holds execute on
 public except keep_alive" fails if one is missed (it asks whether `anon` can execute each function,
 which includes `PUBLIC`).
 
+## Membership by proposal and vote
+
+Migration `20261215150000_membership_votes.sql` ([D-35](decisions.md#d-35-membership-by-proposal-and-vote)). A member proposes a
+waiting account by its display name; members vote; the Ghost can still admit and remove directly with
+`admin_admit_member` and `admin_remove_member`, which are unchanged. Clients never write the two tables:
+every change goes through a `security definer` function (empty `search_path`) that checks `is_member()` or
+`is_admin()` itself.
+
+- **Waiting account:** a profile with no membership that is not an admin. Members and the Ghost see only
+  their names (`waiting_accounts()`); no function or table returns an email.
+- **Rule** (judgement call, D-35): with `n` current members, a proposal is **approved** when `yes * 2 > n`
+  (the person is admitted, `admitted_by` is the proposer) and **rejected** when `no * 2 >= n`. Only votes
+  of people who are still members count. The proposal row is locked (`for update`) while deciding, so two
+  votes at once cannot both admit.
+- **Changing a vote** (judgement call, D-35): allowed while the proposal is pending, not after.
+- A trigger on `memberships` closes a person's pending proposal when they get in by any route (the Ghost,
+  SQL), so it cannot linger and block a later proposal.
+- The Ghost is not a member, so it cannot propose or vote.
+- **Individual votes are secret** (D-35; the owner can revisit it). `proposal_votes` has no client
+  privilege and no policy, so no client can read who voted how. `membership_proposal_list()` returns
+  only the yes and no counts and the caller's own vote.
+- If the candidate became an admin while the proposal was open, `vote_on_proposal` closes it as
+  `rejected` and returns `'rejected'` without adding a membership or raising.
+
 ## Not verified
 
 The core schema migration was applied to the hosted project on 15 Dec 2026 and the post-apply checks
@@ -314,6 +355,8 @@ matched. These are still unverified:
   against the hosted project has not been confirmed.
 - **The tests against real Postgres.** The PGlite and shim tests have not been run against a real
   Postgres, GoTrue or the hosted project.
+- **The membership migration.** It is not applied to the hosted project yet (the owner applies it, see
+  [applying the migration](#applying-the-migration-the-owner-does-this)), and the functions have been run only on PGlite.
 - **Generated types.** `database.types.ts` is still hand-written and has not been compared with the
   output of `npm run db:types`.
 

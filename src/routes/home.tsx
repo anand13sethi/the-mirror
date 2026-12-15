@@ -1,8 +1,9 @@
-import { CalendarDays, Inbox, Trophy, Vote } from 'lucide-react'
+import { CalendarDays, Inbox, Trophy } from 'lucide-react'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Card } from '@/components/ui/card'
 import { useAuth } from '@/features/auth'
+import { MembershipCard } from '@/features/membership'
 
 function greeting(hour: number) {
   if (hour >= 5 && hour < 12) return 'Good morning'
@@ -33,7 +34,8 @@ export function Component() {
         subtitle="A little progress beats another elaborate excuse."
       />
       {/* Top row: the leaderboard next to the weekly summary, stacked on phones. The membership
-          card sits under the leaderboard. Placeholders only: no numbers, no names. */}
+          card sits under the leaderboard. The leaderboard and week summary are placeholders: no numbers,
+          no names. */}
       <div className="grid gap-[15px] md:grid-cols-2 md:gap-[19px]">
         <Card>
           <EmptyState
@@ -51,14 +53,7 @@ export function Component() {
             description="The weekly report will show here."
           />
         </Card>
-        <Card>
-          <EmptyState
-            as="h2"
-            icon={Vote}
-            title="Membership"
-            description="Proposals and votes will show here."
-          />
-        </Card>
+        <MembershipCard />
       </div>
       <Card className="mt-[15px] md:mt-[19px]">
         <EmptyState
