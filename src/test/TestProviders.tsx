@@ -5,10 +5,12 @@ import { AuthProvider, type AuthService } from '@/features/auth'
 import { ComposerServiceContext, type ComposerService } from '@/features/composer'
 import { FeedServiceContext, type FeedService } from '@/features/feed'
 import { MembershipServiceContext, type MembershipService } from '@/features/membership'
+import { WeeklyReportServiceContext, type WeeklyReportService } from '@/features/weekly-report'
 import { fakeAccessService } from '@/test/fake-access-service'
 import { fakeComposerService } from '@/test/fake-composer-service'
 import { fakeFeedService } from '@/test/fake-feed-service'
 import { fakeMembershipService } from '@/test/fake-membership-service'
+import { fakeWeeklyReportService } from '@/test/fake-weekly-report-service'
 
 type Props = {
   children: ReactNode
@@ -24,12 +26,15 @@ type Props = {
   feedService?: FeedService
   /** Defaults to one that posts successfully. */
   composerService?: ComposerService
+  /** Defaults to one with no published report. */
+  weeklyReportService?: WeeklyReportService
 }
 
 const DEFAULT_ACCESS_SERVICE = fakeAccessService()
 const DEFAULT_MEMBERSHIP_SERVICE = fakeMembershipService()
 const DEFAULT_FEED_SERVICE = fakeFeedService()
 const DEFAULT_COMPOSER_SERVICE = fakeComposerService()
+const DEFAULT_WEEKLY_REPORT_SERVICE = fakeWeeklyReportService()
 
 /** The app's provider stack, with fake auth and access services. */
 export function TestProviders({
@@ -41,6 +46,7 @@ export function TestProviders({
   membershipService = DEFAULT_MEMBERSHIP_SERVICE,
   feedService = DEFAULT_FEED_SERVICE,
   composerService = DEFAULT_COMPOSER_SERVICE,
+  weeklyReportService = DEFAULT_WEEKLY_REPORT_SERVICE,
 }: Props) {
   return (
     <QueryClientProvider client={queryClient}>
@@ -48,7 +54,11 @@ export function TestProviders({
         <AccessServiceContext value={accessService}>
           <MembershipServiceContext value={membershipService}>
             <FeedServiceContext value={feedService}>
-              <ComposerServiceContext value={composerService}>{children}</ComposerServiceContext>
+              <ComposerServiceContext value={composerService}>
+                <WeeklyReportServiceContext value={weeklyReportService}>
+                  {children}
+                </WeeklyReportServiceContext>
+              </ComposerServiceContext>
             </FeedServiceContext>
           </MembershipServiceContext>
         </AccessServiceContext>
