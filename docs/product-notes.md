@@ -1,5 +1,7 @@
 # Product notes
 
+> Docs index: [README](../README.md#docs-index). Related: [design](design.md), [auth](auth.md), [decisions](decisions.md#d-10-registration-model-an-account-is-not-a-membership).
+
 Behaviours implied by the [wireframe](wireframes/the-mirror-wireframes.html). This is documentation only: none of it is implemented yet, and the wireframe is a prototype, so treat these as intent to confirm, not a spec. Quotes are the wireframe's own wording.
 
 ## Numbers in the wireframe are invented

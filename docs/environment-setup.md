@@ -1,5 +1,7 @@
 # Environment setup (Supabase)
 
+> Docs index: [README](../README.md#docs-index). Related: [architecture](architecture.md#environment-and-secret-safety), [auth](auth.md), [deployment](deployment.md).
+
 The Mirror's backend is a hosted Supabase project (Postgres, Auth, row level security). There is no
 local Supabase stack: we do not run Docker, and `supabase/` only holds the CLI config and the
 (currently empty) migrations folder. Everything below uses the hosted dashboard.
@@ -173,7 +175,7 @@ npm run db:types
 
 The CLI is a devDependency (`supabase` 3.x). **It is optional for running the app**: you only
 need it for `db:types` and (later) migrations. Known trade-off: its platform binary
-(`@supabase/cli-<platform>`, about 129 MB on macOS arm64) is downloaded by every `npm ci`,
+(`@supabase/cli-<platform>`, about 120 MB on macOS arm64, about 145 MB on Linux x64, which is what CI and Workers Builds download) is downloaded by every `npm ci`,
 including CI and Workers Builds, which makes installs slower and larger. If that starts to hurt,
 move the CLI out of `devDependencies` and run it with `npx` on demand. Run it through `npm run supabase -- <args>`, which
 (via `scripts/supabase.mjs`) sets `SUPABASE_HOME` to the git-ignored `.cache/supabase-home` and

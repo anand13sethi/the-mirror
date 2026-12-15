@@ -1,0 +1,522 @@
+# Decisions
+
+A log of the significant decisions made while building the foundation (pull requests #1 to #9),
+newest information last within each entry. Each entry has a context, the decision, its
+consequences, a status and where to read more. After the log come the **known limitations** and the
+**open decisions that need the owner's call**.
+
+Conventions: "Accepted" means it is in the code or config today. "Accepted, not verified live" means
+it depends on a real Supabase project or a real Cloudflare deployment that has not been exercised
+yet ([verification.md](verification.md)). Pull request numbers refer to the squash-merge commits on
+`main`.
+
+## Index
+
+| #    | Decision                                                             | Area       |
+| ---- | -------------------------------------------------------------------- | ---------- |
+| D-01 | Vite 8, React 19, TypeScript 6                                       | Tooling    |
+| D-02 | ESLint 10 with flat config and type-aware rules                      | Tooling    |
+| D-03 | Node engines range                                                   | Tooling    |
+| D-04 | Exact dependency pins                                                | Tooling    |
+| D-05 | Project-local isolation policy                                       | Tooling    |
+| D-06 | Cloudflare Workers static assets, not Pages                          | Deployment |
+| D-07 | SPA fallback through `not_found_handling`                            | Deployment |
+| D-08 | `robots.txt` allows crawling, `X-Robots-Tag` says noindex            | Deployment |
+| D-09 | Publishable key, not the legacy anon key                             | Security   |
+| D-10 | Registration model: an account is not a membership                   | Security   |
+| D-11 | No group or member name is hardcoded                                 | Product    |
+| D-12 | Light theme only                                                     | Design     |
+| D-13 | Tailwind 4 with two breakpoints (641px and 901px)                    | Design     |
+| D-14 | Hand-written shadcn-style components, CLI on demand                  | Design     |
+| D-15 | Self-hosted Inter                                                    | Design     |
+| D-16 | Anonymized wireframe committed to the repository                     | Process    |
+| D-17 | Screenshot tooling with a project-local Chromium                     | Process    |
+| D-18 | React Router 8 in data mode with layout routes                       | App        |
+| D-19 | Supabase CLI 3.x as a dev dependency                                 | Tooling    |
+| D-20 | Environment validation without dependencies, plus a build guard      | Security   |
+| D-21 | `zod` only in the forms chunk, supabase-js in its own chunk          | App        |
+| D-22 | `AuthService` interface, provider driven only by `onAuthStateChange` | Auth       |
+| D-23 | PKCE and the cross-device confirmation caveat                        | Auth       |
+| D-24 | No account enumeration                                               | Auth       |
+| D-25 | `next` sanitiser                                                     | Auth       |
+| D-26 | Passwords: 8 characters minimum, 72 bytes maximum                    | Auth       |
+| D-27 | One error type (`AppError`) and TanStack Query defaults              | App        |
+| D-28 | PWA: prompt-mode updates, no runtime caching, precache scope         | PWA        |
+| D-29 | Navigation fallback denylist is an explicit extension list           | PWA        |
+| D-30 | Stale chunks under Workers SPA mode: accept and mitigate             | PWA        |
+| D-31 | GitHub workflow                                                      | Process    |
+| D-32 | Documentation checks in CI                                           | Process    |
+
+## Decision log
+
+### D-01 Vite 8, React 19, TypeScript 6
+
+- **Context.** A greenfield single-page app wanting the current toolchain.
+- **Decision.** Vite 8 (Rolldown-based, so chunking is configured under `build.rolldownOptions`),
+  React 19, TypeScript 6.0.x. TypeScript is **held at 6.0.x** because `typescript-eslint` 8.76 declares
+  `typescript >=4.8.4 <6.1.0` as its peer range; moving to a newer TypeScript means waiting for a
+  typescript-eslint release that allows it.
+- **Consequences.** Newer build behaviour (for example `codeSplitting.groups`); `erasableSyntaxOnly`
+  is on, so no parameter properties or enums.
+- **Status.** Accepted. **Reference.** PR #1; `package.json`, `tsconfig.*.json`.
+
+### D-02 ESLint 10, flat config, type-aware rules
+
+- **Context.** Lint must enforce architecture, not only style.
+- **Decision.** ESLint 10 with `eslint.config.js`, `typescript-eslint` `recommendedTypeChecked` on
+  `src/`, `eslint-plugin-react-hooks` and `react-refresh`, run with `--max-warnings 0`. The layering
+  rules (D-21 context, [architecture.md](architecture.md)) are generated from the folders in
+  `src/features`.
+- **Consequences.** Slower lint than untyped, but real guard rails. `react-refresh` forces
+  component-only exports in `.tsx` (relaxed for `components/ui`).
+- **Status.** Accepted. **Reference.** PR #1, PR #6; `eslint.config.js`.
+
+### D-03 Node engines range
+
+- **Context.** CI, Cloudflare Workers Builds and every developer need the same supported Node.
+- **Decision.** `engines.node` is `^22.22.2 || ^24.15.0 || >=26.0.0`, the intersection of what the
+  dependencies support (`jsdom` 31.3 is the most restrictive entry; `react-router` 8 needs
+  `>=22.22.0`, `wrangler` 4.173 `>=22.19.0`). `.nvmrc` pins `24` for CI parity and for Workers Builds,
+  which reads it. `engine-strict` in `.npmrc` turns a mismatch into an install error.
+- **Consequences.** Node 20 and odd-numbered releases are unsupported. Bump the range when a
+  dependency's `engines` changes.
+- **Status.** Accepted. **Reference.** PR #1; [deployment.md](deployment.md#4-nodejs-version).
+
+### D-04 Exact dependency pins
+
+- **Context.** Reproducible builds and reviewable upgrades.
+- **Decision.** Every dependency is pinned to an exact version (`save-exact` in `.npmrc`); CI uses
+  `npm ci`. One `overrides` entry pins `workbox-build`'s `glob` to 14.0.9 to clear four audit
+  findings (reason and removal condition in [pwa.md](pwa.md#dependency-notes)).
+- **Install-scripts notice.** npm 11.20 prints a notice after `npm ci` that three packages have
+  install scripts not covered by `allowScripts`. Leave as is: `esbuild` and `workerd` ship prebuilt
+  platform packages whose install scripts only verify them, and `fsevents` is macOS-only. Revisit if
+  npm makes install scripts opt-in.
+- **Consequences.** Upgrades are explicit commits; nothing drifts by itself.
+- **Status.** Accepted. **Reference.** PR #1, PR #8.
+
+### D-05 Project-local isolation policy
+
+- **Context.** The project must be reproducible and leave a developer's machine alone.
+- **Decision.** No global installs and no writes outside the project: the Supabase CLI runs through
+  `scripts/supabase.mjs`, which sets `SUPABASE_HOME` to `.cache/supabase-home` and disables telemetry,
+  the update notifier and the keyring; `scripts/preview-cf.mjs` redirects wrangler's `HOME`, XDG
+  and temp folders into `.wrangler/`; Playwright's Chromium lives in `node_modules`
+  (`PLAYWRIGHT_BROWSERS_PATH=0`); the shadcn CLI runs on demand with its cache in `.cache/`. Tooling
+  state is git-ignored.
+- **Consequences.** Wrapper scripts to maintain; a bare `supabase` or `wrangler` call bypasses the
+  protection (documented as "never do this"). Windows would need extra redirects (noted in the
+  script).
+- **Status.** Accepted. **Reference.** PR #2, #3, #6; [supabase/README.md](../supabase/README.md),
+  [visual-review.md](visual-review.md).
+
+### D-06 Cloudflare Workers static assets, not Pages
+
+- **Context.** Where to host a static SPA for free.
+- **Decision.** An assets-only Worker built by Workers Builds (`wrangler.jsonc`, no `main`). Cloudflare
+  now steers new projects to Workers, and Pages lives on `pages.dev` while Workers live on
+  `workers.dev`, so switching later would change the origin and break installed PWAs, stored
+  sessions and Supabase redirect URLs.
+- **Consequences.** The `workers.dev` subdomain and the Worker name become part of the permanent
+  address (open decision O-07). Preview URLs come from `wrangler preview`.
+- **Status.** Accepted, not verified live. **Reference.** PR #2; [deployment.md](deployment.md).
+
+### D-07 SPA fallback through `not_found_handling`
+
+- **Context.** Refreshing `/progress` must load the app.
+- **Decision.** `assets.not_found_handling: "single-page-application"` in `wrangler.jsonc`; no
+  `_redirects` file (a catch-all could hijack real JS and CSS). `scripts/check-dist.mjs` fails if the
+  setting drifts or a catch-all appears. Never switch it to `404-page`.
+- **Consequences.** Missing files also return the shell (D-30).
+- **Status.** Accepted. **Reference.** PR #2; [deployment.md](deployment.md#8-spa-routing-_redirects-and-_headers).
+
+### D-08 `robots.txt` allows crawling, `X-Robots-Tag` says noindex
+
+- **Context.** The app is private and must stay out of search results.
+- **Decision.** `public/robots.txt` allows everything, and `public/_headers` sends
+  `X-Robots-Tag: noindex, nofollow` on every response. A `Disallow` in `robots.txt` would stop
+  crawlers from ever reading the noindex header, so a blocked URL could still be listed.
+- **Consequences.** URLs are public but unindexed; real privacy is the application layer (and,
+  optionally, Cloudflare Access).
+- **Status.** Accepted. **Reference.** PR #2; [deployment.md](deployment.md#7-keeping-the-site-private).
+
+### D-09 Publishable key, not the legacy anon key
+
+- **Context.** Supabase is retiring the legacy `anon` and `service_role` JWT keys in favour of
+  publishable and secret keys.
+- **Decision.** The app accepts only `sb_publishable_...`. A JWT cannot be told from a
+  `service_role` JWT by prefix, and one accepted format means one rule to check and document.
+- **Consequences.** A pasted legacy anon key is reported as invalid.
+- **Status.** Accepted. **Reference.** PR #6; [environment-setup.md](environment-setup.md).
+
+### D-10 Registration model: an account is not a membership
+
+- **Context.** The app is invitation-only; the wireframe has members join by proposal and vote.
+- **Decision.** Signing up creates an identity and nothing more. Access to group data requires
+  membership, granted by proposal and vote, and enforced by row level security. The UI guard is a
+  convenience.
+- **Consequences.** A signed-in non-member must get no group data from the API; the policies do not
+  exist yet because there is no schema. Self-registration is open until membership gating exists
+  (open decision O-11 discusses the next phase).
+- **Status.** Accepted (design), not implemented in the database. **Reference.** PR #6, #7;
+  [auth.md](auth.md), [product-notes.md](product-notes.md).
+
+### D-11 No group or member name is hardcoded
+
+- **Context.** The wireframe contains demo names and numbers.
+- **Decision.** Group and member names, and every number, are data that arrives from the backend.
+  Copy and tests use neutral placeholders; the wireframe itself is anonymized.
+- **Status.** Accepted. **Reference.** PR #3; [product-notes.md](product-notes.md).
+
+### D-12 Light theme only
+
+- **Decision.** Only the light palette from the wireframe is defined; no theme provider or toggle.
+  Dark mode later means a `.dark` block overriding the variables (steps in [design.md](design.md#light-only-and-adding-dark-mode-later)).
+- **Consequences.** `sonner` is pinned to `theme="light"`; the PWA theme colour is the dark sidebar
+  colour `#111318`.
+- **Status.** Accepted. **Reference.** PR #4.
+
+### D-13 Tailwind 4 with two breakpoints (641px and 901px)
+
+- **Context.** The wireframe is desktop-first with `max-width: 640px` and `900px`; Tailwind is
+  mobile-first.
+- **Decision.** Tailwind CSS 4 (`@tailwindcss/vite`, no config file). Default breakpoints are
+  removed; `sm` is 641px and `md` is 901px, one pixel above the wireframe thresholds.
+- **Consequences.** Pasted code using `lg:`, `xl:` or `2xl:` silently produces no CSS.
+- **Status.** Accepted. **Reference.** PR #4; [design.md](design.md).
+
+### D-14 Hand-written shadcn-style components, CLI on demand
+
+- **Decision.** UI primitives in `src/components/ui` are written by hand in the shadcn style, restyled
+  to the wireframe on `radix-ui`. The shadcn CLI is not a dependency (it pulls about 170 packages);
+  `components.json` exists so it can be run on demand with its cache inside `.cache/`.
+- **Consequences.** More manual work per component; a smaller dependency tree.
+- **Status.** Accepted. **Reference.** PR #4; [design.md](design.md#adding-a-shadcn-component).
+
+### D-15 Self-hosted Inter
+
+- **Decision.** `@fontsource-variable/inter` bundles the font; no third-party font requests. The PWA
+  precaches only the Latin and Latin Extended subsets (D-28).
+- **Status.** Accepted. **Reference.** PR #4, #8.
+
+### D-16 Anonymized wireframe committed to the repository
+
+- **Context.** UI work is judged against a wireframe; the repository is public.
+- **Decision.** `docs/wireframes/the-mirror-wireframes.html` is an anonymized copy (placeholders for
+  all names). The original lives outside the repository and is never committed.
+- **Status.** Accepted. **Reference.** PR #3; [wireframes/README.md](wireframes/README.md).
+
+### D-17 Screenshot tooling with a project-local Chromium
+
+- **Decision.** `npm run screenshots` captures the wireframe and the app at several widths with
+  Playwright, using a headless Chromium shell stored inside `node_modules` (about 213 MiB, installed
+  by `npm run screenshots:install`). Local only: not in CI, no end-to-end tests. Screenshots are
+  git-ignored because they may contain personal data.
+- **Consequences.** A fresh `npm ci` removes the browser; reinstall it when needed.
+- **Status.** Accepted. **Reference.** PR #3; [visual-review.md](visual-review.md).
+
+### D-18 React Router 8 in data mode with layout routes
+
+- **Decision.** `createBrowserRouter` with a route tree of layout routes (`RootLayout`, `PublicOnly`,
+  `RequireAuth`, `AppShell`) and lazy page modules (`lazy: () => import(...)`, each exporting
+  `Component`). Titles come from `handle.title`. `/design` is registered only in development builds.
+- **Consequences.** Guards are layout routes without a path, so they wrap many pages in one place.
+- **Status.** Accepted. **Reference.** PR #5; [architecture.md](architecture.md#route-tree).
+
+### D-19 Supabase CLI 3.x as a dev dependency
+
+- **Context.** The CLI is needed for `db:types` and, later, migrations.
+- **Decision.** `supabase` 3.6 is a devDependency, run only through `npm run supabase -- <args>` (D-05).
+  Version 3 uses `supabase/config.jsonc` (not `config.toml`) and `gen types --remote=<ref>` (not
+  `--project-id`). Its platform binary is about 120 MB on macOS arm64 (about 145 MB on Linux x64, which is what CI
+  and Workers Builds download) and every `npm ci` downloads it,
+  including CI and Workers Builds.
+- **Consequences.** Slower, larger installs. Whether to keep it is open decision O-03.
+- **Status.** Accepted, under review. **Reference.** PR #6; [environment-setup.md](environment-setup.md#about-the-cli).
+
+### D-20 Environment validation without dependencies, plus a build guard
+
+- **Decision.** `src/config/env-validation.ts` is pure and dependency-free, shared by the app and by
+  `vite.config.ts`. The build plugin fails `dev`, `build` and tests if any `VITE_*` value is an
+  `sb_secret_` key or a `service_role` JWT (Workers Builds only runs `npm run build`, so this is the
+  guard that protects deployments). `check:dist` scans `dist/` as a second line. Messages name
+  variables, never values. Missing or malformed values do not throw: they produce a "not
+  configured" state (D-22 shows it in the UI).
+- **Consequences.** Misconfiguration is visible, not fatal; a pasted secret stops the build.
+- **Status.** Accepted. **Reference.** PR #6; [environment-setup.md](environment-setup.md).
+
+### D-21 `zod` only in the forms chunk, supabase-js in its own chunk
+
+- **Context.** Keep the initial bundle small.
+- **Decision.** Forms (react-hook-form, zod, resolvers) are reachable only through the feature's
+  `forms.ts` entry, imported by the lazy login and register routes. `@supabase/*` gets a dedicated
+  `vendor-supabase` chunk (`vite.config.ts`). The ESLint rules also make `forms.ts` the only
+  non-index entry a feature may expose.
+- **Consequences.** Initial load pays for supabase-js (it is imported by the auth service) but not for
+  forms; sizes are in [verification.md](verification.md#bundle-sizes).
+- **Status.** Accepted. **Reference.** PR #6, #7.
+
+### D-22 `AuthService` interface, provider driven only by `onAuthStateChange`
+
+- **Decision.** The UI depends on an `AuthService` interface; the Supabase implementation and an inert
+  "unconfigured" implementation sit behind it. `AuthProvider` has no separate "get session" call; the
+  first `INITIAL` event moves `loading` to a real state, so guards never redirect early. Callbacks stay
+  synchronous (supabase-js holds a lock while running them). The query cache is cleared on sign-out
+  and when the user changes. No Supabase type leaves the services.
+- **Consequences.** Tests use a `FakeAuthService`, never Supabase.
+- **Status.** Accepted. **Reference.** PR #7; [auth.md](auth.md).
+
+### D-23 PKCE and the cross-device confirmation caveat
+
+- **Decision.** supabase-js runs the PKCE flow. The confirmation link needs a verifier stored in the
+  browser that started sign-up, so on another device it cannot complete; the person lands on
+  `/login?verified=1`, sees a note, and signs in with their password. Tradeoff accepted for the
+  protection against stolen or forwarded links.
+- **Status.** Accepted, not verified live. **Reference.** PR #7; [auth.md](auth.md#security-notes).
+
+### D-24 No account enumeration
+
+- **Decision.** Every credential failure at sign-in produces one sentence (except unconfirmed email,
+  which Supabase reports only after the password was checked), and an already-registered address at
+  sign-up gets the same "check your email" result. Error text always comes from our own copy.
+- **Consequences.** With email confirmation off (development) the "check your email" message is a
+  small fib; production keeps confirmation on.
+- **Status.** Accepted. **Reference.** PR #7; [auth.md](auth.md#errors-and-user-enumeration).
+
+### D-25 `next` sanitiser
+
+- **Decision.** The `next` redirect parameter is attacker-controlled, so `safeNext` accepts only
+  same-origin in-app paths: it rejects schemes, `//`, backslashes and control characters, decodes
+  repeatedly, resolves dot segments, refuses the auth pages (loops), caps the length and re-validates
+  its own output. `next` is only ever used as a router path.
+- **Status.** Accepted (hardened after review). **Reference.** PR #7; `src/lib/safe-next.ts`.
+
+### D-26 Passwords: 8 characters minimum, 72 bytes maximum
+
+- **Decision.** Minimum 8 characters, maximum 72 **bytes**: bcrypt ignores everything past byte 72, so
+  counting bytes rejects a multi-byte password instead of silently truncating it. Passwords are
+  never trimmed and not re-validated at sign-in. The project's dashboard minimum should match.
+- **Status.** Accepted. **Reference.** PR #7; [auth.md](auth.md#passwords).
+
+### D-27 One error type (`AppError`) and TanStack Query defaults
+
+- **Decision.** Services translate everything into `AppError` with a code and user-safe copy; raw
+  server text is kept in `cause` and never shown. The query client retries once, only for
+  failures that might be temporary, with a 30 s stale time. Query keys come from one factory per
+  feature.
+- **Status.** Accepted. **Reference.** PR #6; [architecture.md](architecture.md#error-handling).
+
+### D-28 PWA: prompt-mode updates, no runtime caching, precache scope
+
+- **Decision.** `vite-plugin-pwa` with `generateSW` and `registerType: 'prompt'`: a new worker waits
+  and a toast with a Reload button applies it (no `skipWaiting` or `clientsClaim`, so a tab never
+  changes version underneath someone). **No runtime caching at all**: Supabase traffic and `?code=`
+  callbacks always reach the network, and `check:dist` fails if `sw.js` gains a runtime route, a
+  default or catch handler, or a Supabase URL. The precache covers the shell, every lazy route chunk,
+  icons, the manifest and only the Latin and Latin Extended Inter subsets. The worker is production
+  only. `start_url` is `/home`.
+- **Consequences.** Offline you get the shell and the offline banner, not data. Reload reloads every
+  open tab (see Known limitations). Push notifications will need `injectManifest`.
+- **Status.** Accepted. **Reference.** PR #8; [pwa.md](pwa.md).
+
+### D-29 Navigation fallback denylist is an explicit extension list
+
+- **Decision.** The service worker serves the shell for navigations except under `/assets/` and for
+  paths ending in a known static-file extension (`js`, `css`, `map`, `json`, `txt`, `xml`,
+  `webmanifest`, `png`, `svg`, `ico`, `woff`, `woff2`), ignoring the query string. "Anything with a
+  dot" was rejected so a future dotted route (`/u/jane.doe`) still works offline. The patterns live in
+  `src/config/pwa-navigation.ts`, unit-tested and shared with `vite.config.ts`.
+- **Status.** Accepted. **Reference.** PR #8.
+
+### D-30 Stale chunks under Workers SPA mode: accept and mitigate
+
+- **Context.** In SPA mode a missing hashed file returns the shell with `200 text/html` and the
+  immutable cache header (checked locally with every `Sec-Fetch-*` and `Accept` variation).
+- **Decision.** Accept it for now and mitigate: the `vite:preloadError` reload guard, the service
+  worker's `/assets/` denylist and precache cleanup, and the update toast. A tiny Worker on misses
+  is the recommended future fix (open decision O-05).
+- **Consequences.** A rollback or revert commit can resurface a URL that a browser cached as HTML.
+- **Status.** Accepted limitation; edge behaviour not verified live. **Reference.** PR #8;
+  [pwa.md](pwa.md#deployed-behaviour-missing-assets-and-stale-chunks).
+
+### D-31 GitHub workflow
+
+- **Decision.** Recorded from the owner's repository settings, which live on GitHub and cannot be
+  verified from the code: pull requests are authored through a GitHub App, merged **squash-only**,
+  and `main` is protected by a ruleset that requires 1 approval, approval of the most recent push
+  and linear history (recorded from the settings, not verifiable from code); the repository uses a personal identity only (no work
+  account); the repository is **public**, which is why secrets, real names and personal data must
+  stay out of it. CI is `.github/workflows/ci.yml` (Node from `.nvmrc`, `npm ci`, then lint,
+  typecheck, format check, test, build, `check:dist`, `docs:check`).
+- **Consequences.** Whether the ruleset marks the CI check as required is not verified (see
+  [verification.md](verification.md#not-verified)).
+- **Status.** Accepted. **Reference.** PR #1; README "Contributing".
+
+### D-32 Documentation checks in CI
+
+- **Decision.** `npm run docs:check` verifies relative links and anchors in the README and `docs/`,
+  that the README scripts table and `package.json` list the same scripts, and that no absolute
+  home-directory path appears. It scans the README, `supabase/README.md`, the pull request template
+  and `docs/`, and runs in CI. It does not enforce identity or privacy rules (who or what may appear
+  in the repository); those are enforced by review. Its known limitations are listed in the header
+  comment of `scripts/check-docs.mjs`.
+- **Status.** Accepted. **Reference.** PR #9; `scripts/check-docs.mjs`.
+
+## Known limitations
+
+- **Missing assets return the app shell** (`200 text/html`, immutable) under Workers SPA mode, which
+  can poison a browser's HTTP cache for a URL that a rollback or revert later re-creates (D-30).
+- **No Content-Security-Policy yet.** It is deferred until the Supabase origins and the inline
+  styles that sonner and Radix inject are final.
+- **Tapping Reload reloads every open tab**, so unsaved composer drafts will have to be persisted
+  before a composer ships.
+- **Offline is shell only.** No data, no queued writes, no background sync, no push.
+  `navigator.onLine` can say "online" on a dead connection; the banner is a hint.
+- **Session lives in `localStorage`**, so an XSS bug would expose tokens (standard for a static SPA).
+- **Email confirmation on another device does not sign you in** (PKCE, D-23).
+- **`/ghost` has no role logic.** It is a guarded visual placeholder; the real check belongs in the
+  database.
+- **No password reset, no profiles table, no schema, no RLS policies** (nothing to protect yet).
+- **Tailwind's source detection depends on `.gitignore`**, so a build from a folder that is not a git checkout is much larger (O-12).
+- **Nothing was exercised against a real Supabase project or a real Cloudflare deployment.**
+
+## Open decisions for the owner
+
+Each item lists options and a recommendation. Nothing here has been changed in the code.
+
+### O-01 Supabase email delivery (SMTP)
+
+The built-in sender delivers only to members of your Supabase organization and allows roughly two
+emails per hour, so friends will not receive confirmation emails.
+
+| Option                                   | Notes                                                                 |
+| ---------------------------------------- | --------------------------------------------------------------------- |
+| Built-in sender                          | Fine for you alone; unusable for friends.                             |
+| Custom SMTP (Resend or Brevo free tiers) | A sending domain or verified sender needed; enough for a small group. |
+| Confirmation off during development      | Quick iteration; the "check your email" copy becomes a small fib.     |
+
+**Recommendation.** Confirmation off while it is only you, custom SMTP before the first invitation.
+
+### O-02 One Supabase project or two
+
+The free plan allows two active projects; free projects pause after about a week of inactivity.
+
+| Option                        | Notes                                                                                  |
+| ----------------------------- | -------------------------------------------------------------------------------------- |
+| One project                   | Uses one slot; experiments and migrations touch the real data.                         |
+| Two (development, production) | Safer migrations and policy changes; two key sets and redirect lists; both slots used. |
+
+**Recommendation.** Start with one while there is no real data, add a development project when the
+first migrations land.
+
+### O-03 Keep the roughly 120 MB Supabase CLI devDependency?
+
+| Option                   | Notes                                                                                  |
+| ------------------------ | -------------------------------------------------------------------------------------- |
+| Keep as a devDependency  | Versioned with the lockfile; every `npm ci` (CI, Workers Builds) downloads the binary. |
+| Run on demand with `npx` | Faster installs; the CLI version is no longer locked by the lockfile.                  |
+
+**Recommendation.** Keep it until installs hurt or the first migration work is done; then reconsider.
+The wrapper script works either way.
+
+### O-04 Muted text colour fails WCAG AA for small text
+
+`--muted-foreground` is `#777d89` (taken from the wireframe). Computed contrast: 4.13:1 on white
+cards and 3.79:1 on the page background `#f4f5f7`, below the 4.5:1 AA threshold for small text.
+`#656b77` gives 5.35:1 and 4.91:1. Only this pair was measured; other pairs have not been audited.
+
+| Option              | Notes                                                                      |
+| ------------------- | -------------------------------------------------------------------------- |
+| Keep `#777d89`      | Matches the wireframe exactly; fails AA for small text.                    |
+| Change to `#656b77` | Passes AA on all three light surfaces; slightly darker than the wireframe. |
+
+**Recommendation.** Change it (one token in `src/styles/globals.css`, update the table in
+[design.md](design.md)) and record the deliberate deviation from the wireframe.
+
+### O-05 A tiny Worker for missing `/assets/*`, or accept the limitation
+
+| Option                           | Notes                                                                                                                                                                                            |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Accept the limitation            | No code; rollback and revert edge case remains.                                                                                                                                                  |
+| Shorter `max-age` on `/assets/*` | Cheap middle ground; the precache makes it nearly free for returning visitors.                                                                                                                   |
+| Worker that runs only on misses  | No `run_worker_first`; returns `404` with `Cache-Control: no-store` for `/assets/*` and serves `index.html` through the assets binding otherwise. Adds server code to an assets-only deployment. |
+
+**Recommendation.** Accept for now; revisit if stale-chunk errors appear, starting with the shorter
+`max-age`.
+
+### O-06 Profiles table as the source of truth for the display name
+
+Today the display name lives in `user_metadata`, which the user can edit and which is display-only.
+
+| Option                     | Notes                                                                                              |
+| -------------------------- | -------------------------------------------------------------------------------------------------- |
+| Keep `user_metadata`       | No schema needed; not queryable by other members, not trustworthy for display across users.        |
+| `profiles` table under RLS | Other members can read names through policies; one place to edit; needs a trigger or sign-up step. |
+
+**Recommendation.** Add a `profiles` table in the first schema migration and read names from it.
+
+### O-07 First-deploy risks
+
+- The **`workers.dev` account subdomain** becomes part of the permanent origin (PWA, sessions,
+  Supabase redirect URLs). Choose it deliberately; a custom domain avoids it.
+- The **Worker name must equal `the-mirror`** (`name` in `wrangler.jsonc`) or Workers Builds fails.
+- **Workers Builds uses npm 10.9.2** unless `packageManager` is set, while the lockfile is written by
+  a newer npm; if `npm ci` rejects it, add `packageManager` (see
+  [deployment.md](deployment.md#12-troubleshooting)).
+- Build variables must be set for both production and preview builds.
+
+**Recommendation.** Work through [deployment.md](deployment.md) once with a throwaway branch before
+inviting anyone, and record the real dashboard labels there.
+
+### O-08 Personal account details in `docs/deployment.md`
+
+**Applied.** The personal email address that used to be in `docs/deployment.md` (the Cloudflare login
+row and sign-up step) was replaced with the placeholder `you@example.com`. The GitHub account handle
+remains by choice: it is the public repository owner and is part of the repository URL anyway.
+Git history cannot be changed from here, so earlier commits may still contain the address; scrubbing
+it from history would mean rewriting the repository history, which is the owner's call and is not
+planned. Identity and privacy rules are enforced by review, not by `docs:check` (D-32).
+
+### O-09 A stray `~/.supabase/cli-latest` file
+
+An early run of the Supabase CLI outside the wrapper may have left a small `~/.supabase/cli-latest`
+file in a developer's home folder. It is harmless (a cached version string) and is not touched by the
+project. **Recommendation.** Delete it (and the folder if empty); always use `npm run supabase`.
+
+### O-10 A wider accessibility audit
+
+No other accessibility audit has been done (keyboard order, contrast of the status colours, screen
+reader pass). **Recommendation.** Schedule one before real members join.
+
+### O-11 What the next development phase could be (suggestion only)
+
+A natural order, none of it designed yet: first the **database schema and RLS** for groups and
+membership (including how the proposal-and-vote flow is enforced and how a non-member is kept
+out), then a **profiles** table (O-06), then the **composer**. The wireframe and
+[product-notes.md](product-notes.md) describe intent, but entities, columns and policies are for the
+owner to specify; this repository deliberately contains none.
+
+### O-12 Tailwind scans every non-ignored file (found during the from-scratch check)
+
+Tailwind 4 detects class names automatically in the project folder and relies on `.gitignore` to skip
+`node_modules`, `dist` and similar. In a folder that is **not a git checkout** it does not do that: the
+same source copied into a plain directory produced a 150 kB stylesheet (the real tree gives 27 kB)
+because it scanned `node_modules`, and a 976.78 KiB precache instead of 960.16 KiB even after excluding
+`node_modules`. Git checkouts (a clone, CI, Workers Builds) are not affected, so nothing is broken
+today. The same auto-detection also reads tracked files that are not source, such as `docs/` and the
+wireframe HTML; the effect on the current stylesheet was not measured.
+
+| Option                                                                                             | Notes                                                                                                                                                              |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Leave it                                                                                           | Works in every git checkout; a build from a tarball or a copied folder is bloated.                                                                                 |
+| Declare the sources explicitly (`source(none)` or `source('../')` plus `@source` for `index.html`) | Builds no longer depend on `.gitignore`; classes used only in docs stop generating CSS. One line to change in `src/styles/globals.css`, then re-check the visuals. |
+
+**Recommendation.** This is not a CI or Workers Builds risk, because both build from git checkouts. A
+one-line `@source` fix in `src/styles/globals.css` is a worthwhile small follow-up, rather than part of
+this documentation PR (PR #9 was documentation and verification only).
+
+**Measured sizes.** The precache figures come from different runs: the canonical one is **960.16 KiB**
+(27 entries), from a build in the working tree, which is a git checkout. In the plain copy, the
+first build gave 1080.94 KiB (Tailwind scanned `node_modules`), and a second build with `node_modules`
+excluded by hand gave 976.78 KiB (it still scanned the `dist/`, `.cache/` and `.wrangler/` folders
+left in the copy).

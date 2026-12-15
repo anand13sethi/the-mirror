@@ -1,16 +1,18 @@
 # Authentication
 
+> Docs index: [README](../README.md#docs-index). Related: [architecture](architecture.md), [environment-setup](environment-setup.md), [decisions](decisions.md#d-22-authservice-interface-provider-driven-only-by-onauthstatechange).
+
 Email and password accounts, backed by Supabase Auth. This page covers how it is built, the rules
 the code follows, and how to test it. Setting up the Supabase project itself is in
 [environment-setup.md](environment-setup.md).
 
-> **Honest status:** nothing in this PR has been exercised against a real Supabase project yet. It
+> **Honest status:** nothing described here has been exercised against a real Supabase project yet. It
 > has only been tested against a fake `AuthService` and against intercepted HTTP responses (the real
 > Supabase service with the network mocked). Treat the first real sign-up as the real test; the
 > checklist is in [Manual testing](#manual-testing-with-a-real-supabase-project).
 
 An **account is not a membership.** Signing up creates an identity and nothing else. Joining a
-group is a separate step (a later PR) and is where access to anything real is decided.
+group is a separate step (not built yet) and is where access to anything real is decided.
 
 ## Code map
 
@@ -177,7 +179,7 @@ because the reason varies with the project's settings. Server-side, set the mini
 
 - Supabase keeps the session in **localStorage**, so any cross-site scripting (XSS) bug would let a
   script read the tokens. Defences: no `dangerouslySetInnerHTML`, no raw HTML from users or the
-  server, a strict Content Security Policy when the PWA/deployment PR sets headers, and keeping
+  server, a strict Content Security Policy (none yet; see [deployment.md](deployment.md#known-limitations)), and keeping
   third-party scripts out. This is the standard trade-off of a static single-page app with no
   server of its own.
 - **PKCE** is the flow used for email links. The link carries a one-time code that is only useful
@@ -189,13 +191,13 @@ because the reason varies with the project's settings. Server-side, set the mini
 - Only the publishable key is in the bundle (the build fails if a secret-looking key is present;
   see [environment-setup.md](environment-setup.md)).
 
-## Requirements for upcoming PRs
+## Requirements for upcoming work
 
-**Reset-password PR must:**
+**The password-reset work must:**
 
 - Route the `PASSWORD_RECOVERY` event to a set-password screen. The service ignores that event for
   now, but **a recovery link still creates a session**: following one signs the person in. Until
-  the reset PR handles the event, they would land signed in without ever being asked for a new
+  the reset work handles the event, they would land signed in without ever being asked for a new
   password, so it has to send them to a "set a new password" screen and require
   `updateUser({ password })` there.
 
