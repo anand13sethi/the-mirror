@@ -493,6 +493,10 @@ notifications stay in the bell, which is the designed fallback.
 notifications. Then have another member react to one of your posts. The push should arrive within a few
 seconds. Each run's counts are kept by `pg_net`. In the SQL editor, `select status_code, content from
 net._http_response order by id desc limit 5;` shows recent runs as `{"sent":1,"removed":0,"failed":0}`.
+A `401` in `net._http_response` means the `push_secret` in Vault and the function's `PUSH_SECRET` do not match
+(they must be the same value). Fix it by choosing one new value and setting it in both places: `select vault.update_secret(
+(select id from vault.secrets where name = 'push_secret'), '<the new value>');` in the SQL editor, then
+`npm run supabase -- secrets set PUSH_SECRET=<the same value> --remote`, then redeploy the function as in step 5.
 A failed push is logged in the function's logs as `push rejected` with its status code. A device that was
 reset or removed is counted as `removed` and forgotten, which is expected.
 

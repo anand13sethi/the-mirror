@@ -17,6 +17,7 @@ Notifications are in-app, and members can also get them on their phone (web push
 | -------------------------------------------- | ------------------------------------------------------------------------------- | ------------------- | -------- |
 | Someone reacts to a post                     | The post's author                                                               | `reaction`          | Activity |
 | Someone comments on a post                   | The post's author                                                               | `comment`           | Activity |
+| Someone posts to the group                   | Every current member except the author                                          | `post`              | Activity |
 | A new membership proposal                    | Every current member except the proposer                                        | `proposal`          | Activity |
 | A membership decision (approved or rejected) | The proposer                                                                    | `decision`          | Activity |
 | A weekly report is published                 | Every current member with Activity notifications on                             | `weekly_report`     | Activity |
@@ -25,7 +26,7 @@ Notifications are in-app, and members can also get them on their phone (web push
 
 A published weekly report notifies every current member with Activity notifications on. The trigger is `weekly_reports_notify` in `20261216100000_history_and_alerts.sql`, and `supabase/tests/history.test.mjs` covers it.
 
-Nobody is notified of their own action. A reaction or comment on your own post notifies no one.
+Nobody is notified of their own action. A reaction or comment on your own post notifies no one, and a new post notifies everyone except its author. A daily check-in does not notify the group; only the 10 PM reminder reaches members who have not checked in (see [D-41](../decisions.md#d-41-new-posts-notify-the-group)).
 
 ## What it reads and writes
 
@@ -86,7 +87,7 @@ each Home Screen app on iPhone, gets its own subscription. The design is
   like a public key. The trigger reads the function URL and the shared secret from Vault.
 - **Setup and the list of files:** see [database.md, Web push](../database.md#web-push-phone-notifications).
 
-Files: `supabase/migrations/20261216130000_web_push.sql`, `supabase/functions/send-push/`,
+Files: `supabase/migrations/20261216150000_post_notifications.sql` (the `post` kind and its trigger), `supabase/migrations/20261216130000_web_push.sql`, `supabase/functions/send-push/`,
 `public/push-sw.js`, `src/features/notifications/push/`,
 `src/features/notifications/services/browser-push-service.ts`,
 `src/features/notifications/components/PhoneNotifications.tsx`, and the three
@@ -109,11 +110,12 @@ These were decided by me, not by the owner. Each one can be reversed.
 11. **A kind this build does not know is dropped in the app**, not shown with the wrong words.
 12. **Notifications are never deleted.** Rows accumulate; the list caps at 50 but the table has no pruning.
 13. **The proposer is told of their own decision.** This is a judgement call the owner can reverse; this pass made no code change for it.
-14. **Clients can write `updated_at` on their own preference row.** The app sends it, so the grant keeps it rather than a trigger setting it. The write can only set a time on the caller's own row, so it is accepted as is.
+14. **New posts notify each member with Activity on, one row per post.** This is what the Activity switch promises ("Group posts and milestones"). It is not grouped, so several posts mean several notifications.
+15. **Clients can write `updated_at` on their own preference row.** The app sends it, so the grant keeps it rather than a trigger setting it. The write can only set a time on the caller's own row, so it is accepted as is.
 
 ## Copy
 
-All notification copy is in `src/features/notifications/copy.ts`. The owner approved it on 16 Dec 2026. The tone is always roast: short, playful, never cruel, never about body shape. It names no one except the display name the database gives. To change a line, edit that file.
+All notification copy is in `src/features/notifications/copy.ts`. The owner approved it on 16 Dec 2026, except the eleven lines for the `post` kind, which are a draft awaiting approval. The tone is always roast: short, playful, never cruel, never about body shape. It names no one except the display name the database gives. To change a line, edit that file.
 
 ## Not built
 
