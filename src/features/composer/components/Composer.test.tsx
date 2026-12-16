@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppError } from '@/lib/errors'
 import { fakeComposerService } from '@/test/fake-composer-service'
-import { PHOTO_MAX_BYTES } from '../photo'
+import { PHOTO_PICK_MAX_BYTES } from '../photo'
 import { renderUpdatePage, stubObjectUrls, TEST_USER } from '../test-render'
 
 const { toast } = vi.hoisted(() => ({ toast: vi.fn() }))
@@ -135,12 +135,14 @@ describe('Composer: Update mode', () => {
     expect(service.createPost).not.toHaveBeenCalled()
   })
 
-  it('rejects a photo over 5 MB', async () => {
+  it('rejects a photo over 25 MB', async () => {
     const { service } = renderUpdatePage()
     await screen.findByLabelText('Photo (optional)')
-    choosePhoto(new File([new Uint8Array(PHOTO_MAX_BYTES + 1)], 'big.jpg', { type: 'image/jpeg' }))
+    choosePhoto(
+      new File([new Uint8Array(PHOTO_PICK_MAX_BYTES + 1)], 'big.jpg', { type: 'image/jpeg' }),
+    )
     expect(
-      await screen.findByText('That photo is over 5 MB. Choose a smaller one.'),
+      await screen.findByText('That photo is over 25 MB. Choose a smaller one.'),
     ).toBeInTheDocument()
     expect(service.createPost).not.toHaveBeenCalled()
   })

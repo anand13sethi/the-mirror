@@ -3,6 +3,7 @@ import { useAuth } from '@/features/auth'
 import { addDays, istWeekStart } from '../ist'
 import type { BodyCheckin, DailyCheckin, NewBodyCheckin, NewDailyCheckin } from '../types'
 import { useCheckinService } from './checkin-service-context'
+import { PERSIST_MAX_AGE_MS } from '@/lib/query/persist'
 
 /** Query keys for this feature, scoped by user id so nothing carries over between people. */
 export const checkinKeys = {
@@ -29,6 +30,7 @@ export function useDailyCheckins(enabled: boolean, weekStart: string) {
   const userId = user?.id ?? null
   return useQuery({
     queryKey: checkinKeys.daily(userId, weekStart),
+    gcTime: PERSIST_MAX_AGE_MS,
     queryFn: () => service.listDailyCheckins(ownerOf(userId), weekStart, addDays(weekStart, 6)),
     enabled: enabled && userId !== null,
   })
@@ -41,6 +43,7 @@ export function useWorkoutPostDays(enabled: boolean, weekStart: string) {
   const userId = user?.id ?? null
   return useQuery({
     queryKey: checkinKeys.workoutDays(userId, weekStart),
+    gcTime: PERSIST_MAX_AGE_MS,
     queryFn: () => service.listWorkoutPostDays(ownerOf(userId), weekStart, addDays(weekStart, 6)),
     enabled: enabled && userId !== null,
   })

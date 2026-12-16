@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/features/auth'
+import { PERSIST_MAX_AGE_MS } from '@/lib/query/persist'
 import type { Access } from '../types'
 import { useAccessService } from './access-service-context'
 
@@ -33,6 +34,8 @@ export function useAccess() {
     queryKey: accessKeys.me(userId),
     queryFn: () => service.getAccess(),
     enabled: isConfigured && status === 'authenticated' && userId !== null,
+    // Kept for as long as the device keeps it (see persist.ts).
+    gcTime: PERSIST_MAX_AGE_MS,
     staleTime: (query) =>
       query.state.data && canEnter(query.state.data)
         ? ALLOWED_STALE_TIME_MS

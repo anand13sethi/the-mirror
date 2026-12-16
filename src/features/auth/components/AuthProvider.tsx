@@ -1,6 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { isSupabaseConfigured } from '@/config/env'
+import { clearPersistedCache } from '@/lib/query/persist'
+import { clearSignedUrls } from '@/lib/signed-url-cache'
 import { AuthContext, type AuthContextValue } from '../hooks/auth-context'
 import { authService } from '../services'
 import type { AuthService } from '../services/auth-service'
@@ -45,7 +47,14 @@ export function AuthProvider({
       if (!active) return
 
       const userChanged = currentUserId !== null && user !== null && user.id !== currentUserId
-      if (event === 'SIGNED_OUT' || userChanged) queryClient.clear()
+      // No one signed in (including a session that expired while the app was closed) means nothing
+      // cached may be kept, because the stored copy belongs to whoever was last signed in.
+      if (event === 'SIGNED_OUT' || userChanged || user === null) {
+        // Cached data belongs to one person: forget it in memory, on the device and the photo links.
+        queryClient.clear()
+        clearPersistedCache()
+        clearSignedUrls()
+      }
       currentUserId = user?.id ?? null
 
       const status: AuthStatus = user ? 'authenticated' : 'unauthenticated'

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppError } from '@/lib/errors'
+import { PHOTO_MAX_BYTES } from '../photo'
 import type { NewPost } from '../types'
 import { PHOTO_UPLOAD_FAILED, supabaseComposerService } from './supabase-composer-service'
 
@@ -15,12 +16,20 @@ vi.mock('@/lib/supabase/client', () => ({
     storage: { from: () => ({ upload, remove }) },
   }),
 }))
+// Resizing needs a browser image decoder, so the upload tests use a stand-in that returns a WebP.
+const resizePhoto = vi.hoisted(() =>
+  vi.fn(() => Promise.resolve(new File(['resized'], 'photo.webp', { type: 'image/webp' }))),
+)
+vi.mock('../photo-resize', () => ({ resizePhoto }))
 
 const AUTHOR = 'user-1'
 const photo = () => new File(['pixels'], 'photo.webp', { type: 'image/webp' })
 
 beforeEach(() => {
   vi.resetAllMocks()
+  resizePhoto.mockImplementation(() =>
+    Promise.resolve(new File(['resized'], 'photo.webp', { type: 'image/webp' })),
+  )
   calls.length = 0
   upload.mockImplementation(() => {
     calls.push('upload')
@@ -125,6 +134,27 @@ describe('supabaseComposerService.createPost', () => {
     expect(failure).toBeInstanceOf(AppError)
     expect((failure as AppError).code).toBe('forbidden')
     expect((failure as AppError).message).not.toContain('raw policy')
+  })
+
+  it('refuses a photo that is still over the stored limit after shrinking, and uploads nothing', async () => {
+    resizePhoto.mockImplementation(() =>
+      Promise.resolve(
+        new File([new Uint8Array(PHOTO_MAX_BYTES + 1)], 'photo.webp', { type: 'image/webp' }),
+      ),
+    )
+    const failure = await supabaseComposerService
+      .createPost({
+        kind: 'showing_off',
+        authorId: AUTHOR,
+        showingOffCategory: 'face_skin',
+        body: '',
+        photo: photo(),
+      })
+      .catch((error: unknown) => error)
+
+    expect(calls).toEqual([])
+    expect(insert).not.toHaveBeenCalled()
+    expect((failure as AppError).code).toBe('validation')
   })
 
   it('shows a clear, safe message when the upload fails, and inserts nothing', async () => {

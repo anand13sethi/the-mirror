@@ -25,11 +25,12 @@ type PostCardProps = {
   preview?: boolean
 }
 
-// Every card has the same outer size, photo or not. The media sits on top and takes whatever the
-// lower surface leaves; text, reactions and comments sit in that surface, which overlaps it a
-// little. It is a minimum, not a fixed height, so larger text sizes grow the card instead of
-// clipping it.
-const CARD_HEIGHT = 'min-h-[468px] sm:min-h-[480px]'
+// Photo cards: the photo sits on top and takes whatever the lower surface leaves; text, reactions and
+// comments sit in that surface, which overlaps it a little. A text-only card is half as tall (its
+// quote is clamped to two lines; the whole text opens in the sheet). These are minimums, not fixed
+// heights, so larger text sizes grow the card instead of clipping it.
+const PHOTO_CARD_HEIGHT = 'min-h-[468px] sm:min-h-[480px]'
+const TEXT_CARD_HEIGHT = 'min-h-[236px] sm:min-h-[240px]'
 
 /** The quiet line every post carries. Check-ins also say where the body numbers are. */
 function audienceLabel(post: FeedPost): string {
@@ -39,21 +40,23 @@ function audienceLabel(post: FeedPost): string {
   return 'Visible to the circle'
 }
 
-/** The greeting-card quote on a soft colour field: how a text-only post looks. */
+/** The greeting-card quote on a soft colour field: how a text-only post looks. Two lines, then the sheet. */
 function QuoteField({ post, onOpen }: { post: FeedPost; onOpen?: () => void }) {
   const checkin = post.kind === 'checkin'
   const content = (
     <>
       <span
         aria-hidden="true"
-        className="absolute top-4 left-4 rounded-pill bg-paper/80 px-3 py-1.5 text-[12px] leading-none font-medium text-checkin-done"
+        className="absolute top-3 left-4 rounded-pill bg-paper/80 px-3 py-1.5 text-[12px] leading-none font-medium text-checkin-done"
       >
         {postCategoryLabel(post)}
       </span>
       <span
         className={cn(
-          'line-clamp-6 px-6 font-display tracking-[-0.02em] text-checkin-done',
-          checkin ? 'text-[24px]/[1.2]' : 'text-[28px]/[1.12] sm:text-[30px]/[1.12]',
+          'line-clamp-2 px-6 font-display tracking-[-0.02em] text-checkin-done',
+          checkin
+            ? 'text-[20px]/[1.2] sm:text-[22px]/[1.2]'
+            : 'text-[22px]/[1.2] sm:text-[24px]/[1.15]',
         )}
       >
         {post.body || 'A quiet one.'}
@@ -61,7 +64,8 @@ function QuoteField({ post, onOpen }: { post: FeedPost; onOpen?: () => void }) {
     </>
   )
   const field = cn(
-    'relative flex min-h-[200px] flex-1 items-center justify-start pt-14 pb-10',
+    // Top-aligned, and clear of the lower surface, which overlaps the bottom 24px of this field.
+    'relative flex min-h-[120px] flex-1 items-start justify-start pt-10',
     checkin ? 'bg-soft' : 'bg-success-soft',
   )
   if (!onOpen) return <div className={field}>{content}</div>
@@ -132,8 +136,9 @@ function PhotoField({
 }
 
 /**
- * One post in the feed. Every card has the same outer size: the photo (or, for a text-only post, a
- * soft colour field with the text set large) fills the top, and a lower surface holds who, what,
+ * One post in the feed. Photo cards share one height, and text-only cards are half that height (see
+ * D-40): the photo, or for a text-only post a soft colour field with the text set large, fills the top,
+ * and a lower surface holds who, what,
  * reactions, comments and who can see it. Anything longer (the whole text, comments, ratings,
  * delete) opens in a sheet, so the feed stays an even rhythm.
  */
@@ -159,7 +164,10 @@ export function PostCard({
   return (
     <article
       aria-label={preview ? 'Preview of your post' : `Post by ${authorName}`}
-      className={cn('relative flex flex-col overflow-hidden surface', CARD_HEIGHT)}
+      className={cn(
+        'relative flex flex-col overflow-hidden surface',
+        hasPhoto || photoMissing ? PHOTO_CARD_HEIGHT : TEXT_CARD_HEIGHT,
+      )}
     >
       {hasPhoto ? (
         <PhotoField
@@ -211,7 +219,6 @@ export function PostCard({
               <ReactionPopover
                 reactions={post.reactions}
                 canReact={canInteract}
-                busy={busy}
                 onToggle={onReact}
               />
               <button

@@ -1,13 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppError } from '@/lib/errors'
+import { clearSignedUrls } from '@/lib/signed-url-cache'
 import { FEED_PAGE_SIZE, PHOTO_URL_SECONDS, supabaseFeedService } from './supabase-feed-service'
 
 const from = vi.hoisted(() => vi.fn())
-const createSignedUrl = vi.hoisted(() => vi.fn())
+const createSignedUrls = vi.hoisted(() => vi.fn())
 const remove = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/supabase/client', () => ({
-  getSupabase: () => ({ from, storage: { from: () => ({ createSignedUrl, remove }) } }),
+  getSupabase: () => ({ from, storage: { from: () => ({ createSignedUrls, remove }) } }),
 }))
+
+/** A signed link per path, as the storage API answers a batch request. */
+function signedItem(path: string, error: unknown = null) {
+  return {
+    path,
+    signedUrl: error ? '' : `https://signed.example.test/${path}`,
+    error,
+  }
+}
 
 type Result = { data: unknown; error: unknown }
 
@@ -54,10 +64,10 @@ const POST_ROW = {
 
 beforeEach(() => {
   vi.resetAllMocks()
-  createSignedUrl.mockResolvedValue({
-    data: { signedUrl: 'https://signed.example.test/photo.jpg' },
-    error: null,
-  })
+  clearSignedUrls()
+  createSignedUrls.mockImplementation((paths: string[]) =>
+    Promise.resolve({ data: paths.map((path) => signedItem(path)), error: null }),
+  )
   remove.mockResolvedValue({ data: [], error: null })
 })
 
@@ -89,7 +99,7 @@ describe('supabaseFeedService.listPosts', () => {
       updateCategory: 'workout',
       showingOffCategory: null,
       body: 'Ran 5 km',
-      photoUrl: 'https://signed.example.test/photo.jpg',
+      photoUrl: 'https://signed.example.test/user-1/photo.jpg',
       photoPath: 'user-1/photo.jpg',
       reactions: [
         { emoji: '🔥', count: 2, mine: true },
@@ -103,15 +113,79 @@ describe('supabaseFeedService.listPosts', () => {
     })
   })
 
-  it('asks for a short-lived signed link in the private photo bucket', async () => {
+  it('signs every photo on the page in one request, for an hour', async () => {
+    useTables({
+      posts: builder(ok([POST_ROW, { ...POST_ROW, id: 'post-2', photo_path: 'user-2/two.jpg' }])),
+      reactions: builder(ok([])),
+      comments: builder(ok([])),
+    })
+    await supabaseFeedService.listPosts({ userId: 'user-1', offset: 0 })
+    expect(createSignedUrls).toHaveBeenCalledTimes(1)
+    expect(createSignedUrls).toHaveBeenCalledWith(
+      ['user-1/photo.jpg', 'user-2/two.jpg'],
+      PHOTO_URL_SECONDS,
+    )
+    expect(PHOTO_URL_SECONDS).toBe(60 * 60)
+  })
+
+  it('reuses a fresh link on the next read, so the same photo is not signed again', async () => {
+    useTables({
+      posts: builder(ok([POST_ROW])),
+      reactions: builder(ok([])),
+      comments: builder(ok([])),
+    })
+    const first = await supabaseFeedService.listPosts({ userId: 'user-1', offset: 0 })
+    const second = await supabaseFeedService.listPosts({ userId: 'user-1', offset: 0 })
+    expect(createSignedUrls).toHaveBeenCalledTimes(1)
+    expect(second.posts[0]?.photoUrl).toBe(first.posts[0]?.photoUrl)
+  })
+
+  it('signs again once a cached link is close to expiring', async () => {
     useTables({
       posts: builder(ok([POST_ROW])),
       reactions: builder(ok([])),
       comments: builder(ok([])),
     })
     await supabaseFeedService.listPosts({ userId: 'user-1', offset: 0 })
-    expect(createSignedUrl).toHaveBeenCalledWith('user-1/photo.jpg', PHOTO_URL_SECONDS)
-    expect(PHOTO_URL_SECONDS).toBe(300)
+    // Move the clock past the last ten minutes of the hour.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.now() + PHOTO_URL_SECONDS * 1000 - 5 * 60_000)
+    try {
+      await supabaseFeedService.listPosts({ userId: 'user-1', offset: 0 })
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(createSignedUrls).toHaveBeenCalledTimes(2)
+  })
+
+  it('never reuses one person’s link for another person', async () => {
+    useTables({
+      posts: builder(ok([POST_ROW])),
+      reactions: builder(ok([])),
+      comments: builder(ok([])),
+    })
+    await supabaseFeedService.listPosts({ userId: 'user-1', offset: 0 })
+    await supabaseFeedService.listPosts({ userId: 'user-2', offset: 0 })
+    expect(createSignedUrls).toHaveBeenCalledTimes(2)
+  })
+
+  it('tries the batch once more when the request fails, then gives up without failing the page', async () => {
+    createSignedUrls
+      .mockRejectedValueOnce(new Error('network blip'))
+      .mockResolvedValueOnce({ data: [signedItem('user-1/photo.jpg')], error: null })
+    useTables({
+      posts: builder(ok([POST_ROW])),
+      reactions: builder(ok([])),
+      comments: builder(ok([])),
+    })
+    const page = await supabaseFeedService.listPosts({ userId: 'user-1', offset: 0 })
+    expect(createSignedUrls).toHaveBeenCalledTimes(2)
+    expect(page.posts[0]?.photoUrl).toBe('https://signed.example.test/user-1/photo.jpg')
+
+    clearSignedUrls()
+    createSignedUrls.mockRejectedValue(new Error('storage is down'))
+    const fallback = await supabaseFeedService.listPosts({ userId: 'user-1', offset: 0 })
+    expect(fallback.posts[0]).toMatchObject({ photoUrl: null, photoPath: 'user-1/photo.jpg' })
   })
 
   it('reads one page of 20 with one extra row, and reports when there is more', async () => {
@@ -129,7 +203,7 @@ describe('supabaseFeedService.listPosts', () => {
     expect(posts.order).toHaveBeenCalledWith('created_at', { ascending: false })
     expect(page.hasMore).toBe(true)
     expect(page.posts).toHaveLength(FEED_PAGE_SIZE)
-    expect(createSignedUrl).not.toHaveBeenCalled()
+    expect(createSignedUrls).not.toHaveBeenCalled()
   })
 
   it('shows no name for a post whose author cannot be read, and no photo when there is none', async () => {
@@ -143,13 +217,15 @@ describe('supabaseFeedService.listPosts', () => {
   })
 
   it('still returns the other posts when one photo cannot be signed', async () => {
-    createSignedUrl.mockImplementation((path: string) =>
-      path === 'user-1/broken.jpg'
-        ? Promise.reject(new Error('storage is down'))
-        : Promise.resolve({
-            data: { signedUrl: 'https://signed.example.test/ok.jpg' },
-            error: null,
-          }),
+    createSignedUrls.mockImplementation((paths: string[]) =>
+      Promise.resolve({
+        data: paths.map((path) =>
+          path === 'user-1/broken.jpg'
+            ? signedItem(path, { message: 'not found' })
+            : signedItem(path),
+        ),
+        error: null,
+      }),
     )
     useTables({
       posts: builder(
@@ -164,7 +240,7 @@ describe('supabaseFeedService.listPosts', () => {
     const page = await supabaseFeedService.listPosts({ userId: 'user-1', offset: 0 })
     expect(page.posts.map((post) => [post.id, post.photoUrl])).toEqual([
       ['post-1', null],
-      ['post-2', 'https://signed.example.test/ok.jpg'],
+      ['post-2', 'https://signed.example.test/user-1/ok.jpg'],
     ])
     expect(page.posts[0]?.photoPath).toBe('user-1/broken.jpg')
   })

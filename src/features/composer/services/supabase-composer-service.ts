@@ -1,7 +1,8 @@
 import { AppError, toAppError } from '@/lib/errors'
 import { getSupabase, type AppSupabaseClient } from '@/lib/supabase/client'
 import type { Database } from '@/lib/supabase/database.types'
-import { PHOTO_EXTENSIONS } from '../photo'
+import { PHOTO_EXTENSIONS, PHOTO_MAX_BYTES } from '../photo'
+import { resizePhoto } from '../photo-resize'
 import type { NewPost } from '../types'
 import type { ComposerService } from './composer-service'
 
@@ -14,11 +15,16 @@ export const PHOTO_UPLOAD_FAILED = "The photo couldn't be uploaded. Try again."
 /** Uploads under `<author id>/<random name>`, the folder the storage policy checks. */
 async function uploadPhoto(supabase: AppSupabaseClient, authorId: string, file: File) {
   if (!Object.hasOwn(PHOTO_EXTENSIONS, file.type)) throw new AppError('validation')
-  const extension = PHOTO_EXTENSIONS[file.type]
+  // The smaller copy is what is stored; the original never leaves the device.
+  const prepared = await resizePhoto(file)
+  if (prepared.size > PHOTO_MAX_BYTES) {
+    throw new AppError('validation', { message: 'That photo is still too large. Choose another.' })
+  }
+  const extension = PHOTO_EXTENSIONS[prepared.type]
   const path = `${authorId}/${crypto.randomUUID()}.${extension}`
   const { error } = await supabase.storage
     .from(PHOTO_BUCKET)
-    .upload(path, file, { contentType: file.type, upsert: false })
+    .upload(path, prepared, { contentType: prepared.type, upsert: false })
   if (error) {
     throw new AppError(toAppError(error).code, { message: PHOTO_UPLOAD_FAILED, cause: error })
   }

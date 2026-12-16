@@ -6,6 +6,7 @@ import { PAST_WEEKS_LIMIT } from '../components/past-weeks'
 import type { LatestReport } from '../types'
 import { useReportHistoryService } from './report-history-service-context'
 import { useWeeklyReportService } from './weekly-report-service-context'
+import { PERSIST_MAX_AGE_MS } from '@/lib/query/persist'
 
 /** Query keys for this feature, scoped by user id so nothing carries over between people. */
 export const weeklyReportKeys = {
@@ -51,6 +52,7 @@ export function useLatestReportView(): ReportView {
 
   const latest = useQuery({
     queryKey: weeklyReportKeys.latest(userId),
+    gcTime: PERSIST_MAX_AGE_MS,
     queryFn: () => service.latestReport(),
     enabled: allowed && userId !== null,
   })

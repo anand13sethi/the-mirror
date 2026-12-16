@@ -16,7 +16,6 @@ type ReactionPopoverProps = {
   reactions: ReactionSummary[]
   /** Only members react. The Ghost sees the counts without the buttons working. */
   canReact: boolean
-  busy: boolean
   onToggle: (emoji: ReactionEmoji, on: boolean) => void
 }
 
@@ -24,7 +23,7 @@ type ReactionPopoverProps = {
  * The reactions on a post, kept quiet: a small summary of what people chose, and a popover with the
  * six reactions to choose from. A press toggles the signed-in person's own reaction.
  */
-export function ReactionPopover({ reactions, canReact, busy, onToggle }: ReactionPopoverProps) {
+export function ReactionPopover({ reactions, canReact, onToggle }: ReactionPopoverProps) {
   const total = reactions.reduce((sum, reaction) => sum + reaction.count, 0)
   const top = [...reactions]
     .filter((reaction) => reaction.count > 0)
@@ -61,19 +60,14 @@ export function ReactionPopover({ reactions, canReact, busy, onToggle }: Reactio
         )}
       </PopoverTrigger>
       <PopoverContent aria-label="Reactions" className="p-1.5" align="start" side="top">
-        <div
-          role="group"
-          aria-label="Reactions"
-          aria-busy={busy}
-          className="grid grid-cols-3 gap-1 sm:grid-cols-6"
-        >
+        <div role="group" aria-label="Reactions" className="grid grid-cols-3 gap-1 sm:grid-cols-6">
           {reactions.map(({ emoji, count, mine: isMine }) => (
             <button
               key={emoji}
               type="button"
               aria-pressed={isMine}
               aria-label={`${REACTION_NAMES[emoji]} reaction, ${count}`}
-              disabled={!canReact || busy}
+              disabled={!canReact}
               onClick={() => onToggle(emoji, !isMine)}
               className={cn(
                 'flex min-h-11 min-w-12 flex-col items-center justify-center rounded-xl px-2 py-1 transition-colors hover:bg-soft disabled:opacity-50',
