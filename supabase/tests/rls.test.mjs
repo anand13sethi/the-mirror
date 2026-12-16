@@ -630,7 +630,13 @@ describe('daily check-ins', () => {
       bob,
       `select author_id, kind, checkin_id, body from public.posts`,
     )
-    expect(posts).toEqual([{ author_id: alice, kind: 'checkin', checkin_id: rows[0].id, body: '' }])
+    expect(posts).toEqual([
+      { author_id: alice, kind: 'checkin', checkin_id: rows[0].id, body: expect.any(String) },
+    ])
+    // The default check-in (7.5 hours, a workout, 8.5K steps) is written as its two lines.
+    expect(posts[0].body).toMatch(
+      /^Sleep 7\.5h · Worked out · 8\.5K steps\nWins: a proper night of sleep, you actually trained, 8K\+ steps, the legs did the talking\. /,
+    )
   })
 
   it('removes the check-in post if the check-in is removed (by the owner of the database)', async () => {

@@ -735,14 +735,34 @@ Each item lists options and a recommendation. Nothing here has been changed in t
     Activity notifications on gets one row for that post. The author gets none. Showing Off posts count too.
   - **Phone delivery needs no new code path.** The existing `notifications_push` trigger sends every new row
     to the recipient's subscribed phones, so a `post` row is pushed the same way as the others.
-  - **The copy is a draft for the owner to approve.** The eleven lines for `post` are marked as not yet
-    approved in `copy.ts`.
+  - **The copy was approved by the owner on 17 Dec 2026**, the eleven lines for `post`.
 - **Judgement calls** (the owner can reverse each one).
   - **One row per post per member, not grouped.** Several posts in a day mean several notifications.
   - **Daily check-ins do not notify the group.** Only the 10 PM reminder does, to members who have not
     checked in. The owner chose this over also telling the group when someone checks in.
 - **Reference.** `supabase/migrations/20261216150000_post_notifications.sql`, the `new posts` tests in
   `supabase/tests/notifications.test.mjs`, and [features/notifications.md](features/notifications.md).
+
+### D-42 The check-in post says what was logged, with a wins and losses line
+
+- **Context.** A check-in post had an empty body, so the feed showed only "Daily check-in" and there was
+  nothing for the group to comment on or react to.
+- **Decision.**
+  - **The post carries the check-in, written by the database when it is saved.** Two lines: what was
+    logged (`Sleep 7.5h · Worked out · 8.5K steps`, a blank reads "not logged"), then one sentence on the
+    wins and losses. Wins are appreciative, losses are a roast. The text is never changed after saving.
+  - **The targets are the weekly ones** (see [weekly-report.md](features/weekly-report.md)): sleep 7 hours or more,
+    workout yes, steps 8K or more. A blank counts as a miss, as everywhere else.
+  - **The closing line is picked from the check-in's id,** so one check-in always reads the same way.
+  - **Body metrics stay out.** Sleep, workout and steps are the daily check-in, not the weekly body numbers.
+- **Judgement calls** (the owner can reverse each one).
+  - **The wording is a first draft,** written at the owner's request. The clauses and the closing lines are
+    in `supabase/migrations/20261216160000_checkin_post_summary.sql` (`checkin_summary`) and can be changed
+    there, and the existing posts keep their text until that change is made.
+  - **Existing check-in posts were given their text** by the migration, from the check-in they came from.
+  - **The card shows the whole line, not two lines of it,** so a check-in card grows taller than a text card.
+- **Reference.** `supabase/migrations/20261216160000_checkin_post_summary.sql`,
+  `supabase/tests/checkin-post.test.mjs`, `src/features/feed/checkin-body.ts`, and [features/feed.md](features/feed.md).
 
 ### O-01 Supabase email delivery (SMTP)
 

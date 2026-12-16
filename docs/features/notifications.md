@@ -115,7 +115,7 @@ These were decided by me, not by the owner. Each one can be reversed.
 
 ## Copy
 
-All notification copy is in `src/features/notifications/copy.ts`. The owner approved it on 16 Dec 2026, except the eleven lines for the `post` kind, which are a draft awaiting approval. The tone is always roast: short, playful, never cruel, never about body shape. It names no one except the display name the database gives. To change a line, edit that file.
+All notification copy is in `src/features/notifications/copy.ts`. The owner approved it on 16 Dec 2026, and the eleven lines for the `post` kind on 17 Dec 2026. The tone is always roast: short, playful, never cruel, never about body shape. It names no one except the display name the database gives. To change a line, edit that file.
 
 ## Not built
 

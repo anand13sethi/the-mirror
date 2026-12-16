@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { splitCheckinBody } from '../checkin-body'
 import { formatPostTime } from '../format'
 import { postCategoryLabel } from '../labels'
 import type { FeedPost, ReactionEmoji } from '../types'
@@ -43,6 +44,7 @@ function audienceLabel(post: FeedPost): string {
 /** The greeting-card quote on a soft colour field: how a text-only post looks. Two lines, then the sheet. */
 function QuoteField({ post, onOpen }: { post: FeedPost; onOpen?: () => void }) {
   const checkin = post.kind === 'checkin'
+  const { stats, verdict } = checkin ? splitCheckinBody(post.body) : { stats: '', verdict: '' }
   const content = (
     <>
       <span
@@ -51,21 +53,32 @@ function QuoteField({ post, onOpen }: { post: FeedPost; onOpen?: () => void }) {
       >
         {postCategoryLabel(post)}
       </span>
-      <span
-        className={cn(
-          'line-clamp-2 px-6 font-display tracking-[-0.02em] text-checkin-done',
-          checkin
-            ? 'text-[20px]/[1.2] sm:text-[22px]/[1.2]'
-            : 'text-[22px]/[1.2] sm:text-[24px]/[1.15]',
-        )}
-      >
-        {post.body || 'A quiet one.'}
-      </span>
+      {checkin ? (
+        // What was logged, then the wins and losses. Not clamped: the whole line is the point, so
+        // the card grows to fit it and the group can react to it without opening the post.
+        <span className="flex flex-col gap-2.5 px-6">
+          {stats && (
+            <span className="text-[13px]/[1.4] font-medium text-checkin-done/80 tabular-nums">
+              {stats}
+            </span>
+          )}
+          <span className="font-display text-[19px]/[1.3] tracking-[-0.01em] text-checkin-done sm:text-[20px]/[1.3]">
+            {verdict || 'A quiet one.'}
+          </span>
+        </span>
+      ) : (
+        <span className="line-clamp-2 px-6 font-display text-[22px]/[1.2] tracking-[-0.02em] text-checkin-done sm:text-[24px]/[1.15]">
+          {post.body || 'A quiet one.'}
+        </span>
+      )}
     </>
   )
   const field = cn(
     // Top-aligned, and clear of the lower surface, which overlaps the bottom 24px of this field.
-    'relative flex min-h-[120px] flex-1 items-start justify-start pt-10',
+    // A check-in is as tall as its words (plus that clearance), so none of them sit under the surface.
+    checkin
+      ? 'relative flex flex-none items-start justify-start pt-10 pb-8'
+      : 'relative flex min-h-[120px] flex-1 items-start justify-start pt-10',
     checkin ? 'bg-soft' : 'bg-success-soft',
   )
   if (!onOpen) return <div className={field}>{content}</div>

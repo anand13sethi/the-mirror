@@ -82,7 +82,7 @@ export function feedPosts(): FeedPost[] {
       authorName: 'Maya Iyer',
       createdAt: hoursAgo(14),
       updateCategory: null,
-      body: 'Sleep 7.5 hours, worked out, 9k steps.',
+      body: 'Sleep 7.5h · Worked out · 9K steps\nWins: a proper night of sleep, you actually trained, 8K+ steps, the legs did the talking. Respect.',
       photoUrl: null,
       reactions: reactions([0, 1, 2, 0, 0, 0]),
       commentCount: 0,

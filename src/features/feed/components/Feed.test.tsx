@@ -70,7 +70,7 @@ const CHECKIN_POST: FeedPost = {
   authorName: 'Test User',
   kind: 'checkin',
   updateCategory: null,
-  body: '',
+  body: 'Sleep 6h · No workout · 4K steps\nLosses: under 7 hours, the bed has filed a complaint, no workout, the gym sent a search party, under 8K steps, the chair has all the love. Bold strategy.',
   reactions: NO_REACTIONS,
   commentCount: 0,
 }
@@ -154,6 +154,13 @@ describe('Feed', () => {
       expect(within(card!).queryByRole('img', { name: /Photo from/ })).not.toBeInTheDocument()
       expect(card).toHaveClass('min-h-[236px]', 'sm:min-h-[240px]')
     }
+  })
+
+  it('shows what a check-in logged, and the wins and losses, on the card itself', async () => {
+    renderFeed(fakeFeedService({ pages: [[CHECKIN_POST]] }))
+    expect(await screen.findByText('Sleep 6h · No workout · 4K steps')).toBeInTheDocument()
+    expect(screen.getByText(/^Losses: under 7 hours/)).toBeInTheDocument()
+    expect(screen.queryByText('A quiet one.')).not.toBeInTheDocument()
   })
 
   it('sets a text-only post as a large quote on a colour field, not as a missing photo', async () => {

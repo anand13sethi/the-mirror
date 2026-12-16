@@ -106,7 +106,7 @@ const LINES: Record<NotificationKind, readonly string[]> = {
     "Eight o'clock and nothing logged. The scale cannot log itself, champ.",
     'Your weigh-in for the week is missing. Step up, step on, and stop hiding from the number.',
   ],
-  // Drafted for the owner to approve: the new 'post' kind (a member posted to the group). Not yet approved.
+  // The new 'post' kind (a member posted to the group). Approved by the owner on 17 Dec 2026.
   post: [
     `${WHO} just posted. Go see what they've been up to before the group does.`,
     `${WHO} posted to the group. Your move: react, comment, or fall behind.`,
