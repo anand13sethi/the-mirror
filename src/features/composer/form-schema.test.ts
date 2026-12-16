@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { composerSchema, POST_BODY_MAX_LENGTH } from './form-schema'
-import { PHOTO_MAX_BYTES } from './photo'
+import { PHOTO_PICK_MAX_BYTES } from './photo'
 
 const jpeg = () => new File(['x'], 'a.jpg', { type: 'image/jpeg' })
 
@@ -99,11 +99,15 @@ describe('composerSchema: photos', () => {
     expect(composerSchema.safeParse({ ...base, photo: file }).success).toBe(true)
   })
 
-  it('rejects a photo over 5 MB and accepts one exactly at the limit', () => {
-    const over = new File([new Uint8Array(PHOTO_MAX_BYTES + 1)], 'big.jpg', { type: 'image/jpeg' })
-    const atLimit = new File([new Uint8Array(PHOTO_MAX_BYTES)], 'ok.jpg', { type: 'image/jpeg' })
+  it('rejects a photo over 25 MB and accepts one exactly at the limit', () => {
+    const over = new File([new Uint8Array(PHOTO_PICK_MAX_BYTES + 1)], 'big.jpg', {
+      type: 'image/jpeg',
+    })
+    const atLimit = new File([new Uint8Array(PHOTO_PICK_MAX_BYTES)], 'ok.jpg', {
+      type: 'image/jpeg',
+    })
     expect(issuesFor({ ...base, photo: over })).toEqual({
-      photo: 'That photo is over 5 MB. Choose a smaller one.',
+      photo: 'That photo is over 25 MB. Choose a smaller one.',
     })
     expect(composerSchema.safeParse({ ...base, photo: atLimit }).success).toBe(true)
   })

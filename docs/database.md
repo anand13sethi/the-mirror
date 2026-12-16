@@ -143,6 +143,9 @@ Every function is security definer with an empty `search_path`, and is revoked f
 ## Storage: `post-photos`
 
 A **private** bucket with a 5 MB file limit and the types `image/jpeg`, `image/png` and `image/webp`.
+The app uploads a smaller copy: the browser resizes it to at most 1600 px on the longest side and
+re-encodes it as WebP (or JPEG), so the stored file is usually well under 5 MB. A picked photo of up to
+25 MB is accepted; if the shrunk copy is still over 5 MB, the upload is refused with a safe message.
 Objects are named `<user id>/<file name>`. Members read every object in it and upload under their own
 folder; the owner of a folder deletes their own objects and an admin deletes any. There is no update
 policy, so a photo cannot be replaced in place (upload a new one). The size and type limits are

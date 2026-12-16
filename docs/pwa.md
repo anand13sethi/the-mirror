@@ -80,8 +80,11 @@ build if `dist/sw.js` registers anything except the navigation route, or mention
 
 The shell is public code, so serving it from cache reveals nothing. A signed-in user who goes offline
 keeps their session in `localStorage`, so the shell opens signed in (and shows the offline banner);
-their data does not load. A signed-out user offline sees `/login`. Signing in or out needs the
-network. `/home` signed out redirects to `/login` **without** a `next` parameter, which matters
+their data does not load from the network. The last Home (the access answer, the feed's posts, this
+week's own check-ins and the latest report) is kept on the device and can show offline, marked by the
+offline banner; a refresh is attempted when the network returns. Nothing else is kept. A signed-out
+user offline sees `/login`. Signing in or out needs the network. The kept data is a query cache in
+`localStorage`, not the service worker, and it is described in [architecture.md](architecture.md#the-query-cache-kept-on-the-device). `/home` signed out redirects to `/login` **without** a `next` parameter, which matters
 because the manifest's `start_url` is `/home`: opening the installed app signed out lands on a clean
 sign-in page. `/login?next=...` and `/login?verified=1&code=...` work unchanged with the worker in control.
 

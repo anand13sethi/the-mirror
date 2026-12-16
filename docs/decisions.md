@@ -647,8 +647,8 @@ Each item lists options and a recommendation. Nothing here has been changed in t
   - **Home.** Greeting beside tonight's check-in (a dark soft surface with one button and a form in a
     sheet), the week's progress beside a condensed leaderboard, a line about the circle only when
     something needs the viewer, then the feed.
-  - **Feed.** Every post has the same outer size. A photo is a portrait-friendly crop that opens fullscreen
-    on tap; a text-only post is a large quote on a colour field. Reactions open in a popover and comments,
+  - **Feed.** Photo posts share one outer size and text-only posts are half that (see D-40, which changed
+    this). A photo is a portrait-friendly crop that opens fullscreen on tap; a text-only post is a large quote on a colour field. Reactions open in a popover and comments,
     peer ratings and delete open in a sheet, so cards never expand. Every post carries a quiet audience line.
   - **Pages.** Progress, Update (Update, Showing Off and Metrics as pills, with a live preview) and Profile
     (identity, invite, account) were rebuilt as the brief describes.
@@ -681,6 +681,49 @@ Each item lists options and a recommendation. Nothing here has been changed in t
     to the author only.
   - A dev-only preview harness (`/preview.html`) now exists for visual review ([visual-review.md](visual-review.md)).
 - **Status.** Built on `feat/redesign`.
+
+### D-40 Feed speed: smaller photos, reused photo links, a cached first screen
+
+- **Context.** The app felt slow on a cold open with a handful of members and two posts. The cost was
+  round trips and large files, not the database: each Home read waited for the access check, then the
+  posts, then one photo link per post, and photos were stored at phone size. Reacting also reloaded the
+  whole feed and disabled every reaction button while it did.
+- **Decision.**
+  - **Photos are resized in the browser before upload** (longest side 1600 px, WebP or JPEG, metadata
+    removed). The original never leaves the device.
+  - **Photo links last an hour and are reused** until ten minutes before they expire, cached per person
+    in memory. Every photo on a page is signed in one request. A photo that fails to load forgets its link
+    and the feed is read again, once per post, so the next link is new.
+  - **Reactions show at once** and are sent one after another per post. When the last reaction in a burst
+    has settled, the feed is read again once, so the counts come from the database even when a read
+    overlapped the taps. Nothing else waits. (A first version read the feed only on failure; that could
+    leave a count wrong, so it was changed.)
+  - **The first screen can come from the device.** Access, the feed's posts, this week's own check-ins and
+    the latest report are kept in `localStorage` for up to 24 hours. Body check-ins, notifications, ratings,
+    comments and the circle are never kept there. The copy is removed on sign-out, when nobody is signed in
+    (including a session that expired while the app was closed), when a different person signs in, and
+    when the database says a member may no longer enter.
+  - **Text-only posts are half as tall** (236px, 240px from 641px), with the quote clamped to two lines
+    and top-aligned, so its second line clears the lower surface. Checked at 320, 375 and 1280 px.
+    Photo posts are unchanged.
+  - **Photos are picked up to 25 MB** and shrunk before upload. The shrunk copy must fit the 5 MB stored limit,
+    or the upload is refused with a safe message.
+- **Judgement calls** (the owner can reverse each one).
+  - **The device keeps a copy of Home's own data**, so a shared phone shows the last person's Home until
+    sign-out or the next load. It is cleared on sign-out and when a different person signs in, and it
+    expires after a day. Body metrics stay out of it.
+  - **A member who was removed can still see the last copy on their own device, offline, for up to a day.**
+    The copy is removed as soon as the database says no, which needs the device to be online. The access
+    gate keeps the last known answer when a check fails (as it always has), so an offline restart shows the
+    copy until the device is back online. Accepted: the copy holds only what that person could already see.
+  - **Photo links are valid for an hour, not five minutes**, and they are kept inside the copy of the feed so
+    the photos show at once. A link is still a bearer link, so anyone who has it can see the photo for that
+    hour, and the copy is removed on sign-out.
+  - **Text-only cards clamp the quote**, so the sheet holds the whole text.
+- **Not done.** The feed still reads reactions, comments and their counts as rows, and access is still two
+  calls. A single database function for the page, or a count view, would cut further round trips, but it
+  needs a migration applied to the hosted project. The Supabase region is a separate decision.
+- **Status.** Built on `perf/feed-and-caching`.
 
 ### O-01 Supabase email delivery (SMTP)
 

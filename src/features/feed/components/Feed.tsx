@@ -9,6 +9,7 @@ import { canEnter, useAccess } from '@/features/access'
 import { useAuth } from '@/features/auth'
 import { PendingRatings, useRatingSummaries } from '@/features/ratings'
 import { toAppError } from '@/lib/errors'
+import { forgetSignedUrl } from '@/lib/signed-url-cache'
 import { useFeedActions, useFeedPosts } from '../hooks/use-feed'
 import type { FeedPage, FeedPost } from '../types'
 import { PostCard } from './PostCard'
@@ -41,7 +42,7 @@ export function Feed({ className }: FeedProps) {
   // Settled means the batch is not being read any more: it has answered, failed, or was not needed.
   // Until then the rating panels wait, so they are not asked one by one.
   const ratingsReady = ratingsBatch.fetchStatus === 'idle'
-  const { react, remove } = useFeedActions()
+  const { react, remove, toggleReaction } = useFeedActions()
   const photoRetries = useRef(new Set<string>())
   const userId = user?.id ?? null
 
@@ -84,12 +85,15 @@ export function Feed({ className }: FeedProps) {
 
   const list = uniquePosts(posts.data.pages)
   const actionError = react.error ?? remove.error ?? (posts.isError ? posts.error : null)
-  const busy = react.isPending || remove.isPending
+  // Only a delete holds the other controls: a reaction shows at once and never blocks the feed.
+  const busy = remove.isPending
 
-  // A signed link can expire while the page is open. When a photo fails, ask for fresh links once.
-  function retryPhotos(postId: string) {
-    if (photoRetries.current.has(postId)) return
-    photoRetries.current.add(postId)
+  // A signed link can expire while the page is open, or a request can fail. When a photo fails, its
+  // cached link is forgotten and the feed is read again, once per post, so the next link is new.
+  function retryPhoto(post: FeedPost) {
+    if (!post.photoPath || photoRetries.current.has(post.id)) return
+    photoRetries.current.add(post.id)
+    if (userId) forgetSignedUrl(userId, post.photoPath)
     void posts.refetch()
   }
 
@@ -128,13 +132,13 @@ export function Feed({ className }: FeedProps) {
                   busy={busy}
                   onReact={(emoji, on) => {
                     remove.reset()
-                    react.mutate({ postId: post.id, emoji, on })
+                    toggleReaction(post.id, emoji, on)
                   }}
                   onDelete={() => {
                     react.reset()
                     remove.mutate(post)
                   }}
-                  onPhotoError={() => retryPhotos(post.id)}
+                  onPhotoError={() => retryPhoto(post)}
                 />
               </li>
             ))}

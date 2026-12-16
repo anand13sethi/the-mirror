@@ -1,11 +1,15 @@
 import { AppError, toAppError } from '@/lib/errors'
 import { getSupabase, type AppSupabaseClient } from '@/lib/supabase/client'
+import { freshSignedUrl, rememberSignedUrl } from '@/lib/signed-url-cache'
 import { REACTION_EMOJIS, type FeedComment, type FeedPost, type ReactionSummary } from '../types'
 import type { FeedService } from './feed-service'
 
 export const FEED_PAGE_SIZE = 20
-/** Photo links are short-lived. The feed asks again when one fails to load. */
-export const PHOTO_URL_SECONDS = 5 * 60
+/**
+ * Photo links last an hour, so a link is reused across refetches, reactions and tab switches
+ * instead of being signed again (see lib/signed-url-cache.ts).
+ */
+export const PHOTO_URL_SECONDS = 60 * 60
 
 const PHOTO_BUCKET = 'post-photos'
 const UNIQUE_VIOLATION = '23505'
@@ -47,25 +51,60 @@ async function loadCommentCounts(supabase: AppSupabaseClient, postIds: string[])
   return data
 }
 
-/** One attempt to sign a photo. Returns null when the attempt fails. */
-async function trySignPhoto(supabase: AppSupabaseClient, path: string): Promise<string | null> {
-  try {
-    const { data, error } = await supabase.storage
-      .from(PHOTO_BUCKET)
-      .createSignedUrl(path, PHOTO_URL_SECONDS)
-    if (error) return null
-    return data.signedUrl
-  } catch {
-    return null
+/**
+ * One request signs every photo that is not already cached. Returns the links that came back, keyed
+ * by path; a path missing from the map could not be signed. Throws when the request itself fails.
+ */
+async function signBatch(supabase: AppSupabaseClient, paths: string[]) {
+  const { data, error } = await supabase.storage
+    .from(PHOTO_BUCKET)
+    .createSignedUrls(paths, PHOTO_URL_SECONDS)
+  if (error) throw error
+  const signed = new Map<string, string>()
+  for (const item of data ?? []) {
+    if (!item.error && item.signedUrl && item.path) signed.set(item.path, item.signedUrl)
   }
+  return signed
 }
 
 /**
- * A photo that cannot be signed is left out (null), so it cannot fail the whole page. A failed
- * attempt is tried once more first, because a short network blip is the usual cause.
+ * The photo links for one page, keyed by path. A cached link that is still fresh is reused. The rest
+ * are signed in one request; a failed request is tried once more, because a short network blip is
+ * the usual cause. A photo that still cannot be signed is absent (the card then says so), so it
+ * cannot fail the whole page.
  */
-async function signPhoto(supabase: AppSupabaseClient, path: string): Promise<string | null> {
-  return (await trySignPhoto(supabase, path)) ?? (await trySignPhoto(supabase, path))
+async function photoUrlsFor(
+  supabase: AppSupabaseClient,
+  userId: string,
+  paths: string[],
+): Promise<Map<string, string>> {
+  const now = Date.now()
+  const urls = new Map<string, string>()
+  const missing: string[] = []
+  for (const path of new Set(paths)) {
+    const fresh = freshSignedUrl(userId, path, now)
+    if (fresh) urls.set(path, fresh)
+    else missing.push(path)
+  }
+  if (missing.length === 0) return urls
+
+  let signed: Map<string, string> | null = null
+  for (let attempt = 0; attempt < 2 && signed === null; attempt += 1) {
+    try {
+      signed = await signBatch(supabase, missing)
+    } catch {
+      signed = null
+    }
+  }
+  // Counted from before the request. The server signs later than that, so this is never too late.
+  const expiresAt = now + PHOTO_URL_SECONDS * 1000
+  for (const path of missing) {
+    const url = signed?.get(path)
+    if (!url) continue
+    urls.set(path, url)
+    rememberSignedUrl(userId, path, url, expiresAt)
+  }
+  return urls
 }
 
 /**
@@ -88,27 +127,28 @@ export const supabaseFeedService: FeedService = {
       const rows = data ?? []
       const shown = rows.slice(0, FEED_PAGE_SIZE)
       const ids = shown.map((row) => row.id)
-      const [reactions, commentRows] = await Promise.all([
+      const photoPaths = shown.flatMap((row) => (row.photo_path ? [row.photo_path] : []))
+      // The three follow-up reads only need the posts, so they run together, not one after another.
+      const [reactions, commentRows, photoUrls] = await Promise.all([
         loadReactions(supabase, ids),
         loadCommentCounts(supabase, ids),
+        photoUrlsFor(supabase, userId, photoPaths),
       ])
 
-      const posts: FeedPost[] = await Promise.all(
-        shown.map(async (row) => ({
-          id: row.id,
-          kind: row.kind,
-          authorId: row.author_id,
-          authorName: row.author?.display_name ?? null,
-          createdAt: row.created_at,
-          updateCategory: row.update_category,
-          showingOffCategory: row.showing_off_category,
-          body: row.body,
-          photoUrl: row.photo_path ? await signPhoto(supabase, row.photo_path) : null,
-          photoPath: row.photo_path,
-          reactions: summarize(row.id, reactions, userId),
-          commentCount: commentRows.filter((comment) => comment.post_id === row.id).length,
-        })),
-      )
+      const posts: FeedPost[] = shown.map((row) => ({
+        id: row.id,
+        kind: row.kind,
+        authorId: row.author_id,
+        authorName: row.author?.display_name ?? null,
+        createdAt: row.created_at,
+        updateCategory: row.update_category,
+        showingOffCategory: row.showing_off_category,
+        body: row.body,
+        photoUrl: row.photo_path ? (photoUrls.get(row.photo_path) ?? null) : null,
+        photoPath: row.photo_path,
+        reactions: summarize(row.id, reactions, userId),
+        commentCount: commentRows.filter((comment) => comment.post_id === row.id).length,
+      }))
       return { posts, hasMore: rows.length > FEED_PAGE_SIZE }
     } catch (error) {
       throw toAppError(error)

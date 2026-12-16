@@ -3,6 +3,8 @@ import { act, render, screen } from '@testing-library/react'
 import { Profiler, StrictMode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useAuth } from '@/features/auth'
+import { PERSIST_STORAGE_KEY } from '@/lib/query/persist'
+import { freshSignedUrl, rememberSignedUrl } from '@/lib/signed-url-cache'
 import { FakeAuthService, TEST_USER } from '@/test/fake-auth-service'
 import { TestProviders } from '@/test/TestProviders'
 
@@ -78,6 +80,35 @@ describe('AuthProvider', () => {
     expect(clear).not.toHaveBeenCalled()
     act(() => service.emit('SIGNED_OUT', null))
     expect(clear).toHaveBeenCalledTimes(1)
+  })
+
+  it('forgets the stored copy and the photo links on sign-out', () => {
+    const service = new FakeAuthService(TEST_USER)
+    const { probe } = setup(service)
+    act(() => service.emit('INITIAL', TEST_USER))
+    window.localStorage.setItem(PERSIST_STORAGE_KEY, '{"clientState":{}}')
+    rememberSignedUrl(TEST_USER.id, 'a/b.webp', 'https://x/b', Date.now() + 3_600_000)
+
+    act(() => service.emit('SIGNED_OUT', null))
+    expect(probe()).toBe('unauthenticated:-')
+    expect(window.localStorage.getItem(PERSIST_STORAGE_KEY)).toBeNull()
+    expect(freshSignedUrl(TEST_USER.id, 'a/b.webp')).toBeNull()
+  })
+
+  it('forgets the stored copy when the device starts with nobody signed in', async () => {
+    window.localStorage.setItem(PERSIST_STORAGE_KEY, '{"clientState":{}}')
+    setup(new FakeAuthService(null))
+    await act(async () => {})
+    expect(window.localStorage.getItem(PERSIST_STORAGE_KEY)).toBeNull()
+  })
+
+  it('forgets the stored copy when a different person appears on the same device', () => {
+    const service = new FakeAuthService(TEST_USER)
+    setup(service)
+    act(() => service.emit('INITIAL', TEST_USER))
+    window.localStorage.setItem(PERSIST_STORAGE_KEY, '{"clientState":{}}')
+    act(() => service.emit('SIGNED_IN', OTHER_USER))
+    expect(window.localStorage.getItem(PERSIST_STORAGE_KEY)).toBeNull()
   })
 
   it('clears the query cache when a different user appears', async () => {

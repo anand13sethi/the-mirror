@@ -142,12 +142,18 @@ describe('Feed', () => {
     expect(screen.getByRole('img', { name: 'Test User' })).toBeInTheDocument()
   })
 
-  it('gives every post the same outer size, with a photo or without', async () => {
+  it('gives a photo post its full height, and a text-only post half of it', async () => {
     renderFeed(fakeFeedService({ pages: [[ALICE_POST, SHOWING_OFF_POST, CHECKIN_POST]] }))
     await screen.findByText('Ran five kilometres before work')
     const cards = screen.getAllByRole('article')
     expect(cards).toHaveLength(3)
-    for (const card of cards) expect(card).toHaveClass('min-h-[468px]', 'sm:min-h-[480px]')
+    const [text, photo, checkin] = cards
+    expect(within(photo!).getByRole('img', { name: /Photo from Alice/ })).toBeInTheDocument()
+    expect(photo).toHaveClass('min-h-[468px]', 'sm:min-h-[480px]')
+    for (const card of [text, checkin]) {
+      expect(within(card!).queryByRole('img', { name: /Photo from/ })).not.toBeInTheDocument()
+      expect(card).toHaveClass('min-h-[236px]', 'sm:min-h-[240px]')
+    }
   })
 
   it('sets a text-only post as a large quote on a colour field, not as a missing photo', async () => {
@@ -341,6 +347,81 @@ describe('Feed', () => {
         on: true,
       }),
     )
+  })
+
+  it('shows a reaction at once, before the server has answered', async () => {
+    const service = fakeFeedService({ pages: [[ALICE_POST]] })
+    service.setReaction.mockReturnValue(new Promise(() => {}))
+    renderFeed(service)
+    await userEvent.click(await screen.findByRole('button', { name: /Reactions, 2 so far/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Fire reaction, 2' }))
+    const pressed = await screen.findByRole('button', { name: 'Fire reaction, 3' })
+    expect(pressed).toHaveAttribute('aria-pressed', 'true')
+    expect(service.setReaction).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not hold the other reactions or posts while one reaction is being sent', async () => {
+    const service = fakeFeedService({ pages: [[ALICE_POST, MY_POST]] })
+    service.setReaction.mockReturnValue(new Promise(() => {}))
+    renderFeed(service)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Reactions, 2 so far. Choose a reaction' }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Fire reaction, 2' }))
+    expect(await screen.findByRole('button', { name: 'Clapping hands reaction, 0' })).toBeEnabled()
+    // Another post's reactions still work while the first request is in flight.
+    await userEvent.click(
+      within(cardOf('Slept eight hours')).getByRole('button', {
+        name: 'Reactions, 1 so far, including yours. Choose a reaction',
+      }),
+    )
+    expect(await screen.findByRole('button', { name: 'Clapping hands reaction, 0' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Fire reaction, 1' })).toBeEnabled()
+    // Pressing it sends the second post's reaction at once, without waiting for the first.
+    await userEvent.click(screen.getByRole('button', { name: 'Fire reaction, 1' }))
+    expect(service.setReaction).toHaveBeenCalledTimes(2)
+    expect(service.setReaction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ postId: MY_POST.id, emoji: '🔥', on: false }),
+    )
+  })
+
+  it('sends a quick on-then-off pair in the order it was pressed', async () => {
+    const service = fakeFeedService({ pages: [[ALICE_POST]] })
+    const first = deferred()
+    service.setReaction.mockReturnValueOnce(first.promise).mockResolvedValue(undefined)
+    renderFeed(service)
+    await userEvent.click(await screen.findByRole('button', { name: /Reactions, 2 so far/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Clapping hands reaction, 0' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Clapping hands reaction, 1' }))
+    expect(service.setReaction).toHaveBeenCalledTimes(1)
+    first.resolve()
+    await waitFor(() => expect(service.setReaction).toHaveBeenCalledTimes(2))
+    expect(service.setReaction.mock.calls.map(([input]) => input.on)).toEqual([true, false])
+  })
+
+  it('reads the feed once more after the last reaction in a burst is saved, not after each one', async () => {
+    const service = fakeFeedService({ pages: [[ALICE_POST]] })
+    const first = deferred()
+    service.setReaction.mockReturnValueOnce(first.promise).mockResolvedValue(undefined)
+    renderFeed(service)
+    await userEvent.click(await screen.findByRole('button', { name: /Reactions, 2 so far/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Clapping hands reaction, 0' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Clapping hands reaction, 1' }))
+    first.resolve()
+    await waitFor(() => expect(service.setReaction).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(service.listPosts).toHaveBeenCalledTimes(2))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(service.listPosts).toHaveBeenCalledTimes(2)
+  })
+
+  it('reads the feed again when a reaction fails, so the counts come from the database', async () => {
+    const service = fakeFeedService({ pages: [[ALICE_POST]] })
+    service.setReaction.mockRejectedValueOnce(new AppError('network'))
+    renderFeed(service)
+    await userEvent.click(await screen.findByRole('button', { name: /Reactions, 2 so far/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Fire reaction, 2' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't reach the server")
+    await waitFor(() => expect(service.listPosts).toHaveBeenCalledTimes(2))
   })
 
   it('removes your own reaction when you press a reaction you already chose', async () => {
@@ -551,3 +632,12 @@ describe('Feed', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('You need to sign in')
   })
 })
+
+/** A promise the test settles by hand, to hold a request open for as long as it needs. */
+function deferred() {
+  let resolve!: () => void
+  const promise = new Promise<void>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}

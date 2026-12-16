@@ -17,7 +17,7 @@ type PhotoFieldProps = {
   onChoose: (file: File | null) => void
 }
 
-const HINT = 'JPEG, PNG or WebP, 5 MB or less.'
+const HINT = 'JPEG, PNG or WebP, up to 25 MB. It is shrunk before it is shared.'
 const CROP_NOTE = 'Photos are cropped in the feed but open fullscreen at their original size.'
 
 /**
