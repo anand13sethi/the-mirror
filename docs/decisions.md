@@ -735,8 +735,7 @@ Each item lists options and a recommendation. Nothing here has been changed in t
     Activity notifications on gets one row for that post. The author gets none. Showing Off posts count too.
   - **Phone delivery needs no new code path.** The existing `notifications_push` trigger sends every new row
     to the recipient's subscribed phones, so a `post` row is pushed the same way as the others.
-  - **The copy is a draft for the owner to approve.** The eleven lines for `post` are marked as not yet
-    approved in `copy.ts`.
+  - **The copy was approved by the owner on 17 Dec 2026**, the eleven lines for `post`.
 - **Judgement calls** (the owner can reverse each one).
   - **One row per post per member, not grouped.** Several posts in a day mean several notifications.
   - **Daily check-ins do not notify the group.** Only the 10 PM reminder does, to members who have not
