@@ -81,18 +81,38 @@ const comment = (userId, postId, body = 'fake comment') =>
   ])
 
 /** Notifications held for a person, read as that person (row level security applies). */
+// New-post rows are left out here: these tests are about reactions, comments and reminders. The
+// 'new posts' tests read them through postInboxOf.
 const inboxOf = (userId) =>
   rowsAs(
     db,
     userId,
-    'select kind, subject_id, actor_id, read_at from public.notifications order by kind',
+    `select kind, subject_id, actor_id, read_at from public.notifications
+     where kind <> 'post' order by kind`,
+  )
+
+/** The new-post rows held for a person, read as that person. */
+const postInboxOf = (userId) =>
+  rowsAs(
+    db,
+    userId,
+    `select kind, subject_id, actor_id, read_at from public.notifications
+     where kind = 'post'`,
   )
 
 /** Every notification row, as the database owner (no row level security). */
 const allNotifications = async () =>
   (
     await db.query(
-      'select recipient_id, kind, subject_id, actor_id from public.notifications order by kind',
+      "select recipient_id, kind, subject_id, actor_id from public.notifications where kind <> 'post' order by kind",
+    )
+  ).rows
+
+/** Every new-post row, as the database owner. */
+const allPostNotifications = async () =>
+  (
+    await db.query(
+      "select recipient_id, kind, subject_id, actor_id from public.notifications where kind = 'post'",
     )
   ).rows
 
@@ -235,6 +255,59 @@ describe('activity notifications', () => {
     await react(bob, post)
     await asUser(db, alice, 'select public.propose_member($1)', [dana])
     expect((await allNotifications()).filter((n) => n.recipient_id === ghost)).toEqual([])
+  })
+})
+
+describe('new posts', () => {
+  it('tells every other member with activity on, with the post and its author', async () => {
+    const post = await addPost(alice)
+    expect(await postInboxOf(bob)).toEqual([
+      { kind: 'post', subject_id: post, actor_id: alice, read_at: null },
+    ])
+    expect(await postInboxOf(cara)).toHaveLength(1)
+  })
+
+  it('does not tell the author about their own post', async () => {
+    await addPost(alice)
+    expect(await postInboxOf(alice)).toEqual([])
+  })
+
+  it('tells the group about a Showing Off post too', async () => {
+    const post = await asUser(
+      db,
+      alice,
+      `insert into public.posts (author_id, kind, showing_off_category, photo_path)
+       values ($1, 'showing_off', 'hair', $2) returning id`,
+      [alice, `${alice}/photo.jpg`],
+    )
+    expect(await postInboxOf(bob)).toEqual([
+      { kind: 'post', subject_id: post.rows[0].id, actor_id: alice, read_at: null },
+    ])
+  })
+
+  it('skips a member who turned activity off, but not one who only turned nudges off', async () => {
+    await savePrefs(bob, { activity: false, nudges: true })
+    await savePrefs(cara, { activity: true, nudges: false })
+    await addPost(alice)
+    expect(await postInboxOf(bob)).toEqual([])
+    expect(await postInboxOf(cara)).toHaveLength(1)
+  })
+
+  it('does not tell anyone who is not a member, including someone waiting for approval', async () => {
+    await addPost(alice)
+    expect((await allPostNotifications()).map((row) => row.recipient_id)).not.toContain(dana)
+    expect((await allPostNotifications()).map((row) => row.recipient_id)).not.toContain(carol)
+    expect((await allPostNotifications()).map((row) => row.recipient_id)).not.toContain(ghost)
+  })
+
+  it('does not tell a member who has been removed', async () => {
+    await db.query('delete from public.memberships where user_id = $1', [bob])
+    await addPost(alice)
+    expect((await allPostNotifications()).map((row) => row.recipient_id)).not.toContain(bob)
+  })
+
+  it('cannot be run by a client', async () => {
+    await expect(asUser(db, alice, 'select public.notify_on_post()')).rejects.toThrow(DENIED)
   })
 })
 
@@ -445,7 +518,8 @@ describe('reading and marking notifications', () => {
       alice,
       'select public.mark_notifications_read() as marked',
     )
-    expect(marked).toBe(2)
+    // Bob's and Cara's reactions, and Bob's new post, all unread for Alice.
+    expect(marked).toBe(3)
     const aliceRows = await inboxOf(alice)
     expect(aliceRows.every((row) => row.read_at !== null)).toBe(true)
     expect(await inboxOf(bob)).toHaveLength(1)
@@ -548,6 +622,7 @@ describe('visitors without a session (anon)', () => {
 describe('function privileges', () => {
   const NEW_FUNCTIONS = [
     'wants_notification',
+    'notify_on_post',
     'notify_on_reaction',
     'notify_on_comment',
     'notify_on_proposal',

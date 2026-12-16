@@ -725,6 +725,25 @@ Each item lists options and a recommendation. Nothing here has been changed in t
   needs a migration applied to the hosted project. The Supabase region is a separate decision.
 - **Status.** Built on `perf/feed-and-caching`.
 
+### D-41 New posts notify the group
+
+- **Context.** The Activity switch promises "Group posts and milestones", but no event wrote a notification
+  for a new post, so a member who posted told nobody and nobody was told. Phone notifications were also
+  not reaching anyone (see the notes in [database.md](database.md#web-push-phone-notifications)).
+- **Decision.**
+  - **A new notification kind, `post`.** When someone posts to the group, every other current member with
+    Activity notifications on gets one row for that post. The author gets none. Showing Off posts count too.
+  - **Phone delivery needs no new code path.** The existing `notifications_push` trigger sends every new row
+    to the recipient's subscribed phones, so a `post` row is pushed the same way as the others.
+  - **The copy is a draft for the owner to approve.** The eleven lines for `post` are marked as not yet
+    approved in `copy.ts`.
+- **Judgement calls** (the owner can reverse each one).
+  - **One row per post per member, not grouped.** Several posts in a day mean several notifications.
+  - **Daily check-ins do not notify the group.** Only the 10 PM reminder does, to members who have not
+    checked in. The owner chose this over also telling the group when someone checks in.
+- **Reference.** `supabase/migrations/20261216150000_post_notifications.sql`, the `new posts` tests in
+  `supabase/tests/notifications.test.mjs`, and [features/notifications.md](features/notifications.md).
+
 ### O-01 Supabase email delivery (SMTP)
 
 The built-in sender delivers only to members of your Supabase organization and allows roughly two

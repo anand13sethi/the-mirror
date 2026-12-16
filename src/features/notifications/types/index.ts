@@ -8,6 +8,7 @@ export const NOTIFICATION_KINDS = [
   'checkin_reminder',
   'weigh_in_reminder',
   'rating',
+  'post',
 ] as const
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]

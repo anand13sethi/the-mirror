@@ -11,6 +11,7 @@ export const KINDS = [
   'checkin_reminder',
   'weigh_in_reminder',
   'rating',
+  'post',
 ] as const
 
 export type Kind = (typeof KINDS)[number]
@@ -24,6 +25,7 @@ const MESSAGES: Record<Kind, string> = {
   checkin_reminder: 'Your daily check-in is due.',
   weigh_in_reminder: 'Your weekly weigh-in is due.',
   rating: 'Someone rated your post.',
+  post: 'There is a new post in the group.',
 }
 
 export function isKind(value: unknown): value is Kind {

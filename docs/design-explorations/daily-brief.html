@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The Mirror — The Daily Brief</title>
+    <style>
+      :root {
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #12223e;
+        background: #f8f6ea;
+        --ink: #12223e;
+        --muted: #697386;
+        --line: #dce0d4;
+        --blue: #1654b8;
+        --blue-soft: #dce9ff;
+        --lime: #c8ec74;
+        --surface: #fffef9;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 80% 0%, #fffef7 0, #f8f6ea 45%, #f1f0e5 100%); }
+      button { font: inherit; }
+      .app { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100vh; }
+      aside { display: flex; flex-direction: column; padding: 31px 24px; border-right: 1px solid var(--line); }
+      .brand { display: flex; gap: 10px; align-items: center; font-weight: 850; letter-spacing: -.04em; font-size: 19px; }
+      .brand-mark { width: 30px; height: 30px; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 50%; font-size: 13px; }
+      .tagline { margin: 7px 0 42px 40px; color: var(--muted); font-size: 10px; line-height: 1.3; }
+      nav { display: grid; gap: 8px; }
+      nav a { padding: 10px 12px; border-radius: 10px; color: var(--muted); font-size: 13px; font-weight: 700; text-decoration: none; }
+      nav a.active, nav a:hover { background: var(--ink); color: #fff; }
+      .aside-foot { margin-top: auto; color: var(--muted); font-size: 11px; line-height: 1.5; }
+      main { min-width: 0; max-width: 1200px; width: 100%; margin: 0 auto; padding: 36px clamp(22px, 5vw, 72px) 72px; }
+      .topbar { display: flex; justify-content: space-between; gap: 18px; align-items: center; margin-bottom: 48px; }
+      .date { color: var(--muted); font-size: 12px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+      .top-actions { display: flex; align-items: center; gap: 10px; }
+      .icon { width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 50%; background: transparent; color: var(--ink); }
+      .avatar { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: #e8c9a9; color: #6d3e1a; font-size: 11px; font-weight: 850; }
+      h1 { max-width: 760px; margin: 0; font-size: clamp(42px, 6vw, 76px); line-height: .91; letter-spacing: -.09em; }
+      .lede { max-width: 500px; margin: 19px 0 0; color: var(--muted); font-size: 16px; line-height: 1.5; }
+      .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 18px; margin-top: 37px; }
+      .hero, .leaderboard, .feed-item { background: var(--surface); border: 1px solid var(--line); }
+      .hero { padding: clamp(22px, 4vw, 39px); border-radius: 25px; }
+      .eyebrow { color: var(--muted); font-size: 10px; font-weight: 850; letter-spacing: .16em; text-transform: uppercase; }
+      .hero h2 { max-width: 480px; margin: 15px 0 21px; font-size: clamp(25px, 3vw, 40px); line-height: 1; letter-spacing: -.065em; }
+      .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+      .primary { padding: 12px 17px; border: 0; border-radius: 999px; background: var(--blue); color: #fff; font-size: 12px; font-weight: 850; }
+      .quiet { color: var(--muted); font-size: 12px; font-weight: 700; }
+      .week { display: grid; gap: 9px; margin-top: 31px; }
+      .day-row { display: grid; grid-template-columns: 76px minmax(0, 1fr) 44px; gap: 10px; align-items: center; color: var(--muted); font-size: 11px; font-weight: 750; }
+      .day-row strong { color: var(--ink); text-align: right; font-size: 11px; }
+      .dots { display: flex; justify-content: space-between; gap: 4px; }
+      .dot { width: 15px; height: 15px; border: 1.5px solid #bdc5bd; border-radius: 50%; }
+      .dot.done { border-color: var(--ink); background: var(--ink); }
+      .dot.today { border-color: var(--blue); box-shadow: inset 0 0 0 3px var(--surface), 0 0 0 1px var(--blue); }
+      .leaderboard { padding: 22px; border-radius: 25px; }
+      .leaderboard h2 { margin: 9px 0 20px; font-size: 20px; letter-spacing: -.05em; }
+      .person { display: grid; grid-template-columns: 24px 1fr auto; gap: 8px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); font-size: 12px; }
+      .person:first-of-type { border-top: 0; }
+      .person b { font-size: 11px; }
+      .score { color: var(--muted); font-weight: 800; }
+      .mini-avatar { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--blue-soft); color: var(--blue); font-size: 9px; font-weight: 850; }
+      .person:nth-of-type(3) .mini-avatar { background: #f1d5bc; color: #74411f; }
+      .person:nth-of-type(4) .mini-avatar { background: #e0edb8; color: #4a6416; }
+      .stream { margin-top: 46px; }
+      .stream-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+      .stream-head h2 { margin: 0; font-size: 22px; letter-spacing: -.06em; }
+      .stream-head a { color: var(--muted); font-size: 12px; font-weight: 800; text-decoration: none; }
+      .feed { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+      .feed-item { overflow: hidden; border-radius: 18px; }
+      .feed-image { height: 145px; display: grid; place-items: end start; padding: 13px; color: #fff; font-size: 11px; font-weight: 800; }
+      .one { background: linear-gradient(140deg, #173458, #6e9d8b); }
+      .two { background: linear-gradient(140deg, #d59d68, #a54f42); }
+      .three { background: linear-gradient(140deg, #cdd9c0, #718b6b); }
+      .feed-copy { padding: 15px; }
+      .feed-copy h3 { margin: 0 0 5px; font-size: 14px; letter-spacing: -.025em; }
+      .feed-copy p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+      .feed-meta { display: flex; justify-content: space-between; margin-top: 16px; color: var(--muted); font-size: 10px; font-weight: 750; }
+      @media (max-width: 900px) { .app { grid-template-columns: 1fr; } aside { display: none; } .hero-grid { grid-template-columns: 1fr; } .leaderboard { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; } .leaderboard h2 { grid-column: 1 / -1; } .person { border-top: 1px solid var(--line); } }
+      @media (max-width: 620px) { main { padding: 22px 16px 50px; } .topbar { margin-bottom: 37px; } .hero-grid { margin-top: 28px; } .hero { padding: 22px 18px; } .day-row { grid-template-columns: 58px minmax(0, 1fr) 32px; } .dot { width: 12px; height: 12px; } .feed { grid-template-columns: 1fr; } .feed-image { height: 170px; } }
+      @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <aside>
+        <div class="brand"><span class="brand-mark">M</span><span>The Mirror</span></div>
+        <div class="tagline">Better, together.<br />Unfortunately.</div>
+        <nav aria-label="Primary navigation">
+          <a class="active" href="daily-brief.html">Home</a>
+          <a href="daily-brief.html#progress">My progress</a>
+          <a href="daily-brief.html#update">+ Update</a>
+          <a href="daily-brief.html#profile">Profile</a>
+        </nav>
+        <div class="aside-foot">Private by design.<br />Competitive by choice.</div>
+      </aside>
+      <main>
+        <div class="topbar">
+          <div class="date">Tuesday, 15 December · Your circle</div>
+          <div class="top-actions"><button class="icon" aria-label="Notifications">◌</button><div class="avatar" aria-label="Your profile">YO</div></div>
+        </div>
+        <header>
+          <div class="eyebrow">The daily brief</div>
+          <h1>How are you showing up today?</h1>
+          <p class="lede">A little progress beats another elaborate excuse. Your next check-in is waiting.</p>
+        </header>
+        <section class="hero-grid" aria-label="Today and this week's progress">
+          <article class="hero">
+            <div class="eyebrow">Tonight's check-in · 10:00 PM IST</div>
+            <h2>Log the day before it gets rewritten by your memory.</h2>
+            <div class="hero-actions"><button class="primary">Complete check-in</button><span class="quiet">Sleep · Workout · Steps</span></div>
+            <div class="week" aria-label="Seven day progress">
+              <div class="day-row"><span>Sleep</span><div class="dots"><i class="dot done"></i><i class="dot done"></i><i class="dot done"></i><i class="dot done"></i><i class="dot today"></i><i class="dot"></i><i class="dot"></i></div><strong>4 / 7</strong></div>
+              <div class="day-row"><span>Workout</span><div class="dots"><i class="dot done"></i><i class="dot"></i><i class="dot done"></i><i class="dot"></i><i class="dot today"></i><i class="dot"></i><i class="dot"></i></div><strong>2 / 3</strong></div>
+              <div class="day-row"><span>Steps</span><div class="dots"><i class="dot done"></i><i class="dot done"></i><i class="dot"></i><i class="dot done"></i><i class="dot today"></i><i class="dot"></i><i class="dot"></i></div><strong>3 / 3</strong></div>
+            </div>
+          </article>
+          <aside class="leaderboard" aria-label="Weekly leaderboard">
+            <div class="eyebrow">The circle</div>
+            <h2>Weekly leaderboard</h2>
+            <div class="person"><span>1</span><span class="mini-avatar">MA</span><b>Member A</b><span class="score">3 / 3</span></div>
+            <div class="person"><span>2</span><span class="mini-avatar">YO</span><b>You</b><span class="score">2 / 3</span></div>
+            <div class="person"><span>3</span><span class="mini-avatar">MB</span><b>Member B</b><span class="score">2 / 3</span></div>
+            <div class="person"><span>4</span><span class="mini-avatar">MC</span><b>Member C</b><span class="score">1 / 3</span></div>
+          </aside>
+        </section>
+        <section class="stream" aria-label="Recent updates">
+          <div class="stream-head"><h2>The Mirror stream</h2><a href="#all">View all →</a></div>
+          <div class="feed">
+            <article class="feed-item"><div class="feed-image one">Workout · Member A</div><div class="feed-copy"><h3>Leg day completed.</h3><p>Stairs are now an optional extreme sport.</p><div class="feed-meta"><span>♥ 8</span><span>3 comments</span></div></div></article>
+            <article class="feed-item"><div class="feed-image two">Showing off · You</div><div class="feed-copy"><h3>New haircut.</h3><p>The barber and I agreed this was the plan.</p><div class="feed-meta"><span>♥ 5</span><span>Peer review</span></div></div></article>
+            <article class="feed-item"><div class="feed-image three">Weekly report</div><div class="feed-copy"><h3>Four days of showing up.</h3><p>Annoyingly competent. Keep going.</p><div class="feed-meta"><span>♥ 6</span><span>2 comments</span></div></div></article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

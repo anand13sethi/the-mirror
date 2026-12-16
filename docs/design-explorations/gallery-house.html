@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The Mirror — Gallery House</title>
+    <style>
+      :root {
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #242927;
+        background: #e8e7e1;
+        --ink: #242927;
+        --muted: #737973;
+        --line: #cfd2c9;
+        --paper: #f7f7f2;
+        --moss: #66745f;
+        --clay: #9c6555;
+        --blue: #606b83;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; background: #e8e7e1; }
+      button { font: inherit; }
+      .page { max-width: 1340px; margin: 0 auto; padding: 18px 30px 60px; }
+      header { display: flex; justify-content: space-between; gap: 20px; align-items: center; padding-bottom: 14px; border-bottom: 1px solid var(--ink); }
+      .brand { display: flex; gap: 10px; align-items: center; font-family: Georgia, serif; font-size: 21px; font-weight: 900; letter-spacing: -.08em; }
+      .brand-mark { width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--ink); border-radius: 50%; font-family: Inter, sans-serif; font-size: 11px; }
+      nav { display: flex; gap: 23px; align-items: center; }
+      nav a { color: var(--ink); font-size: 11px; font-weight: 800; text-decoration: none; }
+      nav a.active { color: var(--clay); }
+      .profile { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--ink); color: #fff; font-size: 9px; font-weight: 850; }
+      .intro { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 32px; align-items: end; padding: 37px 0 30px; }
+      .eyebrow { color: var(--clay); font-size: 10px; font-weight: 900; letter-spacing: .16em; text-transform: uppercase; }
+      h1 { max-width: 760px; margin: 10px 0 0; font-family: Georgia, serif; font-size: clamp(42px, 7vw, 88px); line-height: .83; letter-spacing: -.085em; }
+      .intro p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+      .workspace { display: grid; grid-template-columns: 220px minmax(0, 1fr) 220px; gap: 18px; align-items: start; }
+      .card { padding: 18px; border: 1px solid var(--line); background: var(--paper); }
+      .card h2 { margin: 7px 0 7px; font-family: Georgia, serif; font-size: 24px; line-height: .95; letter-spacing: -.06em; }
+      .card p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+      .action { width: 100%; margin-top: 17px; padding: 11px 12px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font-size: 11px; font-weight: 850; }
+      .score { display: flex; justify-content: space-between; align-items: end; margin: 17px 0 8px; padding-top: 15px; border-top: 1px solid var(--line); }
+      .score strong { font-family: Georgia, serif; font-size: 34px; letter-spacing: -.08em; }
+      .score span { color: var(--muted); font-size: 10px; font-weight: 800; }
+      .bar { height: 5px; background: #dfe1da; }
+      .bar i { display: block; width: 67%; height: 100%; background: var(--moss); }
+      .status { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 10px; font-weight: 800; }
+      .status:last-child { border-bottom: 0; }
+      .status b { color: var(--ink); font-family: Georgia, serif; font-size: 16px; }
+      .feed-head { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 11px; border-bottom: 1px solid var(--ink); }
+      .feed-head h2 { margin: 0; font-family: Georgia, serif; font-size: 25px; letter-spacing: -.065em; }
+      .feed-head span { color: var(--muted); font-size: 10px; font-weight: 850; letter-spacing: .12em; text-transform: uppercase; }
+      .feature { margin-top: 13px; border: 1px solid var(--line); background: var(--paper); }
+      .feature-image { height: 238px; display: flex; justify-content: space-between; align-items: end; padding: 15px; background: var(--blue); color: #fff; font-size: 10px; font-weight: 900; letter-spacing: .14em; }
+      .feature-image span:last-child { padding: 6px 8px; border: 1px solid rgba(255,255,255,.55); font-size: 9px; letter-spacing: .08em; }
+      .feature-copy { padding: 18px; }
+      .feature-copy h3 { max-width: 580px; margin: 0 0 8px; font-family: Georgia, serif; font-size: clamp(24px, 3vw, 34px); line-height: .95; letter-spacing: -.06em; }
+      .feature-copy p { max-width: 580px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+      .feed-meta { display: flex; justify-content: space-between; gap: 10px; margin-top: 17px; color: var(--muted); font-size: 10px; font-weight: 800; }
+      .small-posts { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; margin-top: 13px; }
+      .small-post { border: 1px solid var(--line); background: var(--paper); }
+      .small-image { height: 107px; background: var(--clay); }
+      .small-post:nth-child(2) .small-image { background: var(--moss); }
+      .small-post div:last-child { padding: 13px; }
+      .small-post h3 { margin: 0 0 6px; font-family: Georgia, serif; font-size: 18px; line-height: .95; letter-spacing: -.05em; }
+      .small-post p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.45; }
+      .leader { display: grid; gap: 0; margin-top: 17px; }
+      .member { display: grid; grid-template-columns: 24px 28px 1fr; gap: 7px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 10px; font-weight: 850; }
+      .member:last-child { border-bottom: 0; }
+      .member i { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: #dbc5a7; color: #6d472b; font-style: normal; font-size: 8px; }
+      .member:nth-child(2) i { background: #c7d0bc; color: #455536; }
+      .member:nth-child(3) i { background: #c6cce0; color: #4a5578; }
+      .member:nth-child(4) i { background: #ddc1bc; color: #70463f; }
+      .member small { display: block; margin-top: 3px; color: var(--muted); font-size: 9px; font-weight: 650; }
+      .note { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; line-height: 1.5; }
+      @media (max-width: 980px) { .page { padding-inline: 20px; } .workspace { grid-template-columns: 190px minmax(0, 1fr); } .right { grid-column: 1 / -1; } .right .leader { grid-template-columns: repeat(4, 1fr); gap: 10px; } .right .member { display: block; padding: 12px; border: 1px solid var(--line); } .right .member i { margin-bottom: 7px; } }
+      @media (max-width: 680px) { .page { padding: 12px 14px 40px; } nav a:nth-child(-n+2) { display: none; } .intro { display: block; padding-top: 28px; } .intro p { margin-top: 16px; } .workspace { display: block; } .left, .right { display: none; } .feed-head { margin-top: 20px; } .feature-image { height: 210px; } .small-posts { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header><div class="brand"><span class="brand-mark">M</span><span>The Mirror</span></div><nav aria-label="Primary navigation"><a class="active" href="gallery-house.html">Home</a><a href="#progress">Progress</a><a href="#update">＋ Update</a><a href="#profile">Profile</a><span class="profile">YO</span></nav></header>
+      <section class="intro"><div><div class="eyebrow">The inner circle · Tuesday, 15 December</div><h1>A more considered way to show up.</h1></div><p>Gallery House is quieter, more spacious and deliberately tactile. Every element earns its place; the feed remains the main room.</p></section>
+      <main class="workspace">
+        <aside class="card left" id="progress"><div class="eyebrow">Your week</div><h2>In good shape.</h2><p>Two targets are on track. The rest can be handled without a committee meeting.</p><div class="score"><strong>67%</strong><span>2 / 3 targets</span></div><div class="bar" aria-label="67 percent of weekly targets"><i></i></div><div class="status"><span>Sleep</span><b>5 / 7</b></div><div class="status"><span>Workout</span><b>2 / 3</b></div><div class="status"><span>Steps</span><b>3 / 3</b></div><button class="action">Complete check-in</button></aside>
+        <section aria-label="The feed"><div class="feed-head"><h2>From the circle</h2><span>Latest entries</span></div><article class="feature"><div class="feature-image"><span>WORKOUT · MEMBER A</span><span>28 MIN AGO</span></div><div class="feature-copy"><h3>Leg day done. Stairs are now an optional extreme sport.</h3><p>A clean activity update from Member A. Visible to the circle, open for reactions and comments, and counted as a workout for today's record.</p><div class="feed-meta"><span>♡ 8 reactions</span><span>◌ 3 comments</span><span>View update →</span></div></div></article><div class="small-posts"><article class="small-post"><div class="small-image"></div><div><h3>New haircut.</h3><p>You · Showing Off · peer review open</p></div></article><article class="small-post"><div class="small-image"></div><div><h3>Weekly receipt.</h3><p>The Mirror · published Sunday at 11 PM</p></div></article></div></section>
+        <aside class="card right"><div class="eyebrow">The board</div><h2>Consistency, not theatre.</h2><p>Ranked by agreed targets. Personal body metrics remain personal.</p><div class="leader"><div class="member"><span>1</span><i>MA</i><span>Member A<small>3 / 3 targets</small></span></div><div class="member"><span>2</span><i>YO</i><span>You<small>2 / 3 targets</small></span></div><div class="member"><span>3</span><i>MB</i><span>Member B<small>2 / 3 targets</small></span></div><div class="member"><span>4</span><i>MC</i><span>Member C<small>1 / 3 targets</small></span></div></div><div class="note">A quiet circle is still a competitive advantage.</div></aside>
+      </main>
+    </div>
+  </body>
+</html>

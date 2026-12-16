@@ -56,8 +56,13 @@ async function showingOff(author) {
 const rate = (user, post) =>
   asUser(db, user, 'select public.rate_post($1, $2, $3, $4)', [post, 4, 4, 4])
 
+// New-post rows are left out: they come from posts, not from ratings.
 const notificationsFor = (user) =>
-  rowsAs(db, user, 'select kind, actor_id, subject_id, read_at from public.notifications')
+  rowsAs(
+    db,
+    user,
+    "select kind, actor_id, subject_id, read_at from public.notifications where kind <> 'post'",
+  )
 
 describe('sleep hours', () => {
   it('accepts zero, a fraction and a long day, not only 0 to 24', async () => {

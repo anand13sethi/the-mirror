@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The Mirror — Mirror Magazine</title>
+    <style>
+      :root {
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #141414;
+        background: #f5efdf;
+        --ink: #141414;
+        --muted: #716e67;
+        --rule: #272622;
+        --rust: #b65b39;
+        --blue: #464d83;
+        --pink: #c8959c;
+        --paper: #f5efdf;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; background: var(--paper); }
+      button { font: inherit; }
+      .page { max-width: 1280px; margin: 0 auto; padding: 18px 34px 54px; }
+      .masthead { display: flex; justify-content: space-between; gap: 20px; align-items: center; padding-bottom: 10px; border-bottom: 1.5px solid var(--rule); }
+      .wordmark { font-family: Georgia, "Times New Roman", serif; font-size: 24px; font-weight: 900; letter-spacing: -.08em; }
+      .nav { display: flex; gap: 24px; align-items: center; }
+      .nav a { padding: 10px 0; color: var(--ink); font-size: 11px; font-weight: 800; text-decoration: none; }
+      .nav a.active { border-bottom: 3px solid var(--rust); }
+      .profile { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--ink); border-radius: 50%; font-size: 10px; font-weight: 850; }
+      .edition { display: flex; justify-content: space-between; gap: 20px; align-items: center; padding: 10px 0 42px; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+      .mast { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(220px, .7fr); gap: 30px; padding-bottom: 34px; border-bottom: 1.5px solid var(--rule); }
+      h1 { max-width: 760px; margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(54px, 8vw, 106px); font-weight: 900; line-height: .82; letter-spacing: -.09em; }
+      .mast-aside { align-self: end; padding-left: 20px; border-left: 1px solid var(--rule); }
+      .eyebrow { color: var(--rust); font-size: 10px; font-weight: 900; letter-spacing: .17em; text-transform: uppercase; }
+      .mast-aside h2 { margin: 12px 0 9px; font-family: Georgia, serif; font-size: 23px; line-height: .98; letter-spacing: -.055em; }
+      .mast-aside p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+      .layout { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.25fr) 190px; gap: 24px; padding-top: 23px; }
+      .receipt { padding-right: 22px; border-right: 1px solid var(--rule); }
+      .receipt h2, .section-title { margin: 0 0 14px; font-family: Georgia, serif; font-size: 24px; letter-spacing: -.06em; }
+      .receipt-head { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1.5px solid var(--rule); border-bottom: 1px solid var(--rule); font-size: 10px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
+      .receipt-row { display: grid; grid-template-columns: minmax(0, 1fr) 40px 42px; gap: 8px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--rule); font-size: 12px; }
+      .receipt-row strong { text-align: right; font-family: Georgia, serif; font-size: 16px; }
+      .mark { width: 17px; height: 17px; display: grid; place-items: center; justify-self: center; border: 1px solid var(--ink); font-size: 11px; }
+      .mark.yes { background: var(--blue); color: #fff; }
+      .mark.partial { background: var(--pink); color: #fff; }
+      .mark.no { background: var(--ink); color: #fff; }
+      .receipt-note { margin: 17px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+      .receipt-note b { color: var(--ink); }
+      .stories { min-width: 0; }
+      .stories-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding-bottom: 11px; border-bottom: 1.5px solid var(--rule); }
+      .stories-head .section-title { margin: 0; }
+      .stories-head span { color: var(--muted); font-size: 10px; font-weight: 850; text-transform: uppercase; }
+      .story { padding: 17px 0 20px; border-bottom: 1px solid var(--rule); }
+      .story-image { height: 165px; display: flex; align-items: end; padding: 12px; color: #fff; font-size: 10px; font-weight: 900; letter-spacing: .1em; }
+      .story:first-of-type .story-image { background: linear-gradient(140deg, #34436b, #b27b59); }
+      .story:last-of-type .story-image { background: linear-gradient(140deg, #9b5360, #d6aa8a); }
+      .story h3 { margin: 12px 0 6px; font-family: Georgia, serif; font-size: 23px; line-height: .98; letter-spacing: -.055em; }
+      .story p { max-width: 480px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+      .story-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 13px; color: var(--muted); font-size: 10px; font-weight: 800; }
+      .sidebar { padding-left: 2px; }
+      .sidebar-section { padding-bottom: 22px; margin-bottom: 22px; border-bottom: 1px solid var(--rule); }
+      .sidebar h2 { margin: 10px 0 9px; font-family: Georgia, serif; font-size: 22px; line-height: .98; letter-spacing: -.055em; }
+      .sidebar p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+      .arrow { width: 29px; height: 29px; display: grid; place-items: center; margin-top: 15px; border-radius: 50%; background: var(--rust); color: #fff; font-size: 16px; }
+      .update { display: inline-flex; align-items: center; gap: 7px; margin-top: 18px; padding: 10px 14px; border: 1px solid var(--ink); border-radius: 999px; background: transparent; color: var(--ink); font-size: 11px; font-weight: 900; }
+      @media (max-width: 900px) { .page { padding: 16px 20px 46px; } .layout { grid-template-columns: 1fr 190px; } .receipt { grid-column: 1 / -1; padding: 0 0 24px; border-right: 0; border-bottom: 1px solid var(--rule); } .receipt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; } .receipt-head { margin-top: 0; } }
+      @media (max-width: 650px) { .page { padding: 12px 16px 40px; } .nav { gap: 10px; } .nav a:nth-child(-n+2) { display: none; } .edition { padding-bottom: 28px; } .mast { grid-template-columns: 1fr; gap: 22px; } h1 { font-size: clamp(52px, 17vw, 84px); } .mast-aside { padding: 17px 0 0; border-top: 1px solid var(--rule); border-left: 0; } .layout { display: block; } .receipt { margin-bottom: 24px; } .receipt-grid { display: block; } .sidebar { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 24px; } .sidebar-section { margin: 0; } }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header class="masthead">
+        <div class="wordmark">The Mirror</div>
+        <nav class="nav" aria-label="Primary navigation"><a class="active" href="mirror-magazine.html">Weekly reflection</a><a href="#stream">The stream</a><a href="#progress">Your mirror</a><div class="profile" aria-label="Your profile">YO</div></nav>
+      </header>
+      <div class="edition"><span>Private accountability / Issue 04</span><span>Tuesday, 15 December 2026</span></div>
+      <header class="mast">
+        <h1>How did we show up this week?</h1>
+        <div class="mast-aside"><div class="eyebrow">The weekly insight</div><h2>Consistency is quieter than motivation.</h2><p>You have three targets, seven days and a circle of people who will notice. Conveniently.</p><button class="update">＋ Add an update</button></div>
+      </header>
+      <main class="layout">
+        <section class="receipt" id="progress">
+          <h2>Weekly consistency receipt</h2>
+          <div class="receipt-grid">
+            <div class="receipt-head"><span>15 — 21 Dec</span><span>Target</span></div>
+            <div class="receipt-row"><span>Sleep · 7h+ nights</span><span class="mark yes">✓</span><strong>5/7</strong></div>
+            <div class="receipt-row"><span>Workout days</span><span class="mark partial">✓</span><strong>2/3</strong></div>
+            <div class="receipt-row"><span>Steps · 8K+ days</span><span class="mark yes">✓</span><strong>3/3</strong></div>
+          </div>
+          <p class="receipt-note"><b>Current streak: 2 weeks.</b> Weight, waist and body fat will join the report after Monday's check-in.</p>
+        </section>
+        <section class="stories" id="stream">
+          <div class="stories-head"><h2 class="section-title">The group edit</h2><span>Latest entries</span></div>
+          <article class="story"><div class="story-image">WORKOUT · MEMBER A</div><h3>Leg day done. Stairs are now an optional extreme sport.</h3><p>A small act of discipline, documented for the private record and available for reactions.</p><div class="story-foot"><span>Member A · 28 min ago</span><span>♡ 8 · ◌ 3</span></div></article>
+          <article class="story"><div class="story-image">SHOWING OFF · YOU</div><h3>New haircut. The barber and I agreed this was the plan.</h3><p>Voluntary photo post. Peer review is open across Face &amp; Skin, Hair and Presentation.</p><div class="story-foot"><span>You · 2 hours ago</span><span>♡ 5 · Review open</span></div></article>
+        </section>
+        <aside class="sidebar">
+          <section class="sidebar-section"><div class="eyebrow">A note from the editor</div><h2>Do the small thing before the dramatic thing.</h2><p>Tonight's check-in opens at 10 PM IST. Sleep, workout, steps. One minute of honesty.</p><div class="arrow">→</div></section>
+          <section class="sidebar-section"><div class="eyebrow">The board</div><h2>3 targets hit.</h2><p>Member A leads this week. You are currently second, which is not a permanent condition.</p><button class="update">Open leaderboard</button></section>
+        </aside>
+      </main>
+    </div>
+  </body>
+</html>

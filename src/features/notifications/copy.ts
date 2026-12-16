@@ -106,6 +106,20 @@ const LINES: Record<NotificationKind, readonly string[]> = {
     "Eight o'clock and nothing logged. The scale cannot log itself, champ.",
     'Your weigh-in for the week is missing. Step up, step on, and stop hiding from the number.',
   ],
+  // Drafted for the owner to approve: the new 'post' kind (a member posted to the group). Not yet approved.
+  post: [
+    `${WHO} just posted. Go see what they've been up to before the group does.`,
+    `${WHO} posted to the group. Your move: react, comment, or fall behind.`,
+    `${WHO} has a new post up. Everyone else has already seen it.`,
+    `${WHO} posted. The group is reading, so make your own update worth a look.`,
+    `New post from ${WHO}. Go on, prove you're keeping up.`,
+    `${WHO} shared something with the group. Silence will be noticed.`,
+    `${WHO} posted an update. Don't be the only one who hasn't reacted.`,
+    `${WHO} is on the board again. Check the feed before the feed checks you.`,
+    `${WHO} posted to the group. Keep up, or the feed will keep up without you.`,
+    `${WHO} made a post. Show up in the comments, or it will look like you're hiding.`,
+    `${WHO} posted. Somebody has to be the first to react, and it may as well be you.`,
+  ],
   rating: [
     `${WHO} rated your post. The scores are subjective, which is the only mercy here.`,
     `${WHO} has rated your post. Don't open it on the train.`,
