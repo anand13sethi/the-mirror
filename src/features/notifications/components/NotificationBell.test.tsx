@@ -1,7 +1,8 @@
 import { focusManager, QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
+import { MemoryRouter, useLocation } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppError } from '@/lib/errors'
 import { ADMIN, fakeAccessService, MEMBER, NON_MEMBER } from '@/test/fake-access-service'
 import { FakeAuthService, TEST_USER } from '@/test/fake-auth-service'
@@ -36,6 +37,13 @@ const READ_COMMENT: Notification = {
   readAt: '2026-12-14T10:00:00Z',
 }
 const ALL = [UNREAD_REACTION, UNREAD_REMINDER, READ_COMMENT]
+const POST = '00000000-0000-4000-8000-0000000000aa'
+
+/** Shows where the router is, so a test can see where a tap went. */
+function Where() {
+  const { pathname, search } = useLocation()
+  return <p data-testid="where">{`${pathname}${search}`}</p>
+}
 
 type Options = {
   access?: typeof MEMBER
@@ -55,7 +63,10 @@ function renderBell(
       accessService={fakeAccessService(access)}
       notificationService={service}
     >
-      <NotificationBell />
+      <MemoryRouter initialEntries={['/home']}>
+        <NotificationBell />
+        <Where />
+      </MemoryRouter>
     </TestProviders>,
   )
   return { service, queryClient }
@@ -190,6 +201,133 @@ describe('NotificationBell: the panel', () => {
     focusManager.setFocused(false)
     focusManager.setFocused(true)
     await waitFor(() => expect(service.countUnread.mock.calls.length).toBeGreaterThanOrEqual(2))
+  })
+})
+
+describe('NotificationBell: opening what a notification is about', () => {
+  const where = () => screen.getByTestId('where')
+  /** The tappable line that shows this text. */
+  const rowFor = (panel: HTMLElement, text: string) =>
+    within(panel).getByText(text).closest('button') as HTMLElement
+
+  /** jsdom has no service worker container: a plain event target stands in for it. */
+  function withServiceWorker() {
+    const container = new EventTarget()
+    Object.defineProperty(navigator, 'serviceWorker', { value: container, configurable: true })
+    return container
+  }
+
+  async function openPanel() {
+    const user = userEvent.setup()
+    await user.click(await bell())
+    const panel = await screen.findByRole('dialog', { name: BELL_COPY.title })
+    return { user, panel }
+  }
+
+  it('opens the post a reaction is about, marks that row read, and closes the panel', async () => {
+    const service = fakeNotificationService({
+      notifications: [{ ...UNREAD_REACTION, subjectId: POST }],
+    })
+    renderBell(service)
+    const { user, panel } = await openPanel()
+    await user.click(rowFor(panel, notificationCopy('reaction', 'Bob', 'n1')))
+    expect(where()).toHaveTextContent(`/post/${POST}`)
+    expect(service.markRead).toHaveBeenCalledWith(['n1'])
+    expect(service.markAllRead).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await bell('Notifications')).toBeInTheDocument()
+  })
+
+  it('opens the check-in from a reminder', async () => {
+    const service = fakeNotificationService({ notifications: [UNREAD_REMINDER] })
+    renderBell(service)
+    const { user, panel } = await openPanel()
+    await user.click(rowFor(panel, notificationCopy('checkin_reminder', null, 'n2')))
+    expect(where()).toHaveTextContent('/home?checkin=1')
+  })
+
+  it('opens a row that is already read without marking anything', async () => {
+    const service = fakeNotificationService({
+      notifications: [{ ...READ_COMMENT, subjectId: POST }],
+    })
+    renderBell(service)
+    const { user, panel } = await openPanel()
+    await user.click(rowFor(panel, notificationCopy('comment', 'Cara', 'n3')))
+    expect(where()).toHaveTextContent(`/post/${POST}`)
+    expect(service.markRead).not.toHaveBeenCalled()
+  })
+
+  it('folds several unread posts into one line, and opening it marks them all read', async () => {
+    const posts: Notification[] = ['a', 'b', 'c'].map((id) => ({
+      id,
+      kind: 'post',
+      subjectId: `${POST}`,
+      actorName: 'Bob',
+      createdAt: '2026-12-15T10:00:00Z',
+      readAt: null,
+    }))
+    const service = fakeNotificationService({ notifications: posts })
+    renderBell(service)
+    const { user, panel } = await openPanel()
+    expect(within(panel).getAllByRole('listitem')).toHaveLength(1)
+    await user.click(rowFor(panel, BELL_COPY.newPosts(3)))
+    expect(service.markRead).toHaveBeenCalledWith(['a', 'b', 'c'])
+    expect(where()).toHaveTextContent('/home')
+  })
+
+  it('goes to the page a tapped phone notification names, with the router and no reload', async () => {
+    const container = withServiceWorker()
+    try {
+      renderBell()
+      await bell()
+      container.dispatchEvent(
+        new MessageEvent('message', { data: { type: 'mirror:navigate', url: `/post/${POST}` } }),
+      )
+      await waitFor(() => expect(where()).toHaveTextContent(`/post/${POST}`))
+    } finally {
+      Reflect.deleteProperty(navigator, 'serviceWorker')
+    }
+  })
+
+  it('ignores a message that is not for it, and a page outside the app', async () => {
+    const container = withServiceWorker()
+    try {
+      renderBell()
+      await bell()
+      container.dispatchEvent(
+        new MessageEvent('message', { data: { type: 'other', url: '/profile' } }),
+      )
+      container.dispatchEvent(new MessageEvent('message', { data: 'text' }))
+      container.dispatchEvent(
+        new MessageEvent('message', {
+          data: { type: 'mirror:navigate', url: 'https://evil.example/x' },
+        }),
+      )
+      // A page outside the app falls back to Home, which is where this test already is.
+      await waitFor(() => expect(where()).toHaveTextContent('/home'))
+      expect(where()).not.toHaveTextContent('profile')
+    } finally {
+      Reflect.deleteProperty(navigator, 'serviceWorker')
+    }
+  })
+
+  it('puts the unread count on the app icon where the browser can, and clears it when nothing is unread', async () => {
+    const setAppBadge = vi.fn(() => Promise.resolve())
+    const clearAppBadge = vi.fn(() => Promise.resolve())
+    Object.assign(navigator, { setAppBadge, clearAppBadge })
+    try {
+      renderBell()
+      await bell('Notifications, 2 unread')
+      await waitFor(() => expect(setAppBadge).toHaveBeenCalledWith(2))
+      const user = userEvent.setup()
+      await user.click(await bell())
+      const panel = await screen.findByRole('dialog', { name: BELL_COPY.title })
+      await user.click(within(panel).getByRole('button', { name: BELL_COPY.markAllRead }))
+      await waitFor(() => expect(clearAppBadge).toHaveBeenCalled())
+    } finally {
+      Reflect.deleteProperty(navigator, 'setAppBadge')
+      Reflect.deleteProperty(navigator, 'clearAppBadge')
+    }
   })
 })
 

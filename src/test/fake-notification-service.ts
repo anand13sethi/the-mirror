@@ -31,6 +31,13 @@ export function fakeNotificationService({
       rows = rows.map((row) => (row.readAt === null ? { ...row, readAt: now } : row))
       return Promise.resolve()
     }),
+    markRead: vi.fn<NotificationService['markRead']>((ids) => {
+      const now = new Date().toISOString()
+      rows = rows.map((row) =>
+        ids.includes(row.id) && row.readAt === null ? { ...row, readAt: now } : row,
+      )
+      return Promise.resolve()
+    }),
     getPreferences: vi.fn<NotificationService['getPreferences']>(() => Promise.resolve(saved)),
     savePreferences: vi.fn<NotificationService['savePreferences']>((_userId, next) => {
       saved = next

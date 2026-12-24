@@ -34,6 +34,8 @@ self.addEventListener('push', (event) => {
     body: typeof data.body === 'string' ? data.body : '',
     icon: '/pwa-192x192.png',
     badge: '/pwa-192x192.png',
+    // A tag replaces an earlier notification with the same tag, so repeat pushes about one post leave
+    // one line on the lock screen. It does not buzz again (no renotify).
     tag: typeof data.tag === 'string' ? data.tag : undefined,
     data: { url: safePath(data.url) },
   }
@@ -41,8 +43,9 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification(title, options))
 })
 
-// Tapping the notification focuses an open app, or opens it at the page the notification names. An open
-// app is focused, not navigated: navigating would reload it and could lose an unsaved draft.
+// Tapping the notification opens the page it is about. An open app window is focused and told to go
+// there with a message, which the app handles with its router: navigating the window itself would
+// reload it and could lose an unsaved draft. With no open window, a new one opens at the page.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const url = safePath(event.notification.data && event.notification.data.url)
@@ -52,6 +55,7 @@ self.addEventListener('notificationclick', (event) => {
       for (const client of windows) {
         if ('focus' in client) {
           await client.focus()
+          client.postMessage({ type: 'mirror:navigate', url })
           return
         }
       }

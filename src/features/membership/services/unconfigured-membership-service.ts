@@ -8,6 +8,8 @@ export const unconfiguredMembershipService: MembershipService = {
   listWaiting: unconfigured,
   listProposals: unconfigured,
   listMembers: unconfigured,
+  listPokeTargets: unconfigured,
+  poke: unconfigured,
   propose: unconfigured,
   vote: unconfigured,
   admit: unconfigured,

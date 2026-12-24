@@ -37,11 +37,17 @@ function fakeRegistration(existing: FakeSubscription | null) {
     current = subscriptionFor(ENDPOINT, unsubscribeNew)
     return Promise.resolve(current)
   })
-  const registration = { pushManager: { getSubscription, subscribe } }
+  const showNotification = vi.fn((title: string, options?: NotificationOptions) => {
+    void title
+    void options
+    return Promise.resolve()
+  })
+  const registration = { pushManager: { getSubscription, subscribe }, showNotification }
   return {
     registration: registration as unknown as ServiceWorkerRegistration,
     subscribe,
     unsubscribeNew,
+    showNotification,
   }
 }
 
@@ -58,7 +64,7 @@ function fakeDeps({
   saveError = null,
   removeError = null,
 }: FakeDepsOptions = {}) {
-  const { registration, subscribe, unsubscribeNew } = fakeRegistration(existing)
+  const { registration, subscribe, unsubscribeNew, showNotification } = fakeRegistration(existing)
   const requestPermission = vi.fn(() => Promise.resolve(permission))
   const saveSubscription = vi.fn(() => Promise.resolve({ error: saveError }))
   const removeSubscription = vi.fn(() => Promise.resolve({ error: removeError }))
@@ -72,6 +78,7 @@ function fakeDeps({
     deps,
     subscribe,
     unsubscribeNew,
+    showNotification,
     requestPermission,
     saveSubscription,
     removeSubscription,
@@ -132,6 +139,31 @@ describe('enable', () => {
       p_p256dh: 'FakeP256dh',
       p_auth: 'FakeAuth',
     })
+  })
+
+  it('shows a local notification through the service worker, as proof that it works', async () => {
+    const { deps, showNotification } = fakeDeps()
+    await createBrowserPushService(deps).enable(VAPID_KEY)
+    expect(showNotification).toHaveBeenCalledTimes(1)
+    expect(showNotification).toHaveBeenCalledWith(
+      'The Mirror',
+      expect.objectContaining({ body: "You're set. We'll nag you at 11 PM.", tag: 'push-enabled' }),
+    )
+  })
+
+  it('is still on when the browser refuses to show that notification', async () => {
+    const { deps, showNotification, unsubscribeNew } = fakeDeps()
+    showNotification.mockRejectedValueOnce(new Error('not allowed'))
+    await expect(createBrowserPushService(deps).enable(VAPID_KEY)).resolves.toBeUndefined()
+    expect(unsubscribeNew).not.toHaveBeenCalled()
+  })
+
+  it('shows nothing when the subscription could not be saved', async () => {
+    const { deps, showNotification } = fakeDeps({ saveError: new Error('down') })
+    await createBrowserPushService(deps)
+      .enable(VAPID_KEY)
+      .catch(() => undefined)
+    expect(showNotification).not.toHaveBeenCalled()
   })
 
   it('subscribes nothing and saves nothing when permission is refused', async () => {

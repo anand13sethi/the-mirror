@@ -8,6 +8,7 @@ import { useMembershipGate } from '../hooks/use-membership-gate'
 import {
   useMembers,
   useMembershipAction,
+  usePokeTargets,
   useProposals,
   useWaitingAccounts,
 } from '../hooks/use-membership'
@@ -27,6 +28,7 @@ const SUCCESS: Record<MembershipAction['type'], string> = {
   vote: 'Vote recorded.',
   admit: 'Admitted.',
   remove: 'Removed.',
+  poke: 'Poked. They have been told.',
 }
 
 /**
@@ -56,6 +58,7 @@ function CircleBody() {
   const waiting = useWaitingAccounts(allowed)
   const proposals = useProposals(allowed)
   const members = useMembers(allowed && isAdmin)
+  const pokeTargets = usePokeTargets(allowed && isMember)
   const action = useMembershipAction()
 
   // Without a backend, or for someone outside the group, there is nothing to ask.
@@ -71,7 +74,12 @@ function CircleBody() {
     return <LoadingState label="Loading membership…" />
   }
 
-  const queries = [waiting, proposals, ...(isAdmin ? [members] : [])]
+  const queries = [
+    waiting,
+    proposals,
+    ...(isAdmin ? [members] : []),
+    ...(isMember ? [pokeTargets] : []),
+  ]
   const failed = queries.find((query) => query.isError)
   if (failed) {
     return (
@@ -86,7 +94,13 @@ function CircleBody() {
   const waitingList = waiting.data ?? []
   const proposalList = proposals.data ?? []
   const memberList = members.data ?? []
-  if (waitingList.length === 0 && proposalList.length === 0 && memberList.length === 0) {
+  const friends = pokeTargets.data ?? []
+  if (
+    waitingList.length === 0 &&
+    proposalList.length === 0 &&
+    memberList.length === 0 &&
+    friends.length === 0
+  ) {
     return <p className="subtitle">No one is waiting for approval and there are no proposals.</p>
   }
 
@@ -129,6 +143,13 @@ function CircleBody() {
           members={memberList}
           busy={busy}
           onRemove={(userId) => run({ type: 'remove', userId })}
+        />
+      )}
+      {isMember && (
+        <MemberList
+          members={friends}
+          busy={busy}
+          onPoke={(targetId) => run({ type: 'poke', targetId })}
         />
       )}
     </div>

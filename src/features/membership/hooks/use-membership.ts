@@ -9,6 +9,7 @@ export const membershipKeys = {
   waiting: (userId: string | null) => [...membershipKeys.all(userId), 'waiting'] as const,
   proposals: (userId: string | null) => [...membershipKeys.all(userId), 'proposals'] as const,
   members: (userId: string | null) => [...membershipKeys.all(userId), 'members'] as const,
+  pokeTargets: (userId: string | null) => [...membershipKeys.all(userId), 'poke-targets'] as const,
 }
 
 /** The three reads share one rule: nothing runs unless the caller says it may. */
@@ -39,8 +40,12 @@ export function useMembers(enabled: boolean) {
   return useMembershipQuery(enabled, membershipKeys.members, (s) => s.listMembers())
 }
 
+export function usePokeTargets(enabled: boolean) {
+  return useMembershipQuery(enabled, membershipKeys.pokeTargets, (s) => s.listPokeTargets())
+}
+
 /**
- * Proposing, voting, and the Ghost's admit and remove, as one mutation so the card has a single
+ * Proposing, voting, the Ghost's admit and remove, and a member's poke, as one mutation so the card has a single
  * pending state and a single error to show. Whatever happens, the lists are read again.
  */
 export function useMembershipAction() {
@@ -60,6 +65,8 @@ export function useMembershipAction() {
           return service.admit(action.userId)
         case 'remove':
           return service.remove(action.userId)
+        case 'poke':
+          return service.poke(action.targetId)
       }
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: membershipKeys.all(userId) }),

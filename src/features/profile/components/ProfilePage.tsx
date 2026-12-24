@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { ErrorState } from '@/components/common/ErrorState'
 import { LoadingState } from '@/components/common/LoadingState'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/card'
 import { useAccess } from '@/features/access'
 import { SignOutButton } from '@/features/auth'
 import { MembershipSheet } from '@/features/membership'
+import { NotificationsSection } from '@/features/notifications'
 import { toAppError } from '@/lib/errors'
 import { useProfile } from '../hooks/use-profile'
 import { ProfileHero } from './ProfileHero'
@@ -20,7 +21,10 @@ export function ProfilePage() {
     <div className="grid gap-8 md:gap-10">
       <Identity />
       <div className="grid gap-8 md:grid-cols-2 md:gap-6">
-        <InviteSection />
+        <div className="grid content-start gap-8 md:gap-10">
+          <InviteSection />
+          <NotificationsSection />
+        </div>
         <AccountSection />
       </div>
     </div>
@@ -51,8 +55,23 @@ function Identity() {
   )
 }
 
+/**
+ * The circle sheet is part of the address (`/profile?circle=1`), so a proposal or decision
+ * notification can open it, and Back closes it.
+ */
 function InviteSection() {
-  const [open, setOpen] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const open = params.get('circle') === '1'
+  const setOpen = (next: boolean) =>
+    setParams(
+      (previous) => {
+        const updated = new URLSearchParams(previous)
+        if (next) updated.set('circle', '1')
+        else updated.delete('circle')
+        return updated
+      },
+      { replace: !next },
+    )
   return (
     <Card variant="soft" className="flex flex-col items-start gap-4">
       <div>

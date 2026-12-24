@@ -1,5 +1,5 @@
 import { Switch } from 'radix-ui'
-import { useId } from 'react'
+import { useEffect, useId } from 'react'
 import { ErrorState } from '@/components/common/ErrorState'
 import { LoadingState } from '@/components/common/LoadingState'
 import { toAppError } from '@/lib/errors'
@@ -17,13 +17,23 @@ type Row = {
   description: string
 }
 
-// The two switches the owner specified. Both are stored per member and default to on.
+/** How long "Preferences saved." stays on screen. */
+const SAVED_MESSAGE_MS = 3000
+
+// The two switches the owner specified. Both are stored per member and default to on. Each says what
+// it covers: the list matches which kinds the database sends under which switch (wants_notification).
 const ROWS: Row[] = [
-  { field: 'activity', label: 'Activity notifications', description: 'Group posts and milestones' },
+  {
+    field: 'activity',
+    label: 'Activity notifications',
+    description:
+      'New posts and check-ins, reactions, comments, replies and mentions, ratings, membership votes and the weekly report.',
+  },
   {
     field: 'nudges',
     label: 'Accountability nudges',
-    description: 'Reminders for your commitments',
+    description:
+      'Check-in and weigh-in reminders, streak and comeback nudges, and pokes from friends.',
   },
 ]
 
@@ -68,6 +78,14 @@ export function NotificationPreferencesForm() {
   const { enabled } = useNotificationsEnabled()
   const preferences = useNotificationPreferences()
   const save = useSaveNotificationPreferences()
+  const { isSuccess, reset } = save
+
+  // The confirmation is brief: it goes away on its own.
+  useEffect(() => {
+    if (!isSuccess) return
+    const timer = setTimeout(reset, SAVED_MESSAGE_MS)
+    return () => clearTimeout(timer)
+  }, [isSuccess, reset])
 
   if (!enabled) return null
 
@@ -100,6 +118,9 @@ export function NotificationPreferencesForm() {
           />
         ))}
       </ul>
+      <p className="subtitle -mt-2 text-[13px]">
+        These two switches apply to phone notifications too.
+      </p>
       {save.isError && (
         <p role="alert" className="text-[13px] font-semibold text-destructive">
           {toAppError(save.error).message}

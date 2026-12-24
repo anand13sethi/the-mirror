@@ -3,6 +3,7 @@ import { Card } from '@/components/ui/card'
 import { CheckinCard } from '@/features/checkins'
 import { Feed } from '@/features/feed'
 import { MembershipNotice } from '@/features/membership'
+import { PushPrompt } from '@/features/notifications'
 import { HomeWeekProgress } from '@/features/progress'
 import { LeaderboardCard } from '@/features/weekly-report'
 
@@ -32,6 +33,8 @@ export function Component() {
   const now = new Date()
   return (
     <>
+      <PushPrompt />
+
       <div className="grid items-stretch gap-6 sm:grid-cols-2 sm:gap-8">
         <PageHeader
           className="mb-0 self-center"

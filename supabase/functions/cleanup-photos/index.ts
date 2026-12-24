@@ -4,7 +4,7 @@
 // keeps strangers out. See docs/database.md, "Photo cleanup".
 //
 // Deno runtime: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
-import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0'
 import {
   BATCH_SIZE,
   PHOTO_BUCKET,
