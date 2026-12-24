@@ -15,6 +15,7 @@ export {
   useSaveBodyCheckin,
   useSaveDailyCheckin,
   useWorkoutPostDays,
+  useWorkoutPostDaysInRange,
 } from './hooks/use-checkins'
 export { useCheckinOpen, useIstToday } from './hooks/use-ist-today'
 export {

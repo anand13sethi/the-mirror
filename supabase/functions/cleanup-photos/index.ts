@@ -13,6 +13,9 @@ import {
   type CleanupStore,
 } from './cleanup.ts'
 
+/** The private bucket of progress photos (20261226142000_progress_photos.sql). Each bucket has its own queue rows. */
+const PROGRESS_PHOTO_BUCKET = 'progress-photos'
+
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
 function json(body: unknown, status = 200): Response {
@@ -31,8 +34,12 @@ Deno.serve(async (request: Request) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
       { auth: { persistSession: false, autoRefreshToken: false } },
     )
-    const result = await cleanupBatch(storeFor(admin), BATCH_SIZE)
-    return json({ removed: result.removed, refused: result.refused })
+    const posts = await cleanupBatch(storeFor(admin, PHOTO_BUCKET), BATCH_SIZE)
+    const progress = await cleanupBatch(storeFor(admin, PROGRESS_PHOTO_BUCKET), BATCH_SIZE)
+    return json({
+      removed: posts.removed + progress.removed,
+      refused: posts.refused + progress.refused,
+    })
   } catch (error) {
     // The detail stays in the function logs; the caller gets a fixed message.
     console.error('cleanup-photos failed', error)
@@ -40,24 +47,29 @@ Deno.serve(async (request: Request) => {
   }
 })
 
-/** The queue and the bucket, through the service-role client. Oldest queued first. */
-function storeFor(admin: SupabaseClient): CleanupStore {
+/** The queue rows of one bucket and the bucket itself, through the service-role client. Oldest queued first. */
+function storeFor(admin: SupabaseClient, bucket: string): CleanupStore {
   return {
     async queuedPaths(limit) {
       const { data, error } = await admin
         .from('photo_removals')
         .select('path')
+        .eq('bucket', bucket)
         .order('queued_at', { ascending: true })
         .limit(limit)
       if (error) throw error
       return (data ?? []).map((row) => row.path)
     },
     async removeFiles(paths) {
-      const { error } = await admin.storage.from(PHOTO_BUCKET).remove(paths)
+      const { error } = await admin.storage.from(bucket).remove(paths)
       if (error) throw error
     },
     async forgetQueued(paths) {
-      const { error } = await admin.from('photo_removals').delete().in('path', paths)
+      const { error } = await admin
+        .from('photo_removals')
+        .delete()
+        .eq('bucket', bucket)
+        .in('path', paths)
       if (error) throw error
     },
   }

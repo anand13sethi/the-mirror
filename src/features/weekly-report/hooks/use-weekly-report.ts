@@ -21,8 +21,8 @@ export const weeklyReportKeys = {
 }
 
 /**
- * The published reports, newest first, for the Past weeks card. Nothing is read unless the person
- * is signed in and `enabled` (the Progress screen passes it only for members).
+ * The caller's own line from each published week, newest first, for Progress. Nothing is read unless
+ * the person is signed in and `enabled` (the Progress screen passes it only for members).
  */
 export function useReportHistory(enabled: boolean) {
   const { user } = useAuth()
@@ -30,7 +30,7 @@ export function useReportHistory(enabled: boolean) {
   const userId = user?.id ?? null
   return useQuery({
     queryKey: weeklyReportKeys.history(userId),
-    queryFn: () => service.listReports(PAST_WEEKS_LIMIT),
+    queryFn: () => service.listOwnWeeks(PAST_WEEKS_LIMIT),
     staleTime: (query) => reportStaleTime(query.state.data?.[0], query.state.dataUpdatedAt),
     enabled: enabled && userId !== null,
   })

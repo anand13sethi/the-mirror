@@ -6,7 +6,7 @@ import { CheckedInToday, CheckinCard, useIstToday } from '@/features/checkins'
 import { Feed } from '@/features/feed'
 import { MembershipNotice } from '@/features/membership'
 import { PushPrompt } from '@/features/notifications'
-import { HomeWeekProgress } from '@/features/progress'
+import { HomeWeekProgress, WeighInDue } from '@/features/progress'
 import { LeaderboardCard, useRefreshLiveStandings } from '@/features/weekly-report'
 
 function greeting(hour: number) {
@@ -83,6 +83,8 @@ export function Component() {
           onReportHandled={reportHandled}
         />
       </Card>
+
+      <WeighInDue className="mt-6" />
 
       <MembershipNotice />
 

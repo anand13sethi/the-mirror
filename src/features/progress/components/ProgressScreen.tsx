@@ -1,4 +1,6 @@
 import { TrendingUp } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { LoadingState } from '@/components/common/LoadingState'
@@ -10,16 +12,29 @@ import {
   istWeekDays,
   istWeekStart,
   useBodyCheckins,
+  useDailyCheckinHistory,
   useDailyCheckins,
   useWorkoutPostDays,
+  useWorkoutPostDaysInRange,
 } from '@/features/checkins'
+import { useOwnPastWeeks } from '@/features/weekly-report'
 import { toAppError } from '@/lib/errors'
 import { useBaselineEntry } from '../baseline-entry'
+import { historyWeeks, historyWindow } from '../history'
+import { daysIn, earliestDay, rangeWindow, type RangeKey } from '../ranges'
+import { useStoredRange } from '../use-stored-range'
+import { countWeek, joinBaseline, weekDayStates } from '../summary'
 import { BodyCheckinPanel } from './BodyCheckinPanel'
 import { BodyTrends } from './BodyTrends'
 import { CheckinHistory } from './CheckinHistory'
+import { GoalCard } from './GoalCard'
+import { HabitCharts } from './HabitCharts'
+import { MyRatings } from './MyRatings'
+import { STRIP_MAX_WEEKS } from './PastWeeksStrip'
+import { ProgressPhotos } from './ProgressPhotos'
+import { RangeBar } from './RangeBar'
 import { WeekSection } from './WeekSection'
-import { countWeek, joinBaseline, weekDayStates } from '../summary'
+import { WeighInSheet } from './WeighInSheet'
 
 /**
  * The Progress content: this week against the targets, the private body check-in and trends, and
@@ -85,11 +100,35 @@ function ProgressContent() {
   const daily = useDailyCheckins(true, weekStart)
   const workoutPosts = useWorkoutPostDays(true, weekStart)
   const body = useBodyCheckins(true)
+  // The year of days behind the charts, read once and cut to the range on the device.
+  const { from, to } = historyWindow(today)
+  const history = useDailyCheckinHistory(true, from, to)
+  const postDays = useWorkoutPostDaysInRange(true, from, to)
+  const published = useOwnPastWeeks()
+  const [range, setRange] = useStoredRange(user?.id ?? null)
   // Called before any early return, so the entry state is kept while the screen re-renders.
   const baselineEntry = useBaselineEntry(
     user?.id ?? null,
     body.data !== undefined && joinBaseline(body.data) !== undefined,
   )
+
+  // The weigh-in sheet: opened by a button here, or by the link `/progress?weighin=1`, which is
+  // taken off the address once it has done its work.
+  const [params, setParams] = useSearchParams()
+  const [weighInOpen, setWeighInOpen] = useState(() => params.get('weighin') === '1')
+  const wantsWeighIn = params.get('weighin') === '1'
+  if (wantsWeighIn && !weighInOpen) setWeighInOpen(true)
+  useEffect(() => {
+    if (!wantsWeighIn) return
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.delete('weighin')
+        return next
+      },
+      { replace: true },
+    )
+  }, [wantsWeighIn, setParams])
 
   const queries = [daily, workoutPosts, body]
   const failed = queries.find((query) => query.isError)
@@ -120,15 +159,97 @@ function ProgressContent() {
     today,
   })
 
+  const bodyWindow = rangeWindow(
+    range,
+    today,
+    earliestDay(
+      body.data
+        .filter((row) => row.weightKg !== null || row.waistCm !== null || row.bodyFatPct !== null)
+        .map((row) => row.weekStart),
+    ),
+  )
+
   return (
     <div className="grid gap-12 sm:gap-14">
       <div className="grid gap-12 sm:grid-cols-2 sm:items-start sm:gap-8 md:gap-14">
         <WeekSection counts={counts} days={days} />
-        <BodyCheckinPanel rows={body.data} weekStart={weekStart} baselineEntry={baselineEntry} />
+        <BodyCheckinPanel
+          rows={body.data}
+          weekStart={weekStart}
+          baselineEntry={baselineEntry}
+          onOpenWeighIn={() => setWeighInOpen(true)}
+        />
       </div>
-      <BodyTrends rows={body.data} />
+
+      <GoalCard />
+
+      <div className="grid gap-8">
+        <RangeBar value={range} onChange={setRange} />
+        <BodyTrends rows={body.data} window={bodyWindow} range={range} />
+        <HabitsBlock
+          history={history}
+          postDays={postDays}
+          published={published.weeks}
+          range={range}
+          today={today}
+        />
+        <MyRatings range={range} today={today} />
+      </div>
+
+      <ProgressPhotos />
       <CheckinHistory today={today} />
+      <WeighInSheet open={weighInOpen} onOpenChange={setWeighInOpen} />
     </div>
+  )
+}
+
+/** The habit charts, with their own loading and error states: the year of days is read apart. */
+function HabitsBlock({
+  history,
+  postDays,
+  published,
+  range,
+  today,
+}: {
+  history: ReturnType<typeof useDailyCheckinHistory>
+  postDays: ReturnType<typeof useWorkoutPostDaysInRange>
+  published: ReturnType<typeof useOwnPastWeeks>['weeks']
+  range: RangeKey
+  today: string
+}) {
+  const failed = history.isError ? history : postDays.isError ? postDays : null
+  if (failed) {
+    return (
+      <ErrorState
+        as="h2"
+        title="Daily habits"
+        message={toAppError(failed.error).message}
+        onRetry={() => void failed.refetch()}
+      />
+    )
+  }
+  if (!history.data || !postDays.data) return <LoadingState label="Loading your check-ins…" />
+
+  const window = rangeWindow(
+    range,
+    today,
+    earliestDay([...history.data.map((row) => row.day), ...postDays.data]),
+  )
+  const weeks = historyWeeks({
+    rows: history.data,
+    today,
+    reports: published,
+    limit: Math.min(STRIP_MAX_WEEKS, Math.ceil(daysIn(window) / 7) + 1),
+  })
+  return (
+    <HabitCharts
+      rows={history.data}
+      postDays={postDays.data}
+      window={window}
+      today={today}
+      range={range}
+      weeks={weeks}
+    />
   )
 }
 

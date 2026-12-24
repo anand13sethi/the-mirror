@@ -240,10 +240,26 @@ describe('historyWeeks', () => {
     const weeks = historyWeeks({
       rows: [...full('2026-12-07'), row({ day: TODAY })],
       today: TODAY,
-      reports: [{ weekStart: '2026-12-07', range: '7 to 13 Dec', targetsHit: 2, streak: 3 }],
+      reports: [
+        {
+          weekStart: '2026-12-07',
+          range: '7 to 13 Dec',
+          sleepDays: 7,
+          workoutDays: 3,
+          stepsDays: 1,
+          targetsHit: 2,
+          streak: 3,
+        },
+      ],
     })
     expect(weeks[0]?.report).toBeNull()
-    expect(weeks[1]?.report).toEqual({ targetsHit: 2, streak: 3 })
+    expect(weeks[1]?.report).toEqual({
+      targetsHit: 2,
+      streak: 3,
+      sleepDays: 7,
+      workoutDays: 3,
+      stepsDays: 1,
+    })
   })
 
   it('keeps the current week when there is no data at all', () => {

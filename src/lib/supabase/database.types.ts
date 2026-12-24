@@ -181,6 +181,45 @@ export type Database = {
           },
         ]
       }
+      member_goals: {
+        Row: {
+          created_at: string
+          ends_on: string
+          kind: string
+          starts_on: string
+          target: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          ends_on: string
+          kind: string
+          starts_on?: string
+          target: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          ends_on?: string
+          kind?: string
+          starts_on?: string
+          target?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'member_goals_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: true
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       membership_proposals: {
         Row: {
           admitted_directly: boolean
@@ -339,15 +378,18 @@ export type Database = {
       }
       photo_removals: {
         Row: {
+          bucket: string
           path: string
           queued_at: string
         }
         ComputedFields: never
         Insert: {
+          bucket?: string
           path: string
           queued_at?: string
         }
         Update: {
+          bucket?: string
           path?: string
           queued_at?: string
         }
@@ -583,6 +625,39 @@ export type Database = {
         }
         Relationships: []
       }
+      progress_photos: {
+        Row: {
+          created_at: string
+          id: string
+          path: string
+          user_id: string
+          week_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          path: string
+          user_id: string
+          week_start?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          path?: string
+          user_id?: string
+          week_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'progress_photos_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       proposal_votes: {
         Row: {
           proposal_id: string
@@ -731,6 +806,7 @@ export type Database = {
       clean_text: { Args: { t: string }; Returns: string }
       create_poll: { Args: { p_options: string[]; p_question: string }; Returns: string }
       current_report_week: { Args: Record<PropertyKey, never>; Returns: string }
+      export_my_data: { Args: Record<PropertyKey, never>; Returns: Json }
       ghost_member_overview: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -779,6 +855,17 @@ export type Database = {
           yes_needed: number
         }[]
       }
+      my_received_ratings: {
+        Args: { p_limit?: number }
+        Returns: {
+          avg_face_skin: number
+          avg_hair: number
+          avg_presentation: number
+          post_id: string
+          posted_at: string
+          rated_count: number
+        }[]
+      }
       notification_list: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -799,6 +886,17 @@ export type Database = {
           p_recipient: string
         }
         Returns: undefined
+      }
+      own_report_weeks: {
+        Args: { p_limit?: number }
+        Returns: {
+          sleep_days: number
+          steps_days: number
+          streak: number
+          targets_hit: number
+          week_start: string
+          workout_days: number
+        }[]
       }
       pending_ratings: {
         Args: { p_limit?: number }

@@ -98,7 +98,7 @@ export type HistoryWeek = {
   /** The whole status line in words, e.g. "2 days not logged: Tue, Sun." */
   detail: string
   /** The published report line for the week (own numbers only), if the week has been published. */
-  report: { targetsHit: number; streak: number } | null
+  report: Pick<PastWeek, 'targetsHit' | 'streak' | 'sleepDays' | 'workoutDays' | 'stepsDays'> | null
 }
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many)
@@ -207,7 +207,15 @@ export function historyWeeks({
       missingDays: missing.map(weekdayOf),
       blankDays: blank.map(weekdayOf),
       detail: sentences.join(' '),
-      report: report ? { targetsHit: report.targetsHit, streak: report.streak } : null,
+      report: report
+        ? {
+            targetsHit: report.targetsHit,
+            streak: report.streak,
+            sleepDays: report.sleepDays,
+            workoutDays: report.workoutDays,
+            stepsDays: report.stepsDays,
+          }
+        : null,
     })
   }
   return weeks

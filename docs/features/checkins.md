@@ -18,7 +18,7 @@ The database is the authority: [database.md](../database.md) describes the table
   - Steps: 8 thousand or more on 3 or more days.
   - A blank counts as a miss. The count shown is capped at the target; "Target met" appears when it is reached.
 - **Body check-in (Progress).** Private to the person ("Only you can see this. It is never in the leaderboard."). The latest weekly entry and the starting baseline for weight, waist and body fat; a blank shows "Not logged" and is never scored. An action adds this week's values, once (the form is the Metrics mode on Update).
-- **Body trends (Progress).** A calm private line chart for each measure, with the weekly and overall change in words. No red or green: a change is not good or bad here.
+- **Body trends (Progress).** Calm private line charts for weight, waist and body fat over a chosen range, with the change in words. No red or green: a change is not good or bad here. The charts, the daily habit charts and the weigh-in sheet are described in [progress.md](progress.md).
 - **Check-in history (Progress).** The last weeks, newest first, each "Complete", "In progress" or "Incomplete" with the missing days named, and the week's targets and streak from the published report when there is one. "See every day" lists each saved day of the last 365 days.
 - **Baseline prompt.** Shown until the baseline is saved or hidden on this device. "Skip for now" hides it for the current visit only; it returns on the next visit. "Hide on this device" hides it on this device. The body check-in's "Add baseline" button opens the same form while no baseline is saved, even after the prompt is hidden.
 - **Empty and error states.** Nothing saved yet, no weekly entry, no baseline, and a safe message with a retry when a read fails. Non-members see a members-only message instead of the screen.
@@ -65,7 +65,7 @@ Every read filters to the caller's own rows, even though row level security woul
 ## Files
 
 - `src/features/checkins/`: types, the IST day helpers, the zod schemas, the service (Supabase and an inert one), the query hooks (including `useIstToday`), the check-in card, the "Checked in today" row and the two forms.
-- `src/features/progress/`: the screen, the cards, the baseline prompt and the pure counting in `summary.ts`.
+- `src/features/progress/`: the screen, the charts, the cards, the baseline prompt and the pure counting in `summary.ts` (see [progress.md](progress.md)).
 - `src/test/fake-checkin-service.ts`: a stateful fake service for tests.
 
 ## Tests

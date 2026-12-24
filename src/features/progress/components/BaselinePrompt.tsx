@@ -1,16 +1,18 @@
-import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import type { BaselineEntry } from '../baseline-entry'
 
-/** The Update page's Metrics mode hosts the form. Progress only points at it. */
-export const METRICS_PATH = '/update?mode=metrics'
-
 /**
  * A compact, kind prompt for the join baseline. It shows until the baseline is saved or hidden on
- * this device. "Skip for now" hides it for this visit only. Opening the form is a link to the
- * Update page; there is no inline form here.
+ * this device. "Skip for now" hides it for this visit only. Opening the form opens the
+ * weigh-in sheet; there is no inline form here.
  */
-export function BaselinePrompt({ entry }: { entry: BaselineEntry }) {
+export function BaselinePrompt({
+  entry,
+  onOpenWeighIn,
+}: {
+  entry: BaselineEntry
+  onOpenWeighIn: () => void
+}) {
   if (!entry.promptShown) return null
 
   return (
@@ -23,8 +25,8 @@ export function BaselinePrompt({ entry }: { entry: BaselineEntry }) {
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button asChild size="sm">
-          <Link to={METRICS_PATH}>Add a starting point</Link>
+        <Button size="sm" onClick={onOpenWeighIn}>
+          Add a starting point
         </Button>
         <Button variant="ghost" size="sm" onClick={entry.skip}>
           Skip for now

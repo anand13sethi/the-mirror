@@ -3,6 +3,7 @@
 //   /preview.html?p=/home            Home            ?p=/progress  ?p=/update  ?p=/profile
 //   &checked=1   today's check-in is saved     &empty=1   no posts     &members=1   a waiting person
 //   &nobody=1    no body check-ins   &admin=1   signed in as the Ghost (/ghost)   &waiting=1   not yet admitted
+//   &nogoal=1    no personal goal
 // Deep links work too: ?p=/home%3Fcheckin%3D1 or ?p=/home%3Freport%3D1.
 // It is not part of the production build (vite builds index.html only) and is never linked.
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -22,6 +23,7 @@ import { HomeServiceContext } from '@/features/home'
 import { MembershipServiceContext } from '@/features/membership'
 import { NotificationServiceContext, PushServiceContext } from '@/features/notifications'
 import { ProfileServiceContext } from '@/features/profile'
+import { ProgressServiceContext } from '@/features/progress'
 import { RatingsServiceContext } from '@/features/ratings'
 import { ReportHistoryServiceContext, WeeklyReportServiceContext } from '@/features/weekly-report'
 import { createQueryClient } from '@/lib/query/query-client'
@@ -37,6 +39,7 @@ const services = previewServices({
   noBody: flag('nobody'),
   admin: flag('admin'),
   waiting: flag('waiting'),
+  noGoal: flag('nogoal'),
 })
 // `mode` is forwarded so /update?mode=metrics can be previewed (the page reads it from the URL).
 const mode = params.get('mode')
@@ -61,7 +64,9 @@ createRoot(document.getElementById('root')!).render(
                             <ProfileServiceContext value={services.profile}>
                               <GhostServiceContext value={services.ghost}>
                                 <HomeServiceContext value={services.home}>
-                                  <RouterProvider router={router} />
+                                  <ProgressServiceContext value={services.progress}>
+                                    <RouterProvider router={router} />
+                                  </ProgressServiceContext>
                                 </HomeServiceContext>
                               </GhostServiceContext>
                             </ProfileServiceContext>
