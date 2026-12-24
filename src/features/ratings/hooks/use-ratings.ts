@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/features/auth'
+import { homeKeys } from '@/features/home'
+import { CIRCLE_STALE_MS } from '@/lib/query/stale-times'
 import { PENDING_LIMIT } from '../labels'
 import type { Scores } from '../types'
 import { useRatingsService } from './ratings-service-context'
@@ -93,6 +95,7 @@ export function useRatePost() {
         queryKey: ratingKeys.summary(userId, variables.postId),
       })
       await queryClient.invalidateQueries({ queryKey: ratingKeys.pending(userId) })
+      await queryClient.invalidateQueries({ queryKey: homeKeys.all(userId) })
     },
   })
 }
@@ -105,6 +108,7 @@ export function usePendingRatings(enabled: boolean) {
   return useQuery({
     queryKey: ratingKeys.pending(userId),
     queryFn: () => service.listPending({ limit: PENDING_LIMIT }),
+    staleTime: CIRCLE_STALE_MS,
     enabled: enabled && isConfigured && status === 'authenticated' && userId !== null,
   })
 }

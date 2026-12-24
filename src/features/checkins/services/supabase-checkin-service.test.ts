@@ -8,8 +8,13 @@ type Chain = Promise<Result> & Record<string, unknown>
 
 const METHODS = ['select', 'eq', 'gte', 'lte', 'lt', 'order', 'insert', 'single'] as const
 
-const mocks = vi.hoisted(() => ({ from: vi.fn<(table: string) => unknown>() }))
-vi.mock('@/lib/supabase/client', () => ({ getSupabase: () => ({ from: mocks.from }) }))
+const mocks = vi.hoisted(() => ({
+  from: vi.fn<(table: string) => unknown>(),
+  rpc: vi.fn<(name: string) => Promise<Result>>(),
+}))
+vi.mock('@/lib/supabase/client', () => ({
+  getSupabase: () => ({ from: mocks.from, rpc: mocks.rpc }),
+}))
 
 /** A query that records each call and resolves to `result` when awaited. */
 function query(result: Result) {
@@ -86,6 +91,34 @@ describe('supabaseCheckinService reads', () => {
     )
   })
 
+  it('reads who has checked in today from the function, as names and yes or no only', async () => {
+    mocks.rpc.mockResolvedValue({
+      data: [
+        { user_id: 'u-1', display_name: 'Alice', checked_in: true },
+        { user_id: 'u-2', display_name: 'Bob', checked_in: false },
+      ],
+      error: null,
+    })
+    const members = await supabaseCheckinService.listCheckedInToday()
+    expect(mocks.rpc).toHaveBeenCalledWith('checked_in_today')
+    expect(members).toEqual([
+      { userId: 'u-1', displayName: 'Alice', checkedIn: true },
+      { userId: 'u-2', displayName: 'Bob', checkedIn: false },
+    ])
+  })
+
+  it('explains a failed who-checked-in read without the server text', async () => {
+    mocks.rpc.mockResolvedValue({
+      data: null,
+      error: { code: '42501', message: 'permission denied' },
+    })
+    const failure = await supabaseCheckinService
+      .listCheckedInToday()
+      .catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(AppError)
+    expect((failure as AppError).message).not.toMatch(/permission denied/)
+  })
+
   it('reads body check-ins for the caller, newest week first', async () => {
     const { calls } = useQuery({
       data: [
@@ -148,6 +181,25 @@ describe('supabaseCheckinService saves', () => {
     expect((failure as AppError).code).toBe('validation')
     expect((failure as AppError).message).toBe("You've already saved today's check-in.")
     expect((failure as AppError).message).not.toMatch(/duplicate|constraint/)
+  })
+
+  it("explains a save after the 11:55 PM cut-off in the cut-off's own words", async () => {
+    useQuery({
+      data: null,
+      error: { code: 'MR001', message: "today's check-in closed at 11:55 PM IST" },
+    })
+    const failure = await supabaseCheckinService
+      .saveDailyCheckin({
+        userId: 'user-1',
+        day: '2026-12-14',
+        sleepHours: 7,
+        workout: true,
+        stepsK: 8,
+      })
+      .catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(AppError)
+    expect((failure as AppError).code).toBe('validation')
+    expect((failure as AppError).message).toBe("Today's check-in closed at 11:55 PM.")
   })
 
   it('explains a refused save (not today, or no access) without the server text', async () => {

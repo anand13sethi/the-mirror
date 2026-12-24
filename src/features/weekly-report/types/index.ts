@@ -27,3 +27,10 @@ export type LatestReport = {
   publishedAt: string
   members: ReportMember[]
 }
+
+/**
+ * One member's line in the week that is still running: the same counts and score as a published
+ * report, counted live by the database with the report's own rules. There is no streak, which
+ * only a finished week earns.
+ */
+export type LiveMember = Omit<ReportMember, 'streak'>

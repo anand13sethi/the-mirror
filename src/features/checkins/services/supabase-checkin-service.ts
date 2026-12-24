@@ -7,16 +7,21 @@ import type { CheckinService } from './checkin-service'
 // Neutral copy for the two expected refusals. The raw server text is kept in `cause` only.
 const DAILY_ALREADY_SAVED = "You've already saved today's check-in."
 const DAILY_NOT_TODAY = 'Check-ins can only be saved for today. Reload the page and try again.'
+const DAILY_CLOSED = "Today's check-in closed at 11:55 PM."
+// The database refuses a check-in after 23:55 IST with this SQLSTATE (20261226130000_checkin_cutoff.sql).
+const CHECKIN_CLOSED_CODE = 'MR001'
 const BODY_WEEK_ALREADY_SAVED = "This week's body check-in is already saved."
 const BODY_JOIN_ALREADY_SAVED = 'Your baseline is already saved.'
 const BODY_NOT_THIS_WEEK = 'Body check-ins can only be saved for this week. Reload and try again.'
 
 /**
- * Unique violations (23505) and row level security refusals (42501) get specific copy; anything
- * else goes through the shared mapping, which never shows server text.
+ * The cut-off refusal (`MR001`), unique violations (23505) and row level security refusals (42501)
+ * get specific copy; anything else goes through the shared mapping, which never shows server text.
  */
 function saveError(error: unknown, duplicate: string, refused: string): AppError {
   const code = (error as ErrorLike | null)?.code
+  if (code === CHECKIN_CLOSED_CODE)
+    return new AppError('validation', { message: DAILY_CLOSED, cause: error })
   if (code === '23505') return new AppError('validation', { message: duplicate, cause: error })
   if (code === '42501') return new AppError('forbidden', { message: refused, cause: error })
   return toAppError(error)
@@ -105,6 +110,20 @@ export const supabaseCheckinService: CheckinService = {
         .order('week_start', { ascending: false })
       if (error) throw error
       return (data ?? []).map(toBody)
+    } catch (error) {
+      throw toAppError(error)
+    }
+  },
+
+  async listCheckedInToday() {
+    try {
+      const { data, error } = await getSupabase().rpc('checked_in_today')
+      if (error) throw error
+      return (data ?? []).map((row) => ({
+        userId: row.user_id,
+        displayName: row.display_name,
+        checkedIn: row.checked_in,
+      }))
     } catch (error) {
       throw toAppError(error)
     }

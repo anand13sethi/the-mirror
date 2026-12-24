@@ -37,3 +37,10 @@ export type NewBodyCheckin = {
   waistCm: number | null
   bodyFatPct: number | null
 }
+
+/** One member in today's "checked in" row: a name and whether they saved today's check-in. No values. */
+export type CheckedInMember = {
+  userId: string
+  displayName: string
+  checkedIn: boolean
+}

@@ -7,6 +7,7 @@ import { AppError } from '@/lib/errors'
 import { ADMIN, fakeAccessService, MEMBER } from '@/test/fake-access-service'
 import { FakeAuthService, TEST_USER } from '@/test/fake-auth-service'
 import { fakeFeedService } from '@/test/fake-feed-service'
+import { fakeHomeService } from '@/test/fake-home-service'
 import { fakeRatingsService } from '@/test/fake-ratings-service'
 import { TestProviders } from '@/test/TestProviders'
 import type { FeedComment, FeedPost, ReactionEmoji, ReactionSummary } from '../types'
@@ -101,11 +102,19 @@ type Options = {
   accessError?: Error
   isConfigured?: boolean
   ratingsService?: ReturnType<typeof fakeRatingsService>
+  /** How many posts the Home count says wait for this member's rating. */
+  pendingCount?: number
 }
 
 function renderFeed(
   service = fakeFeedService({ pages: [[ALICE_POST, MY_POST]], comments: [BOB_COMMENT] }),
-  { access = MEMBER, accessError, isConfigured = true, ratingsService }: Options = {},
+  {
+    access = MEMBER,
+    accessError,
+    isConfigured = true,
+    ratingsService,
+    pendingCount = 0,
+  }: Options = {},
 ) {
   render(
     <TestProviders
@@ -115,6 +124,7 @@ function renderFeed(
       accessService={fakeAccessService(access, accessError)}
       feedService={service}
       ratingsService={ratingsService}
+      homeService={fakeHomeService({ pendingRatings: pendingCount })}
     >
       <MemoryRouter>
         <Feed />
@@ -259,9 +269,10 @@ describe('Feed', () => {
         { postId: 'post-1', authorName: 'Alice', createdAt: '2026-12-14T09:00:00Z' },
       ],
     })
-    renderFeed(fakeFeedService({ pages: [[ALICE_POST]] }), { ratingsService })
-    await screen.findByRole('heading', { name: 'Waiting for your rating' })
-    const links = screen.getAllByRole('link', { name: 'Go to post' })
+    renderFeed(fakeFeedService({ pages: [[ALICE_POST]] }), { ratingsService, pendingCount: 2 })
+    await userEvent.click(await screen.findByRole('button', { name: 'Review' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Waiting for your rating' })
+    const links = await within(sheet).findAllByRole('link', { name: 'Go to post' })
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/post/post-3', '/post/post-1'])
   })
 
@@ -342,24 +353,26 @@ describe('Feed', () => {
     expect(ratingsService.getSummaries).not.toHaveBeenCalled()
   })
 
-  it('lists the Showing Off posts to rate above the feed, when there are some', async () => {
+  it('says how many Showing Off posts wait above the feed, and lists them when Review is pressed', async () => {
     const ratingsService = fakeRatingsService({
       pending: [{ postId: 'post-3', authorName: 'Bob', createdAt: '2026-12-15T09:00:00Z' }],
     })
-    renderFeed(fakeFeedService({ pages: [[ALICE_POST]] }), { ratingsService })
-    const heading = await screen.findByRole('heading', { name: 'Waiting for your rating' })
-    expect(screen.getByText('Bob')).toBeInTheDocument()
-    const first = screen.getByText('Ran five kilometres before work')
-    expect(heading.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    renderFeed(fakeFeedService({ pages: [[ALICE_POST]] }), { ratingsService, pendingCount: 1 })
+    const line = await screen.findByText('1 post is waiting for your rating.')
+    const first = await screen.findByText('Ran five kilometres before work')
+    expect(line.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // The list itself is read only once it is asked for.
+    expect(ratingsService.listPending).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Review' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Waiting for your rating' })
+    expect(await within(sheet).findByText('Bob')).toBeInTheDocument()
     expect(ratingsService.listPending).toHaveBeenCalledWith({ limit: 5 })
   })
 
   it('hides the waiting list when nothing is waiting', async () => {
     renderFeed(fakeFeedService({ pages: [[ALICE_POST]] }))
     await screen.findByText('Ran five kilometres before work')
-    expect(
-      screen.queryByRole('heading', { name: 'Waiting for your rating' }),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByText(/waiting for your rating/)).not.toBeInTheDocument()
   })
 
   it('toggles your own reaction through the service', async () => {

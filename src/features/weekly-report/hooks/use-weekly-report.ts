@@ -1,8 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { canEnter, useGroupAccess } from '@/features/access'
 import { useAuth } from '@/features/auth'
+import { istWeekStart, useIstToday } from '@/features/checkins'
 import { toAppError } from '@/lib/errors'
 import { PAST_WEEKS_LIMIT } from '../components/past-weeks'
+import { reportStaleTime } from '../freshness'
 import type { LatestReport } from '../types'
 import { useReportHistoryService } from './report-history-service-context'
 import { useWeeklyReportService } from './weekly-report-service-context'
@@ -13,6 +15,9 @@ export const weeklyReportKeys = {
   all: (userId: string | null) => ['weekly-report', userId] as const,
   latest: (userId: string | null) => [...weeklyReportKeys.all(userId), 'latest'] as const,
   history: (userId: string | null) => [...weeklyReportKeys.all(userId), 'history'] as const,
+  liveAll: (userId: string | null) => [...weeklyReportKeys.all(userId), 'live'] as const,
+  live: (userId: string | null, weekStart: string) =>
+    [...weeklyReportKeys.liveAll(userId), weekStart] as const,
 }
 
 /**
@@ -26,8 +31,41 @@ export function useReportHistory(enabled: boolean) {
   return useQuery({
     queryKey: weeklyReportKeys.history(userId),
     queryFn: () => service.listReports(PAST_WEEKS_LIMIT),
+    staleTime: (query) => reportStaleTime(query.state.data?.[0], query.state.dataUpdatedAt),
     enabled: enabled && userId !== null,
   })
+}
+
+/** Whether the signed-in person may read the group's numbers: a member or the Ghost. */
+function useReportAccess() {
+  const { user } = useAuth()
+  const { access, role, allowed, isConfigured } = useGroupAccess()
+  const userId = user?.id ?? null
+  return { access, isConfigured, role, allowed: allowed && userId !== null, userId }
+}
+
+/**
+ * Every member's counts for the week so far, counted by the database with the report's own rules
+ * (sleep, workout and steps only; no body data). The key carries the IST week, so Monday starts
+ * a fresh one. It stays on the short default freshness: a saved check-in changes it.
+ */
+export function useLiveStandings() {
+  const service = useWeeklyReportService()
+  const { allowed, userId } = useReportAccess()
+  const weekStart = istWeekStart(useIstToday())
+  return useQuery({
+    queryKey: weeklyReportKeys.live(userId, weekStart),
+    queryFn: () => service.liveStandings(),
+    enabled: allowed,
+  })
+}
+
+/** Returns a function that marks the live standings stale, for after a check-in is saved. */
+export function useRefreshLiveStandings() {
+  const { user } = useAuth()
+  const queryClient = useQueryClient()
+  const userId = user?.id ?? null
+  return () => void queryClient.invalidateQueries({ queryKey: weeklyReportKeys.liveAll(userId) })
 }
 
 /**
@@ -43,16 +81,15 @@ export type ReportView =
   | { status: 'ready'; report: LatestReport }
 
 export function useLatestReportView(): ReportView {
-  const { user } = useAuth()
-  const { access, role, allowed, isConfigured } = useGroupAccess()
   const service = useWeeklyReportService()
-  const userId = user?.id ?? null
+  const { access, isConfigured, role, allowed, userId } = useReportAccess()
 
   const latest = useQuery({
     queryKey: weeklyReportKeys.latest(userId),
     gcTime: PERSIST_MAX_AGE_MS,
     queryFn: () => service.latestReport(),
-    enabled: allowed && userId !== null,
+    staleTime: (query) => reportStaleTime(query.state.data, query.state.dataUpdatedAt),
+    enabled: allowed,
   })
 
   // Without a backend there is nothing to ask: show the empty state and call nothing.

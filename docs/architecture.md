@@ -102,6 +102,12 @@ follows the diagram above.
 - Defaults (`createQueryClient`): `staleTime` 30 s, `refetchOnWindowFocus` on, **one** retry and only
   for failures that might be temporary (network, 5xx, unknown). `auth`, `forbidden`, `not_found`,
   `validation`, `rate_limited`, `unconfigured` and any 4xx status are never retried.
+- **Freshness is per kind of data** ([D-67](decisions.md#d-67-each-kind-of-data-stays-fresh-for-as-long-as-it-can-be-trusted)).
+  A fresh answer is not asked for again on focus or on mount, and a mutation invalidates what it
+  changes whatever the time. The feed, the live standings and the Home counts keep the 30 s default.
+  The circle lists and pending ratings stay fresh for 5 minutes, the caller's own check-ins for 10
+  (`lib/query/stale-times.ts`), and the weekly report until the next one is due (Sunday 23:55 IST,
+  worked out from the newest report's week).
 - **Query keys come from one factory per feature**, from general to specific, so invalidating a
   prefix invalidates everything under it. Never write key arrays inline in components:
 

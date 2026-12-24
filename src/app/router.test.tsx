@@ -127,7 +127,12 @@ describe('app shell routes', () => {
     await screen.findByRole('heading', { level: 1, name: /^Good / })
     await screen.findByRole('heading', { level: 2, name: 'From the circle' })
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    expect(headings).toEqual(['Close the loop.', 'This week', 'Leaderboard', 'From the circle'])
+    expect(headings).toEqual([
+      'Close the loop.',
+      'This week',
+      'This week so far',
+      'From the circle',
+    ])
   })
 
   it('/update is the composer, with Update, Showing Off and Metrics', async () => {

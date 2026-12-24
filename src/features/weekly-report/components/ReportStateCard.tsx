@@ -4,7 +4,7 @@ import { ErrorState } from '@/components/common/ErrorState'
 import { LoadingState } from '@/components/common/LoadingState'
 import type { ReportView } from '../hooks/use-weekly-report'
 
-const PUBLISHED_WHEN = 'The weekly report is published each Sunday at 11 PM IST.'
+const PUBLISHED_WHEN = 'The weekly report is published each Sunday at 11:55 PM IST.'
 
 type ReportStateProps = {
   title: string
