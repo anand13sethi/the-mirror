@@ -16,6 +16,7 @@ import {
   createUser,
   makeAdmin,
   makeMember,
+  photoPath,
   resetData,
   rowsAs,
 } from './harness.mjs'
@@ -449,7 +450,7 @@ describe('the numbers Home shows', () => {
         author,
         `insert into public.posts (author_id, kind, showing_off_category, photo_path)
          values ($1, 'showing_off', 'hair', $2) returning id`,
-        [author, `${author}/photo.jpg`],
+        [author, photoPath(author)],
       )
     ).rows[0].id
   }
@@ -556,6 +557,14 @@ describe('the numbers Home shows', () => {
       pending_rating_count: 0,
       unread_count: 0,
     })
+  })
+
+  it('counts only confirmed emails as waiting, through the waiting-list rule', async () => {
+    await createUser(db, { name: 'Unconfirmed', email: 'fred.fake@example.test', confirmed: false })
+    const waiting = await rowsAs(db, alice, 'select display_name from public.waiting_accounts()')
+    expect(waiting.map((row) => row.display_name)).not.toContain('Unconfirmed')
+    expect((await counts(alice)).waiting_count).toBe(2)
+    expect((await counts(ghost)).waiting_count).toBe(2)
   })
 
   it('is refused to a signed-in person who is not a member, and to a visitor', async () => {
