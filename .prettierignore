@@ -7,3 +7,4 @@ node_modules
 .screenshots
 docs/wireframes/*.html
 docs/design-explorations
+src/lib/use-online.ts

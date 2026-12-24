@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, istDay, istDayStart, istWeekDays, istWeekStart } from './ist'
+import {
+  addDays,
+  isCheckinOpen,
+  istDay,
+  istDayStart,
+  istWeekDays,
+  istWeekStart,
+  msUntilNextIstBoundary,
+} from './ist'
 
 describe('istDay', () => {
   it('uses the IST calendar day, not the UTC one', () => {
@@ -51,5 +59,32 @@ describe('istWeekDays', () => {
 describe('istDayStart', () => {
   it('is IST midnight, which is 18:30 UTC the day before', () => {
     expect(istDayStart('2026-12-15')).toBe('2026-12-14T18:30:00.000Z')
+  })
+})
+
+describe('isCheckinOpen', () => {
+  // 23:55 IST is 18:25 UTC.
+  it('is open at 23:54:59 IST, closed at 23:55:00, and open again at midnight', () => {
+    expect(isCheckinOpen(new Date('2026-12-15T18:24:59Z'))).toBe(true)
+    expect(isCheckinOpen(new Date('2026-12-15T18:25:00Z'))).toBe(false)
+    expect(isCheckinOpen(new Date('2026-12-15T18:29:59Z'))).toBe(false)
+    expect(isCheckinOpen(new Date('2026-12-15T18:30:00Z'))).toBe(true)
+  })
+
+  it('is open through the day', () => {
+    expect(isCheckinOpen(new Date('2026-12-15T00:00:00Z'))).toBe(true)
+    expect(isCheckinOpen(new Date('2026-12-15T12:00:00Z'))).toBe(true)
+  })
+})
+
+describe('msUntilNextIstBoundary', () => {
+  it('counts down to the cut-off, then to midnight, then to the next cut-off', () => {
+    expect(msUntilNextIstBoundary(new Date('2026-12-15T18:24:00Z'))).toBe(60_000)
+    expect(msUntilNextIstBoundary(new Date('2026-12-15T18:25:00Z'))).toBe(5 * 60_000)
+    expect(msUntilNextIstBoundary(new Date('2026-12-15T18:29:59.500Z'))).toBe(500)
+    // Right after midnight IST the next boundary is 23:55, one minute short of a day away.
+    expect(msUntilNextIstBoundary(new Date('2026-12-15T18:30:00Z'))).toBe(
+      23 * 3_600_000 + 55 * 60_000,
+    )
   })
 })

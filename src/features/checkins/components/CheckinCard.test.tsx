@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import { act, render, screen, waitFor } from '@testing-library/react'
+import type { ComponentProps } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeAccessService, MEMBER, NON_MEMBER } from '@/test/fake-access-service'
@@ -24,7 +25,10 @@ function renderCard({
   daily = [] as DailyCheckin[],
   workoutDays = [] as string[],
   access = MEMBER,
-} = {}) {
+  ...props
+}: { daily?: DailyCheckin[]; workoutDays?: string[]; access?: typeof MEMBER } & ComponentProps<
+  typeof CheckinCard
+> = {}) {
   const service = fakeCheckinService({ daily, workoutDays })
   render(
     <TestProviders
@@ -33,7 +37,7 @@ function renderCard({
       accessService={fakeAccessService(access)}
     >
       <CheckinServiceContext value={service}>
-        <CheckinCard />
+        <CheckinCard {...props} />
       </CheckinServiceContext>
     </TestProviders>,
   )
@@ -60,7 +64,7 @@ describe('CheckinCard', () => {
   it('invites tonight’s check-in with one button, and says what it covers', async () => {
     renderCard({ daily: [MONDAY_ROW] })
     expect(await screen.findByRole('heading', { level: 2, name: 'Close the loop.' })).toBeVisible()
-    expect(screen.getByText('Tonight · 10 PM IST')).toBeInTheDocument()
+    expect(screen.getByText('Due by 11:55 PM IST · reminder at 11 PM')).toBeInTheDocument()
     expect(screen.getByText('Sleep, workout and steps. One save a day.')).toBeInTheDocument()
     expect(screen.getAllByRole('button')).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'Check in' })).toBeInTheDocument()
@@ -81,10 +85,13 @@ describe('CheckinCard', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Check in' })
     expect(dialog).toHaveTextContent('Tuesday 15 December')
 
-    await userEvent.type(screen.getByLabelText('Sleep last night (hours)'), '7.5')
+    // The form is fetched when the sheet first opens.
+    await userEvent.type(await screen.findByLabelText('Sleep last night (hours)'), '7.5')
     await userEvent.click(screen.getByRole('radio', { name: 'Yes' }))
     await userEvent.type(screen.getByLabelText('Steps (thousands)'), '9')
-    await userEvent.click(screen.getByRole('button', { name: 'Save check-in' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Review check-in' }))
+    expect(screen.getByText(/Sleep 7.5h · Worked out · 9K steps/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() =>
       expect(service.saveDailyCheckin).toHaveBeenCalledWith({
@@ -142,6 +149,90 @@ describe('CheckinCard', () => {
     })
     expect(screen.queryByRole('region')).not.toBeInTheDocument()
     expect(service.listDailyCheckins).not.toHaveBeenCalled()
+  })
+})
+
+describe('CheckinCard around the cut-off and deep links', () => {
+  it('is still open at 11:54 PM IST', async () => {
+    vi.setSystemTime(new Date('2026-12-15T23:54:00+05:30'))
+    renderCard({ daily: [MONDAY_ROW] })
+    expect(await screen.findByRole('button', { name: 'Check in' })).toBeInTheDocument()
+  })
+
+  it('closes at 11:55 PM IST: it says so, and offers no button and no form', async () => {
+    vi.setSystemTime(new Date('2026-12-15T23:55:00+05:30'))
+    renderCard({ daily: [MONDAY_ROW] })
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Closed for today.' }),
+    ).toBeVisible()
+    expect(screen.getByText('Closed · 11:55 PM IST')).toBeInTheDocument()
+    expect(
+      screen.getByText("Today's check-in closed at 11:55 PM. Tomorrow starts clean."),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('still shows a check-in saved before the cut-off as logged, after it', async () => {
+    vi.setSystemTime(new Date('2026-12-15T23:57:00+05:30'))
+    renderCard({
+      daily: [{ id: 'today', day: TODAY, sleepHours: 7, workout: true, stepsK: 8 }],
+    })
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Logged for Tuesday.' }),
+    ).toBeInTheDocument()
+  })
+
+  it('starts a new day at midnight: open again, with nothing saved for it', async () => {
+    vi.setSystemTime(new Date('2026-12-16T00:00:00+05:30'))
+    renderCard({
+      daily: [{ id: 'old', day: TODAY, sleepHours: 7, workout: true, stepsK: 8 }],
+    })
+    expect(await screen.findByRole('heading', { level: 2, name: 'Close the loop.' })).toBeVisible()
+  })
+
+  it('opens the sheet for a link, once, and says it was handled', async () => {
+    const onOpenHandled = vi.fn()
+    renderCard({ daily: [MONDAY_ROW], openRequested: true, onOpenHandled })
+    expect(await screen.findByRole('dialog', { name: 'Check in' })).toBeInTheDocument()
+    await waitFor(() => expect(onOpenHandled).toHaveBeenCalled())
+  })
+
+  it('does not open for a link when today is already saved, but says it was handled', async () => {
+    const onOpenHandled = vi.fn()
+    renderCard({
+      daily: [{ id: 'today', day: TODAY, sleepHours: 7, workout: true, stepsK: 8 }],
+      openRequested: true,
+      onOpenHandled,
+    })
+    await screen.findByRole('heading', { level: 2, name: 'Logged for Tuesday.' })
+    await waitFor(() => expect(onOpenHandled).toHaveBeenCalled())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('does not open for a link once the check-in has closed', async () => {
+    vi.setSystemTime(new Date('2026-12-15T23:56:00+05:30'))
+    const onOpenHandled = vi.fn()
+    renderCard({ daily: [MONDAY_ROW], openRequested: true, onOpenHandled })
+    await screen.findByRole('heading', { level: 2, name: 'Closed for today.' })
+    await waitFor(() => expect(onOpenHandled).toHaveBeenCalled())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('does nothing harmful for a link when the person is not a member', async () => {
+    const onOpenHandled = vi.fn()
+    renderCard({ access: NON_MEMBER, openRequested: true, onOpenHandled })
+    await waitFor(() => expect(onOpenHandled).toHaveBeenCalled())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('tells its caller after a save, so the live standings can be read again', async () => {
+    const onSaved = vi.fn()
+    renderCard({ daily: [MONDAY_ROW], onSaved })
+    await userEvent.click(await screen.findByRole('button', { name: 'Check in' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Review check-in' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
   })
 })
 

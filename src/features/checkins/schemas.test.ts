@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { bodyCheckinSchema, dailyCheckinSchema, toNumberOrNull, toWorkout } from './schemas'
+import {
+  bodyCheckinSchema,
+  dailyCheckinSchema,
+  isLongSleep,
+  stepsFromRaw,
+  stepsSuggestion,
+  toNumberOrNull,
+  toStepsK,
+  toWorkout,
+} from './schemas'
 
 const blankDaily = { sleepHours: '', workout: '', stepsK: '' } as const
 const blankBody = { weightKg: '', waistCm: '', bodyFatPct: '' } as const
@@ -48,6 +57,21 @@ describe('dailyCheckinSchema', () => {
     expect(messageFor(dailyCheckinSchema, { ...blankDaily, stepsK })).toBe(message)
   })
 
+  it.each(['1000', '8500', '12000', '100000'])(
+    'reads %s as a raw step count and accepts it',
+    (stepsK) => {
+      expect(dailyCheckinSchema.safeParse({ ...blankDaily, stepsK }).success).toBe(true)
+    },
+  )
+
+  it.each([
+    ['100001', 'Steps (thousands) must be from 0 to 100.'],
+    ['8500.5', 'A step count must be a whole number.'],
+    ['500', 'Steps (thousands) must be from 0 to 100.'],
+  ])('rejects steps of %s', (stepsK, message) => {
+    expect(messageFor(dailyCheckinSchema, { ...blankDaily, stepsK })).toBe(message)
+  })
+
   it('accepts only yes, no or blank for workout', () => {
     expect(dailyCheckinSchema.safeParse({ ...blankDaily, workout: 'yes' }).success).toBe(true)
     expect(dailyCheckinSchema.safeParse({ ...blankDaily, workout: 'no' }).success).toBe(true)
@@ -89,5 +113,40 @@ describe('toNumberOrNull and toWorkout', () => {
     expect(toWorkout('')).toBeNull()
     expect(toWorkout('yes')).toBe(true)
     expect(toWorkout('no')).toBe(false)
+  })
+})
+
+describe('raw step counts', () => {
+  it('converts a count to thousands, cutting down so 7999 steps never reads as 8K', () => {
+    expect(stepsFromRaw(8500)).toBe(8.5)
+    expect(stepsFromRaw(7999)).toBe(7.99)
+    expect(stepsFromRaw(1000)).toBe(1)
+    expect(stepsFromRaw(12345)).toBe(12.34)
+  })
+
+  it('turns the field into thousands for the database, and keeps a blank as null', () => {
+    expect(toStepsK('')).toBeNull()
+    expect(toStepsK('8.5')).toBe(8.5)
+    expect(toStepsK('0')).toBe(0)
+    expect(toStepsK('8500')).toBe(8.5)
+  })
+
+  it('suggests thousands only for a whole count of 1000 or more', () => {
+    expect(stepsSuggestion('8500')).toEqual({ text: '8500 → 8.5K?', stepsK: 8.5 })
+    expect(stepsSuggestion(' 12000 ')).toEqual({ text: '12000 → 12K?', stepsK: 12 })
+    expect(stepsSuggestion('8.5')).toBeNull()
+    expect(stepsSuggestion('999')).toBeNull()
+    expect(stepsSuggestion('')).toBeNull()
+    expect(stepsSuggestion('8500.5')).toBeNull()
+    expect(stepsSuggestion('abc')).toBeNull()
+  })
+})
+
+describe('isLongSleep', () => {
+  it('flags only more than 14 hours', () => {
+    expect(isLongSleep('14')).toBe(false)
+    expect(isLongSleep('14.01')).toBe(true)
+    expect(isLongSleep('')).toBe(false)
+    expect(isLongSleep('abc')).toBe(false)
   })
 })
