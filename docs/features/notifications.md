@@ -21,12 +21,12 @@ Notifications are in-app, and members can also get them on their phone (web push
 | A new membership proposal                    | Every current member except the proposer                                        | `proposal`          | Activity |
 | A membership decision (approved or rejected) | The proposer                                                                    | `decision`          | Activity |
 | A weekly report is published                 | Every current member with Activity notifications on                             | `weekly_report`     | Activity |
-| The 10 PM IST check-in reminder              | Members who have not saved today's (IST) check-in                               | `checkin_reminder`  | Nudges   |
+| The 11 PM IST check-in reminder              | Members who have not saved today's (IST) check-in                               | `checkin_reminder`  | Nudges   |
 | The Monday 8 AM IST weigh-in reminder        | Members who have not saved this IST week's weekly entry (not the join baseline) | `weigh_in_reminder` | Nudges   |
 
 A published weekly report notifies every current member with Activity notifications on. The trigger is `weekly_reports_notify` in `20261216100000_history_and_alerts.sql`, and `supabase/tests/history.test.mjs` covers it.
 
-Nobody is notified of their own action. A reaction or comment on your own post notifies no one, and a new post notifies everyone except its author. A daily check-in does not notify the group; only the 10 PM reminder reaches members who have not checked in (see [D-41](../decisions.md#d-41-new-posts-notify-the-group)).
+Nobody is notified of their own action. A reaction or comment on your own post notifies no one, and a new post notifies everyone except its author. A daily check-in does not notify the group; only the 11 PM reminder reaches members who have not checked in (see [D-41](../decisions.md#d-41-new-posts-notify-the-group)).
 
 ## What it reads and writes
 
@@ -57,7 +57,7 @@ Nothing reads an email. The actor is shown by display name only.
 
 `pg_cron` runs the two reminders:
 
-- `checkin-reminders` at `30 16 * * *` (16:30 UTC, which is 10 PM IST every day)
+- `checkin-reminders` at `30 17 * * *` (17:30 UTC, which is 11 PM IST every day; it was `30 16 * * *`, 10 PM, until [D-64](../decisions.md#d-64-check-ins-close-at-1155-pm-the-reminder-moves-to-11-pm-and-the-report-waits-for-them), which rescheduled the same job by name). It is the only reminder: check-ins close at 11:55 PM IST
 - `weigh-in-reminders` at `30 2 * * 1` (02:30 UTC on Monday, which is 8 AM IST on Monday)
 
 The migration creates the extension and these two jobs only where `pg_cron` is available. Where it is not (the PGlite test database), that block is skipped, and the migration still runs. The job text contains no secret and no project reference.

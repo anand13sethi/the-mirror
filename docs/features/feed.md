@@ -34,8 +34,9 @@ reactions, comments and own-post delete that go with them. Schema and row level 
   - **The post sheet** ("Comments, N", or the Review button on Showing Off): the whole text, the photo (tap to
     open it fullscreen), the peer ratings of a Showing Off post, the comments (read oldest first, added with
     1 to 500 characters), and delete for your own Update or Showing Off post, after a confirm step.
-  - "Waiting for your rating" lists up to five Showing Off posts to rate above the feed. Its "Go to post"
-    link is shown only for a post that is on the page.
+  - "N posts are waiting for your rating" (a line with **Review**) sits above the feed; the count comes
+    from the Home counts, and **Review** opens a sheet listing up to five Showing Off posts to rate. The
+    sheet's "Go to post" link closes it and is shown only for a post that is on the page.
 - **Check-in posts** (kind `checkin`, made by the database when a daily check-in is saved) appear in the
   feed as "Daily check-in", with what was logged and one line on the wins (appreciation) and losses (roast).
   Their author cannot delete them. See [D-42](../decisions.md#d-42-the-check-in-post-says-what-was-logged-with-a-wins-and-losses-line).

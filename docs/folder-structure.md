@@ -65,6 +65,11 @@ wireframe, icon PNGs and `package-lock.json` left out for readability), then ann
 │   │       ├── hooks/             use-membership.ts (TanStack Query), membership-service-context.ts
 │   │       ├── services/          the RPCs: waiting_accounts, propose_member, vote_on_proposal, ...
 │   │       └── types/             WaitingAccount, Proposal, MembershipAction
+│   │   └── home/                  the four numbers Home shows, counted by the database in one request
+│   │       ├── index.ts           PUBLIC ENTRY: useHomeCounts, homeKeys, HomeServiceContext, types
+│   │       ├── hooks/             use-home-counts.ts (TanStack Query), home-service-context.ts
+│   │       ├── services/          the one RPC: home_counts
+│   │       └── types/             HomeCounts
 │   ├── components/                shared UI, no business logic
 │   │   ├── ui/                    shadcn-style primitives (button, card, input, sheet, popover, ...), use-return-focus.ts and the Toaster
 │   │   ├── common/                states (loading, empty, error), FormField, OfflineBanner, ...
@@ -74,6 +79,8 @@ wireframe, icon PNGs and `package-lock.json` left out for readability), then ann
 │   ├── lib/                       shared helpers, none tied to a feature or to React components
 │   │   ├── errors.ts              AppError and error mapping
 │   │   ├── query/query-client.ts  TanStack Query defaults and the key-factory convention (uses @tanstack/react-query, so not framework-free)
+│   │   ├── query/stale-times.ts   how long each kind of data stays fresh (circle lists, own check-ins)
+│   │   ├── use-online.ts          useOnline(): whether the browser thinks it is online
 │   │   ├── supabase/              client.ts (the one client) and database.types.ts (generated shape)
 │   │   ├── safe-next.ts           redirect-target sanitiser
 │   │   └── avatar.ts, utils.ts

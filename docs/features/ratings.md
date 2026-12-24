@@ -18,9 +18,10 @@ are described in [feed.md](feed.md).
     not counted).
   - The attributed list: **Rated by NAME: 4 / 3 / 5**, in the order Face & Skin, Hair, Presentation.
   - The disclaimer: "Scores are subjective impressions, not objective measurements."
-- **Waiting for your rating** (`PendingRatings`), at the top of the feed for members. Up to five
-  Showing Off posts the member has not rated and did not write, newest first. It is hidden when the
-  list is empty.
+- **Waiting for your rating** (`PendingRatings`), at the top of the feed for members: a line saying how
+  many Showing Off posts the member has not rated and did not write (from `home_counts()`, capped at
+  50), with **Review**, which opens a sheet of the five newest, read only then. It is hidden when
+  nothing is waiting.
 - **Views by role**
   - A **member** who is not the author sees the controls.
   - The **author** sees the averages and the list, and the note "You can't rate your own post". There
@@ -74,7 +75,7 @@ These were not decided by the owner. Change them if they are wrong.
 
 ## The waiting list and the notification
 
-- The waiting list links to each post: "Go to post" jumps to the post in the feed on the page. A post
+- The waiting list links to each post: "Go to post" closes the sheet and jumps to the post in the feed on the page. A post
   that is not among the newest on the page is not on the page, so its link does nothing until it is.
 - The author is told when a post is rated (kind `rating`, see [notifications.md](notifications.md)).
 

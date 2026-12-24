@@ -66,7 +66,7 @@ Where the decisions and the wireframe disagree, **the decisions win**.
 ### Schedule and timezone
 
 - The schedule timezone is IST.
-- Supabase pg_cron is available on the free plan and uses UTC. So 10 PM IST is 16:30 UTC, and Monday 8 AM IST is Monday 02:30 UTC.
+- Supabase pg_cron is available on the free plan and uses UTC. So 10 PM IST is 16:30 UTC, and Monday 8 AM IST is Monday 02:30 UTC. (Since [D-64](decisions.md#d-64-check-ins-close-at-1155-pm-the-reminder-moves-to-11-pm-and-the-report-waits-for-them): the reminder is 11 PM IST, 17:30 UTC, and the weekly report is 11:55 PM IST on Sunday, 18:25 UTC.)
 - Free Supabase projects pause after a week of low activity, and paused projects don't run scheduled jobs. The decided mitigation is a daily GitHub Actions keep-alive, added together with the first database table.
 
 ### Consistency
@@ -78,6 +78,8 @@ Where the decisions and the wireframe disagree, **the decisions win**.
 The owner's text, as written.
 
 #### Daily check-in (10 PM IST)
+
+**Superseded (times):** the reminder is at 11 PM IST, and the check-in can be saved until 11:55 PM IST (see [D-64](decisions.md#d-64-check-ins-close-at-1155-pm-the-reminder-moves-to-11-pm-and-the-report-waits-for-them)).
 
 **Sent as:** a notification that opens a quick form in the app. The fields can't sit inside the notification itself, because web push can't show inputs on iPhone.
 
@@ -121,7 +123,7 @@ A workout post counts as a yes for that day.
 - Overall change: against the join baseline.
 - First week: weekly change is measured against the join baseline.
 
-**Superseded (publish time):** the weekly report always publishes at 11 PM IST on Sunday, never early, not when that day's check-in is saved (see [Decisions before the database](#decisions-15-dec-2026-before-the-database)).
+**Superseded (publish time):** the weekly report always publishes on Sunday, never early (now at 11:55 PM IST, see [D-64](decisions.md#d-64-check-ins-close-at-1155-pm-the-reminder-moves-to-11-pm-and-the-report-waits-for-them)), not when that day's check-in is saved (see [Decisions before the database](#decisions-15-dec-2026-before-the-database)).
 
 #### Superseded earlier decisions
 
@@ -142,9 +144,9 @@ The owner's answers to questions raised after the tracking decisions.
 - **Weekly score:** kept, as a single weekly percentage. It is the average of three parts, each capped at 100%: sleep days at 7h or more out of 7, workout days out of 3, and steps days out of 3.
 - **Leaderboard:** ranked by targets hit this week (0 to 3), with the streak as the tie-break.
 - **Weekly report scope:** one group card with a row for each member. It is also the weekly summary in the Home top row.
-- **Sunday cut-off:** the weekly report waits for Sunday's check-in until 11 PM IST (17:30 UTC), one hour after the reminder. At the cut-off it publishes, and any unsaved fields count as blank, which means a miss.
+- **Sunday cut-off:** the weekly report waits for Sunday's check-in until 11:55 PM IST (18:25 UTC), when check-ins close (it was 11 PM, see D-64). At the cut-off it publishes, and any unsaved fields count as blank, which means a miss.
 
-A later decision the same day makes the publish time fixed: the report always publishes at 11 PM IST on Sunday, never early (see [Decisions before the database](#decisions-15-dec-2026-before-the-database)).
+A later decision the same day makes the publish time fixed: the report always publishes on Sunday, never early, now at 11:55 PM IST (see [Decisions before the database](#decisions-15-dec-2026-before-the-database)).
 
 ### Decisions (15 Dec 2026, before the database)
 
@@ -153,12 +155,12 @@ Made the same day, before the database schema was written.
 - **One group only.** Everyone admitted is in the same friend group. There is no multi-group.
 - **Join flow.** A person signs up and sees "waiting for approval". A member proposes them and members vote. The Ghost can also admit directly. With no members yet, the Ghost admits the first members.
 - **Proposal approval.** A proposal is approved when more than half of the current members vote yes.
-- **Weekly report.** It always publishes at 11 PM IST on Sunday never early.
+- **Weekly report.** It always publishes on Sunday, never early (at 11 PM IST then; 11:55 PM IST since D-64).
 - **Daily check-ins.** Only today's (IST) can be filled in, and there are no edits after saving.
 - **Join baseline** (weight, waist, body fat %). It is prompted at join but skippable. Blanks show "not logged".
 - **The Ghost is not a group member.** It only administers: it is not on the leaderboard and doesn't post.
 - **Feed interactions in the first version.** Emoji reactions and comments. No group challenges for now.
-- **Push events (later).** 10 PM daily reminder; Monday 8 AM weigh-in reminder; weekly report published; new membership proposal; someone rated your Showing Off post; someone commented or reacted on your post; roast nudges.
+- **Push events (later).** daily reminder (10 PM then, 11 PM IST since D-64); Monday 8 AM weigh-in reminder; weekly report published; new membership proposal; someone rated your Showing Off post; someone commented or reacted on your post; roast nudges.
 
 ## Wireframe-derived notes
 
@@ -178,7 +180,7 @@ Opened from the "Update" action. **Superseded:** the wireframe's phone bottom na
 | Showing Off | "Optional photo post for peer feedback."         | What you're showing off: Face & Skin, Hair, Lifestyle & Presentation, Outfit / Wardrobe, Grooming / Style; photo; caption            |
 | Metrics     | "Structured check-in. Skip what isn't due."      | Weight (kg); waist (cm), optional; workouts this week; average daily steps                                                           |
 
-- **Superseded (Metrics fields):** workouts and steps are now in the daily check-in, a separate quick form opened from the 10 PM notification. The weekly check-in fields are weight, waist (cm), body fat % (see [Tracking and weekly report](#tracking-and-weekly-report-decisions)). Whether the composer's Metrics mode becomes the weekly check-in form is not decided.
+- **Superseded (Metrics fields):** workouts and steps are now in the daily check-in, a separate quick form opened from the daily reminder notification (11 PM IST). The weekly check-in fields are weight, waist (cm), body fat % (see [Tracking and weekly report](#tracking-and-weekly-report-decisions)). Whether the composer's Metrics mode becomes the weekly check-in form is not decided.
 - **Superseded (steps on posts):** steps are no longer a field on Walking posts. They are a daily count.
 - A workout post counts as a yes for that day in the daily check-in.
 
