@@ -6,7 +6,7 @@ import { ErrorState } from '@/components/common/ErrorState'
 import { LoadingState } from '@/components/common/LoadingState'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { canEnter, useAccess } from '@/features/access'
+import { canEnter, useGroupAccess } from '@/features/access'
 import { useAuth } from '@/features/auth'
 import { toAppError } from '@/lib/errors'
 import { useOnline } from '@/lib/use-online'
@@ -23,10 +23,8 @@ import { PostSheet } from './PostSheet'
  * message with a way back.
  */
 export function PostPage({ postId }: { postId: string }) {
-  const { user, status, isConfigured } = useAuth()
-  const access = useAccess()
-  const role = access.data
-  const allowed = isConfigured && status === 'authenticated' && role !== undefined && canEnter(role)
+  const { user } = useAuth()
+  const { access, role, allowed, isConfigured } = useGroupAccess()
   const post = usePost(postId, allowed)
   const { toggleReaction, removePost, resignPhoto } = useFeedActions()
   const online = useOnline()
