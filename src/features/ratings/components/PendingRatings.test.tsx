@@ -75,8 +75,8 @@ describe('PendingRatings', () => {
 
   it('opens each post on its own page, so it works however far down the feed it is', async () => {
     renderPending()
-    await screen.findByRole('heading', { name: 'Waiting for your rating' })
-    const links = screen.getAllByRole('link', { name: 'Go to post' })
+    const dialog = await openSheet()
+    const links = await within(dialog).findAllByRole('link', { name: 'Go to post' })
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/post/post-2', '/post/post-1'])
   })
 
