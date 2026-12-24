@@ -10,6 +10,7 @@ import {
   createUser,
   makeAdmin,
   makeMember,
+  photoPath,
   resetData,
   rowsAs,
 } from './harness.mjs'
@@ -244,7 +245,7 @@ describe('removing the file when the entry goes', () => {
   })
 
   it('keeps queueing post photos in their own bucket', async () => {
-    const path = `${alice}/post.jpg`
+    const path = photoPath(alice)
     const post = await asUser(
       db,
       alice,
