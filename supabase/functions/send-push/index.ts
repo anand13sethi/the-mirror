@@ -51,13 +51,18 @@ Deno.serve(async (request: Request) => {
     return json({ error: 'bad_request' }, 400)
   }
 
+  const started = Date.now()
   try {
     const admin = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
       { auth: { persistSession: false, autoRefreshToken: false } },
     )
-    return json(await deliver(admin, notificationId, vapidFromEnv()))
+    const counts = await deliver(admin, notificationId, vapidFromEnv())
+    // One line per run, so a delivery can be seen in the function logs. Counts and timing only: no
+    // notification, device or endpoint detail.
+    console.log('send-push', JSON.stringify({ ...counts, ms: Date.now() - started }))
+    return json(counts)
   } catch (error) {
     // The detail stays in the function logs; the caller gets a fixed message.
     console.error('send-push failed', error)
