@@ -227,7 +227,7 @@ missing from `dist/`. Do not switch the mode to `"404-page"`.
   `npm run preview:cf` and Playwright: `/login` loads, the service worker registers, the console is
   empty and no `securitypolicyviolation` fires; a request to another origin is blocked and one to a
   `*.supabase.co` host is not. Zod's `new Function` probe would be reported as a blocked eval, so
-  `src/main.tsx` turns it off (`jitless`). If a custom Supabase domain is ever used, add it to
+  `src/lib/zod-jitless.ts`, the first import of `src/main.tsx`, turns it off (`jitless`). If a custom Supabase domain is ever used, add it to
   `connect-src` and `img-src`. `npm run dev` and `npm run preview` do not serve `_headers`.
   The Supabase Auth redirect URL allow-list is configured in the Supabase dashboard, not in this
   repository ([environment-setup.md](environment-setup.md#5-auth-settings-to-configure)).
