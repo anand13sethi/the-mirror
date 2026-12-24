@@ -145,4 +145,4 @@ After adding, check: it did not overwrite `globals.css` tokens or existing compo
 
 ## Deferred
 
-- A future Content-Security-Policy needs `style-src` allowances for the inline styles that sonner and Radix inject.
+- The Content-Security-Policy keeps `style-src 'unsafe-inline'` for the inline styles that sonner and Radix inject. Dropping it needs nonces, which a static host cannot issue.
