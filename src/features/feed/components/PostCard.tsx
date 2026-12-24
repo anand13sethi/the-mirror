@@ -1,27 +1,34 @@
 import { Expand, ImageOff, MessageCircle } from 'lucide-react'
-import { useState } from 'react'
+import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
+import { formatDateTime } from '@/lib/date-format'
 import { cn } from '@/lib/utils'
 import { splitCheckinBody } from '../checkin-body'
-import { formatPostTime } from '../format'
-import { postCategoryLabel } from '../labels'
+import { postAuthorLabel, postCategoryLabel } from '../labels'
 import type { FeedPost, ReactionEmoji } from '../types'
 import { MediaViewer } from './MediaViewer'
 import { PostSheet } from './PostSheet'
 import { ReactionPopover } from './ReactionPopover'
+import { RecapCard } from './RecapCard'
 
 type PostCardProps = {
   post: FeedPost
   /** The signed-in person, to decide whose post this is. Null when nobody is signed in. */
   userId: string | null
+  /** Members react, comment, rate and vote. The Ghost only reads. */
   canInteract: boolean
-  busy: boolean
-  onReact: (emoji: ReactionEmoji, on: boolean) => void
-  onDelete: () => void
-  onPhotoError: () => void
-  /** False while the feed is still reading the ratings of its Showing Off posts in one request. */
-  ratingsReady?: boolean
+  /** The Ghost can delete any post. */
+  isAdmin: boolean
+  /** False while the device is offline: reactions, comments and votes could not be sent. */
+  online: boolean
+  /**
+   * These take the post's id, so the feed can pass the same functions to every card and a card
+   * only re-renders when its own post changes.
+   */
+  onReact: (postId: string, emoji: ReactionEmoji, on: boolean) => void
+  onDelete: (postId: string) => void
+  onPhotoError: (postId: string, photoPath: string | null) => void
   /** A static look at the card (the Update page's live preview): nothing opens, nothing is saved. */
   preview?: boolean
 }
@@ -32,6 +39,28 @@ type PostCardProps = {
 // heights, so larger text sizes grow the card instead of clipping it.
 const PHOTO_CARD_HEIGHT = 'min-h-[468px] sm:min-h-[480px]'
 const TEXT_CARD_HEIGHT = 'min-h-[236px] sm:min-h-[240px]'
+
+/** Whether the text is cut off by its line clamp. Measured, so a short quote shows no cue. */
+function useIsClamped(text: string) {
+  const ref = useRef<HTMLSpanElement | null>(null)
+  const [clamped, setClamped] = useState(false)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const measure = () => setClamped(element.scrollHeight > element.clientHeight + 1)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [text])
+  return [ref, clamped] as const
+}
+
+/** "15 Dec, 10:00 am", with "edited" after it when the text was changed. */
+function postTime(post: FeedPost): string {
+  return `${formatDateTime(post.createdAt)}${post.editedAt ? ' · edited' : ''}`
+}
 
 /** The quiet line every post carries. Check-ins also say where the body numbers are. */
 function audienceLabel(post: FeedPost): string {
@@ -44,6 +73,7 @@ function audienceLabel(post: FeedPost): string {
 /** The greeting-card quote on a soft colour field: how a text-only post looks. Two lines, then the sheet. */
 function QuoteField({ post, onOpen }: { post: FeedPost; onOpen?: () => void }) {
   const checkin = post.kind === 'checkin'
+  const [quoteRef, clamped] = useIsClamped(post.body)
   const { stats, verdict } = checkin ? splitCheckinBody(post.body) : { stats: '', verdict: '' }
   const content = (
     <>
@@ -67,8 +97,22 @@ function QuoteField({ post, onOpen }: { post: FeedPost; onOpen?: () => void }) {
           </span>
         </span>
       ) : (
-        <span className="line-clamp-2 px-6 font-display text-[22px]/[1.2] tracking-[-0.02em] text-checkin-done sm:text-[24px]/[1.15]">
-          {post.body || 'A quiet one.'}
+        <span className="flex flex-col items-start gap-1.5 px-6">
+          <span
+            ref={quoteRef}
+            className="line-clamp-2 font-display text-[22px]/[1.2] tracking-[-0.02em] text-checkin-done sm:text-[24px]/[1.15]"
+          >
+            {post.body || 'A quiet one.'}
+          </span>
+          {clamped && (
+            // The text goes on in the sheet. The button's own name already says so to a screen reader.
+            <span
+              aria-hidden="true"
+              className="text-[13px] font-medium text-checkin-done underline underline-offset-4"
+            >
+              more
+            </span>
+          )}
         </span>
       )}
     </>
@@ -87,7 +131,7 @@ function QuoteField({ post, onOpen }: { post: FeedPost; onOpen?: () => void }) {
       type="button"
       onClick={onOpen}
       // The name holds the quote itself, so a screen reader hears the post, not just "open".
-      aria-label={`Open ${post.authorName ?? 'Former member'}'s post, ${postCategoryLabel(post)}: ${post.body || 'A quiet one.'}`}
+      aria-label={`Open ${postAuthorLabel(post)}'s post, ${postCategoryLabel(post)}: ${post.body || 'A quiet one.'}`}
       className={cn(field, 'w-full cursor-pointer text-left')}
     >
       {content}
@@ -105,7 +149,7 @@ function PhotoField({
   onOpen?: () => void
   onPhotoError: () => void
 }) {
-  const authorName = post.authorName ?? 'Former member'
+  const authorName = postAuthorLabel(post)
   const alt = post.body
     ? `Photo from ${authorName}: ${post.body.slice(0, 120)}`
     : `Photo from ${authorName}`
@@ -155,23 +199,23 @@ function PhotoField({
  * reactions, comments and who can see it. Anything longer (the whole text, comments, ratings,
  * delete) opens in a sheet, so the feed stays an even rhythm.
  */
-export function PostCard({
+function PostCardView({
   post,
   userId,
   canInteract,
-  busy,
+  isAdmin,
+  online,
   onReact,
   onDelete,
   onPhotoError,
-  ratingsReady = true,
   preview = false,
 }: PostCardProps) {
   const [viewerOpen, setViewerOpen] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
-  const authorName = post.authorName ?? 'Former member'
+  const authorName = postAuthorLabel(post)
   const hasPhoto = post.photoUrl !== null
   const photoMissing = post.photoPath !== null && post.photoUrl === null
-  const isOwn = post.authorId === userId
+  const isOwn = post.authorId !== null && post.authorId === userId
   const openSheet = preview ? undefined : () => setSheetOpen(true)
 
   return (
@@ -185,7 +229,7 @@ export function PostCard({
       {hasPhoto ? (
         <PhotoField
           post={post}
-          onPhotoError={onPhotoError}
+          onPhotoError={() => onPhotoError(post.id, post.photoPath)}
           onOpen={preview ? undefined : () => setViewerOpen(true)}
         />
       ) : photoMissing ? (
@@ -205,7 +249,7 @@ export function PostCard({
             {isOwn && !preview && <span className="font-normal text-muted-foreground"> · you</span>}
           </p>
           <time dateTime={post.createdAt} className="shrink-0 text-[12px] text-muted-foreground">
-            {preview ? 'Just now' : formatPostTime(post.createdAt)}
+            {preview ? 'Just now' : postTime(post)}
           </time>
         </div>
 
@@ -232,7 +276,8 @@ export function PostCard({
               <ReactionPopover
                 reactions={post.reactions}
                 canReact={canInteract}
-                onToggle={onReact}
+                online={online}
+                onToggle={(emoji, on) => onReact(post.id, emoji, on)}
               />
               <button
                 type="button"
@@ -245,6 +290,17 @@ export function PostCard({
                   {post.commentCount}
                 </span>
               </button>
+              {post.poll && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  className="ml-auto"
+                  onClick={() => setSheetOpen(true)}
+                >
+                  {pollButtonLabel(post, userId, canInteract)}
+                </Button>
+              )}
               {post.kind === 'showing_off' && (
                 <Button
                   type="button"
@@ -270,7 +326,7 @@ export function PostCard({
           src={post.photoUrl}
           alt={`Photo from ${authorName}${post.body ? `: ${post.body.slice(0, 120)}` : ''}`}
           author={authorName}
-          when={formatPostTime(post.createdAt)}
+          when={postTime(post)}
           caption={post.body}
         />
       )}
@@ -281,9 +337,11 @@ export function PostCard({
           onOpenChange={setSheetOpen}
           userId={userId}
           canInteract={canInteract}
-          busy={busy}
+          isAdmin={isAdmin}
+          online={online}
+          onReact={onReact}
           onDelete={onDelete}
-          ratingsReady={ratingsReady}
+          onPhotoError={() => onPhotoError(post.id, post.photoPath)}
           onViewPhoto={
             hasPhoto
               ? () => {
@@ -297,3 +355,32 @@ export function PostCard({
     </article>
   )
 }
+
+/** "Vote" until the member has voted; after that, and for the Ghost, the votes are what is on offer. */
+function pollButtonLabel(post: FeedPost, userId: string | null, canVote: boolean): string {
+  const voted = (post.poll ?? []).some((option) =>
+    option.voters.some((voter) => voter.userId === userId),
+  )
+  return canVote && !voted ? 'Vote' : 'See votes'
+}
+
+/**
+ * The feed's card for any kind of post. It re-renders only when its own post, or what it may do,
+ * changes: the feed hands every card the same stable callbacks.
+ */
+export const PostCard = memo(function PostCard(props: PostCardProps) {
+  if (props.post.kind === 'recap' && !props.preview) {
+    return (
+      <RecapCard
+        post={props.post}
+        canInteract={props.canInteract}
+        isAdmin={props.isAdmin}
+        online={props.online}
+        userId={props.userId}
+        onReact={props.onReact}
+        onDelete={props.onDelete}
+      />
+    )
+  }
+  return <PostCardView {...props} />
+})

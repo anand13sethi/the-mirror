@@ -91,6 +91,11 @@ export const routes: RouteObject[] = [
                         ...title('Update'),
                       },
                       {
+                        path: '/post/:id',
+                        lazy: () => import('@/routes/post'),
+                        ...title('Post'),
+                      },
+                      {
                         path: '/profile',
                         lazy: () => import('@/routes/profile'),
                         ...title('Profile'),

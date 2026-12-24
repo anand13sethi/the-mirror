@@ -1,7 +1,8 @@
 import { QueryClient } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { MemoryRouter } from 'react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppError } from '@/lib/errors'
 import { ADMIN, fakeAccessService, MEMBER } from '@/test/fake-access-service'
 import { FakeAuthService, TEST_USER } from '@/test/fake-auth-service'
@@ -9,18 +10,27 @@ import { fakeFeedService } from '@/test/fake-feed-service'
 import { fakeRatingsService } from '@/test/fake-ratings-service'
 import { TestProviders } from '@/test/TestProviders'
 import type { FeedComment, FeedPost, ReactionEmoji, ReactionSummary } from '../types'
-import { REACTION_EMOJIS } from '../types'
+import { NO_FILTERS, REACTION_EMOJIS } from '../types'
 import { Feed } from './Feed'
+
+const { toast } = vi.hoisted(() => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }))
+vi.mock('sonner', () => ({ toast }))
+
+beforeEach(() => {
+  toast.mockClear()
+  toast.error.mockClear()
+})
 
 const NO_REACTIONS: ReactionSummary[] = REACTION_EMOJIS.map((emoji) => ({
   emoji,
   count: 0,
   mine: false,
+  names: [],
 }))
 
 function withReaction(emoji: ReactionEmoji, count: number, mine = false): ReactionSummary[] {
   return NO_REACTIONS.map((reaction) =>
-    reaction.emoji === emoji ? { emoji, count, mine } : reaction,
+    reaction.emoji === emoji ? { emoji, count, mine, names: [] } : reaction,
   )
 }
 
@@ -37,6 +47,9 @@ const ALICE_POST: FeedPost = {
   photoPath: null,
   reactions: withReaction('🔥', 2),
   commentCount: 1,
+  editedAt: null,
+  poll: null,
+  recap: null,
 }
 
 const MY_POST: FeedPost = {
@@ -103,7 +116,9 @@ function renderFeed(
       feedService={service}
       ratingsService={ratingsService}
     >
-      <Feed />
+      <MemoryRouter>
+        <Feed />
+      </MemoryRouter>
     </TestProviders>,
   )
   return { service }
@@ -136,7 +151,9 @@ describe('Feed', () => {
     const older = screen.getByText('Slept eight hours')
     // The service sends newest first; the feed keeps that order.
     expect(newer.compareDocumentPosition(older) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getByText('Workout')).toBeInTheDocument()
+    expect(
+      within(cardOf('Ran five kilometres before work')).getByText('Workout'),
+    ).toBeInTheDocument()
     expect(screen.getByText('Alice')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Alice' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Test User' })).toBeInTheDocument()
@@ -193,7 +210,7 @@ describe('Feed', () => {
     })
     expect(photo).toHaveAttribute('src', 'https://signed.example.test/photo.jpg')
     expect(screen.getByText('Tap to view')).toBeInTheDocument()
-    expect(screen.getByText('Grooming / Style')).toBeInTheDocument()
+    expect(within(screen.getByRole('article')).getByText('Grooming / Style')).toBeInTheDocument()
   })
 
   it('opens the photo fullscreen, closes it with Escape, and returns focus to the photo', async () => {
@@ -235,7 +252,7 @@ describe('Feed', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('offers Go to post only for a waiting post that is on the page', async () => {
+  it('links every waiting post to its own page, loaded or not', async () => {
     const ratingsService = fakeRatingsService({
       pending: [
         { postId: 'post-3', authorName: 'Bob', createdAt: '2026-12-15T09:00:00Z' },
@@ -245,8 +262,7 @@ describe('Feed', () => {
     renderFeed(fakeFeedService({ pages: [[ALICE_POST]] }), { ratingsService })
     await screen.findByRole('heading', { name: 'Waiting for your rating' })
     const links = screen.getAllByRole('link', { name: 'Go to post' })
-    expect(links).toHaveLength(1)
-    expect(links[0]).toHaveAttribute('href', '#post-post-1')
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/post/post-3', '/post/post-1'])
   })
 
   it('shows Photo unavailable on a post whose photo cannot be signed, and still shows the others', async () => {
@@ -280,8 +296,8 @@ describe('Feed', () => {
 
   it('keeps the ratings out of the card: a compact Review opens them, only on Showing Off', async () => {
     renderFeed(fakeFeedService({ pages: [[ALICE_POST, SHOWING_OFF_POST]] }))
-    await screen.findByText('Grooming / Style')
-    const showingOff = screen.getByText('Grooming / Style').closest('article')
+    await screen.findByText('Ran five kilometres before work')
+    const showingOff = screen.getAllByRole('article')[1]
     if (!showingOff) throw new Error('post not found')
     expect(
       within(cardOf('Ran five kilometres before work')).queryByRole('button', { name: 'Review' }),
@@ -301,7 +317,7 @@ describe('Feed', () => {
     expect(screen.queryByRole('button', { name: 'Review' })).not.toBeInTheDocument()
   })
 
-  it('reads the ratings of every Showing Off post on the page in one request', async () => {
+  it('reads no ratings for the page, only for the post whose sheet is opened', async () => {
     const SECOND_SHOWING_OFF: FeedPost = {
       ...SHOWING_OFF_POST,
       id: 'post-5',
@@ -311,11 +327,13 @@ describe('Feed', () => {
     renderFeed(fakeFeedService({ pages: [[SHOWING_OFF_POST, ALICE_POST, SECOND_SHOWING_OFF]] }), {
       ratingsService,
     })
-    await waitFor(() => expect(ratingsService.getSummaries).toHaveBeenCalled())
-    expect(ratingsService.getSummaries).toHaveBeenCalledTimes(1)
-    expect(ratingsService.getSummaries).toHaveBeenCalledWith({ postIds: ['post-3', 'post-5'] })
-    // Nothing asks for a single summary until a sheet with ratings is opened.
+    await screen.findByText('Ran five kilometres before work')
+    expect(ratingsService.getSummaries).not.toHaveBeenCalled()
     expect(ratingsService.getSummary).not.toHaveBeenCalled()
+    await userEvent.click(screen.getAllByRole('button', { name: 'Review' })[0]!)
+    await waitFor(() => expect(ratingsService.getSummary).toHaveBeenCalledTimes(1))
+    expect(ratingsService.getSummary).toHaveBeenCalledWith({ postId: 'post-3' })
+    expect(ratingsService.getSummaries).not.toHaveBeenCalled()
   })
 
   it('lists the Showing Off posts to rate above the feed, when there are some', async () => {
@@ -406,7 +424,7 @@ describe('Feed', () => {
     expect(service.setReaction.mock.calls.map(([input]) => input.on)).toEqual([true, false])
   })
 
-  it('reads the feed once more after the last reaction in a burst is saved, not after each one', async () => {
+  it('reads only the reactions of the posts touched, once, after the last reaction in a burst', async () => {
     const service = fakeFeedService({ pages: [[ALICE_POST]] })
     const first = deferred()
     service.setReaction.mockReturnValueOnce(first.promise).mockResolvedValue(undefined)
@@ -416,19 +434,33 @@ describe('Feed', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Clapping hands reaction, 1' }))
     first.resolve()
     await waitFor(() => expect(service.setReaction).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(service.listPosts).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(service.listReactions).toHaveBeenCalledTimes(1))
+    expect(service.listReactions).toHaveBeenCalledWith({
+      userId: TEST_USER.id,
+      postIds: ['post-1'],
+    })
     await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(service.listPosts).toHaveBeenCalledTimes(2)
+    expect(service.listReactions).toHaveBeenCalledTimes(1)
+    // The page itself is not read again.
+    expect(service.listPosts).toHaveBeenCalledTimes(1)
   })
 
-  it('reads the feed again when a reaction fails, so the counts come from the database', async () => {
+  it('undoes a reaction that failed to send, with a short message, and reads only that post’s reactions', async () => {
     const service = fakeFeedService({ pages: [[ALICE_POST]] })
     service.setReaction.mockRejectedValueOnce(new AppError('network'))
     renderFeed(service)
     await userEvent.click(await screen.findByRole('button', { name: /Reactions, 2 so far/ }))
     await userEvent.click(await screen.findByRole('button', { name: 'Fire reaction, 2' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't reach the server")
-    await waitFor(() => expect(service.listPosts).toHaveBeenCalledTimes(2))
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Couldn't send your reaction, so it was undone."),
+    )
+    // Back to what it was: not chosen, and two people.
+    expect(await screen.findByRole('button', { name: 'Fire reaction, 2' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    await waitFor(() => expect(service.listReactions).toHaveBeenCalledTimes(1))
+    expect(service.listPosts).toHaveBeenCalledTimes(1)
   })
 
   it('removes your own reaction when you press a reaction you already chose', async () => {
@@ -482,7 +514,12 @@ describe('Feed', () => {
     renderFeed(service)
     await userEvent.click(await screen.findByRole('button', { name: 'Load more' }))
     expect(await screen.findByText('The older one')).toBeInTheDocument()
-    expect(service.listPosts).toHaveBeenLastCalledWith({ userId: TEST_USER.id, offset: 1 })
+    // The next page starts just older than the last post of the first one.
+    expect(service.listPosts).toHaveBeenLastCalledWith({
+      userId: TEST_USER.id,
+      filters: NO_FILTERS,
+      cursor: { createdAt: ALICE_POST.createdAt, id: ALICE_POST.id },
+    })
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument()
   })
 
@@ -518,24 +555,57 @@ describe('Feed', () => {
     expect(service.deletePost).not.toHaveBeenCalled()
   })
 
-  it('deletes your own post once you confirm, with its photo path', async () => {
+  it('takes your own post out of the feed at once when you confirm, and says so', async () => {
     const own = {
       ...MY_POST,
       photoPath: 'test-user/p.jpg',
       photoUrl: 'https://signed.example.test/p',
     }
-    const service = fakeFeedService({ pages: [[own]] })
+    const service = fakeFeedService({ pages: [[own, ALICE_POST]] })
+    const held = deferred()
+    service.deletePost.mockReturnValue(held.promise)
     renderFeed(service)
     await userEvent.click(await screen.findByRole('button', { name: 'Comments, 0' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Delete post' }))
     await userEvent.click(screen.getByRole('button', { name: 'Confirm delete' }))
+    // Gone before the server has answered. The photo is removed by the database, not here.
     await waitFor(() =>
-      expect(service.deletePost).toHaveBeenCalledWith({
-        postId: 'post-2',
-        photoPath: 'test-user/p.jpg',
-      }),
+      expect(screen.queryByRole('article', { name: 'Post by Test User' })).toBeNull(),
     )
+    expect(screen.getByText('Ran five kilometres before work')).toBeInTheDocument()
+    expect(toast).toHaveBeenCalledWith('Post deleted')
+    expect(service.deletePost).toHaveBeenCalledWith({ postId: 'post-2' })
+    held.resolve()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(service.listPosts).toHaveBeenCalledTimes(1)
+  })
+
+  it('puts the post back, with a message, when the delete fails', async () => {
+    const service = fakeFeedService({ pages: [[MY_POST, ALICE_POST]] })
+    service.deletePost.mockRejectedValue(new AppError('network'))
+    renderFeed(service)
+    await userEvent.click(
+      within(await screen.findByRole('article', { name: 'Post by Test User' })).getByRole(
+        'button',
+        { name: 'Comments, 0' },
+      ),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete post' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete' }))
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Couldn't delete the post. It's back in the feed."),
+    )
+    expect(await screen.findByText('Slept eight hours')).toBeInTheDocument()
+  })
+
+  it('lets the Ghost delete any post, check-ins included, but not react or comment', async () => {
+    const service = fakeFeedService({ pages: [[CHECKIN_POST]], comments: [BOB_COMMENT] })
+    renderFeed(service, { access: ADMIN })
+    await userEvent.click(await screen.findByRole('button', { name: 'Comments, 0' }))
+    expect(screen.queryByLabelText('Add a comment')).not.toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete post' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete' }))
+    await waitFor(() => expect(service.deletePost).toHaveBeenCalledWith({ postId: 'post-4' }))
   })
 
   it('reads the comments only when the post is opened, and lists them', async () => {
@@ -573,11 +643,12 @@ describe('Feed', () => {
         userId: TEST_USER.id,
         postId: 'post-1',
         body: 'Keep going',
+        mentionIds: [],
       }),
     )
   })
 
-  it('shows a safe message when a reaction fails, never the server text', async () => {
+  it('shows only a fixed message when a reaction fails, never the server text', async () => {
     const service = fakeFeedService({ pages: [[ALICE_POST]] })
     service.setReaction.mockRejectedValue(
       new AppError('network', { cause: new Error('socket hang up at 10.0.0.1') }),
@@ -585,28 +656,8 @@ describe('Feed', () => {
     renderFeed(service)
     await userEvent.click(await screen.findByRole('button', { name: /Reactions, 2 so far/ }))
     await userEvent.click(await screen.findByRole('button', { name: 'Fire reaction, 2' }))
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent("We couldn't reach the server")
-    expect(alert).not.toHaveTextContent(/socket|10\.0\.0\.1/)
-  })
-
-  it('clears a reaction error once you delete a post next', async () => {
-    const service = fakeFeedService({ pages: [[ALICE_POST, MY_POST]] })
-    service.setReaction.mockRejectedValueOnce(new AppError('network'))
-    renderFeed(service)
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Reactions, 2 so far. Choose a reaction' }),
-    )
-    await userEvent.click(await screen.findByRole('button', { name: 'Fire reaction, 2' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't reach the server")
-    await userEvent.keyboard('{Escape}')
-
-    await userEvent.click(
-      within(cardOf('Slept eight hours')).getByRole('button', { name: 'Comments, 0' }),
-    )
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete post' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete' }))
-    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(JSON.stringify(toast.error.mock.calls)).not.toMatch(/socket|10\.0\.0\.1/)
   })
 
   it('shows a safe message, with a retry, when the feed cannot be read', async () => {
@@ -622,16 +673,25 @@ describe('Feed', () => {
     expect(await screen.findByText('Ran five kilometres before work')).toBeInTheDocument()
   })
 
-  it('asks for fresh photo links once when a photo fails to load', async () => {
+  it('signs a failed photo again on its own, once, without reading the feed again', async () => {
     const service = fakeFeedService({ pages: [[SHOWING_OFF_POST]] })
     renderFeed(service)
     const photo = await screen.findByRole('img', { name: 'Photo from Alice' })
-    const before = service.listPosts.mock.calls.length
     fireEvent.error(photo)
-    await waitFor(() => expect(service.listPosts.mock.calls.length).toBeGreaterThan(before))
-    const after = service.listPosts.mock.calls.length
-    fireEvent.error(photo)
-    expect(service.listPosts.mock.calls.length).toBe(after)
+    await waitFor(() => expect(service.signPhoto).toHaveBeenCalledTimes(1))
+    expect(service.signPhoto).toHaveBeenCalledWith({
+      userId: TEST_USER.id,
+      path: 'author-1/photo.jpg',
+    })
+    await waitFor(() =>
+      expect(screen.getByRole('img', { name: 'Photo from Alice' })).toHaveAttribute(
+        'src',
+        'https://signed.example.test/resigned/author-1/photo.jpg',
+      ),
+    )
+    fireEvent.error(screen.getByRole('img', { name: 'Photo from Alice' }))
+    expect(service.signPhoto).toHaveBeenCalledTimes(1)
+    expect(service.listPosts).toHaveBeenCalledTimes(1)
   })
 
   it('shows a safe message when the access check fails', async () => {

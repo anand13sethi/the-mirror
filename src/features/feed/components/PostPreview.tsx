@@ -11,7 +11,8 @@ export function PostPreview({ post }: { post: FeedPost }) {
       post={post}
       userId={null}
       canInteract={false}
-      busy={false}
+      isAdmin={false}
+      online
       onReact={() => undefined}
       onDelete={() => undefined}
       onPhotoError={() => undefined}
