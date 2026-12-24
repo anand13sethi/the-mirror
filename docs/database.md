@@ -448,6 +448,27 @@ the behaviour in [features/notifications.md](features/notifications.md#phone-not
 - `public/push-sw.js`: the `push` and `notificationclick` handlers, added to the worker by
   `importScripts` in `vite.config.ts`.
 
+**Added on 26 Dec 2026 (the notifications PR).** All four migrations are new files; `send-push` must be
+deployed again for the batching, tags, addresses and the host rule to take effect.
+
+- `20261226110000_push_hardening.sql`: deletes any subscription whose host is not Apple, Google, Mozilla
+  or Microsoft push and adds a check constraint (`push_subscriptions_endpoint_host_check`) so only those
+  hosts are stored. Replaces the per-row trigger with a statement-level one (`notifications_push`, a
+  transition table) that sends **one** `pg_net` request per statement, with `{"notification_ids": [...]}`
+  in chunks of 100 and the same 30 second wait, Vault lookup and secret header. `send-push` still accepts
+  the old single `notification_id`.
+- `20261226111000_thread_notifications.sql`: the new kinds (`thread_reply`, `mention`, `streak_risk`,
+  `comeback`, `poke`), `comments.mention_ids` with its validation trigger, and the comment trigger that
+  writes `comment`, `thread_reply` and `mention` rows and merges unread repeats.
+- `20261226112000_abuse_limits.sql`: the 20-per-10-minutes limit on posts and comments (`RL429`) and the
+  10-photo-posts-per-IST-day limit (`RL430`).
+- `20261226113000_nudges_and_pokes.sql`: `send_streak_risk_nudges`, `send_comeback_nudges`, the `pokes`
+  table, `poke(target)` and `poke_targets()`, and two `pg_cron` jobs (`streak-risk-nudges` at `30 13 * * 5,6`
+  UTC, `comeback-nudges` at `30 5 * * *` UTC), guarded like the others.
+- The Edge Functions import `@supabase/supabase-js` at exactly the app's version (2.120.0); a test fails
+  if they drift. `database.types.ts` was edited by hand: run `npm run db:types` after the migrations are
+  applied.
+
 **Owner setup (once, not run by the agent).** Until these steps are done, the trigger does nothing and
 notifications stay in the bell, which is the designed fallback.
 

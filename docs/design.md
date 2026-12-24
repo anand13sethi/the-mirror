@@ -110,7 +110,7 @@ Shell (`src/components/layout/`, `src/components/navigation/`): `AppShell` (skip
 - **Feed posts**: a photo post is a tall card and a text-only post is half as tall (minimum heights, so large text grows a card instead of clipping it). A photo post is a portrait-friendly crop with the text, reactions, comments and audience in a lower overlay and a visible "Tap to view"; tapping the photo opens the original fullscreen (scroll lock, Escape, outside tap or close button, focus restored). A text-only post is a soft colour field with the text set as a two-line quote, so it never looks like a missing photo. Reactions open in a popover; comments, ratings and delete open in a sheet. Every post has a quiet audience line.
 - **Progress**: "Progress without the spreadsheet." This week so far, then the private body check-in and trends, then the check-in history. Body numbers are private to the person and never in any ranking.
 - **Update**: "Leave a little evidence." Three modes as pills (Update, Showing Off, Metrics), a live preview beside the form on desktop and below it on phones. A photo is optional everywhere except Showing Off.
-- **Profile**: kept simple on purpose: who you are, "Invite someone good.", and the account (status and sign-out). Notification settings are behind the bell. No roast, visibility or body-metric panels.
+- **Profile**: kept simple on purpose: who you are, "Invite someone good.", and the account (status and sign-out). A Notifications section opens the same settings as the bell. No roast, visibility or body-metric panels.
 
 ## Brand assets
 

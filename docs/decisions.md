@@ -740,6 +740,7 @@ Each item lists options and a recommendation. Nothing here has been changed in t
   - **One row per post per member, not grouped.** Several posts in a day mean several notifications.
   - **Daily check-ins do not notify the group.** Only the 10 PM reminder does, to members who have not
     checked in. The owner chose this over also telling the group when someone checks in.
+    **Reversed by the owner: see [D-50](#d-50-check-in-posts-notify-the-group).**
 - **Reference.** `supabase/migrations/20261216150000_post_notifications.sql`, the `new posts` tests in
   `supabase/tests/notifications.test.mjs`, and [features/notifications.md](features/notifications.md).
 
@@ -922,3 +923,108 @@ this documentation PR (PR #9 was documentation and verification only).
 first build gave 1080.94 KiB (Tailwind scanned `node_modules`), and a second build with `node_modules`
 excluded by hand gave 976.78 KiB (it still scanned the `dist/`, `.cache/` and `.wrangler/` folders
 left in the copy).
+
+### D-50 Check-in posts notify the group
+
+- **Context.** [D-41](#d-41-new-posts-notify-the-group) kept daily check-ins out of the group's notifications.
+  The owner reversed that: "it will incite FOMO... that's the goal". Seeing that someone else already
+  checked in is the push the app exists to give.
+- **Decision.** A check-in post notifies the other members exactly as any post does (kind `post`, Activity
+  switch, never the author). The trigger already behaved this way, so the behaviour is unchanged and now
+  locked in by `supabase/tests/checkin-notifications.test.mjs`. The wording of the check-in post's
+  notification is the `post` copy.
+- **Status.** Supersedes the check-in line of D-41.
+- **Reference.** [features/notifications.md](features/notifications.md#which-events-notify).
+
+### D-51 One push request per statement, one tag per post, and one address per kind
+
+- **Context.** The push trigger ran for every row, so a new post sent one request per member. A phone
+  showed every repeat as a new banner, and tapping a banner always opened Home.
+- **Decision.**
+  - **A statement-level trigger** with a transition table sends one request with all the new ids (in
+    chunks of 100). `send-push` accepts `{ "notification_ids": [...] }` and still the old
+    `{ "notification_id": ... }`. Sends run in parallel (`Promise.allSettled`) and the VAPID signing key is
+    imported once per run. The 30 second wait, the `x-push-secret` header and the log line are unchanged
+    (D-43).
+  - **Each push carries a tag**: `post-<post id>` for everything about one post, `proposal-<id>` for a
+    proposal and its decision, otherwise the kind. A repeat replaces the banner instead of stacking.
+  - **One address per kind**, in one pure function for each runtime (`pathFor` in the Edge Function,
+    `notificationPath` in the app), kept equal by a test. A tap opens that address: an open window is
+    focused and told to navigate with the router (no reload), otherwise a window is opened. Bell rows
+    are tappable and do the same. The table is in [features/notifications.md](features/notifications.md#where-a-notification-opens).
+  - **The bell folds unread `post` notifications** into one row ("3 new posts") when there are two or more.
+- **Judgement calls.** The phone shows the app badge count where the browser supports it. The group row
+  opens Home, because the posts are all there.
+- **Status.** `send-push` must be deployed again for this to take effect.
+- **Reference.** `supabase/migrations/20261226110000_push_hardening.sql`, `supabase/functions/send-push/`.
+
+### D-52 Only the four push services, a pinned client library, and sign-out removes the device
+
+- **Context.** A push endpoint is a URL the function calls with a server credential, so a hostile value
+  would turn the function into a request forwarder. The Edge Functions also floated on a `supabase-js` major
+  version, and a signed-out phone kept receiving the previous person's notifications.
+- **Decision.**
+  - **Endpoints must be https on Apple (`web.push.apple.com`), Google (`fcm.googleapis.com`), Mozilla
+    (`*.push.services.mozilla.com`) or Microsoft (`*.notify.windows.com`).** Enforced by a check
+    constraint, and again in `web-push.ts` before any request. Existing subscriptions on those hosts keep
+    working; any other row is deleted by the migration.
+  - **`supabase-js` is pinned to 2.120.0 in the Edge Functions**, the exact version the app uses. A test
+    fails if they drift.
+  - **Signing out first removes this device's subscription** (browser unsubscribe and the row), waiting at
+    most 3 seconds, and never blocking the sign-out.
+- **Judgement calls.** Only an explicit sign-out removes the device. A session that expires while the app
+  is closed does not, and the next person to sign in on that phone must turn push on again.
+- **Reference.** `20261226110000_push_hardening.sql`, `forget-this-device.ts`, `web-push.ts`.
+
+### D-53 Limits on posts, comments and photos
+
+- **Context.** Four friends, but the database is the boundary, and a script or a bug could flood the group
+  with posts and notifications.
+- **Decision.**
+  - **About 20 posts and comments per person per 10 minutes** (a separate trigger on both tables,
+    error code `RL429`). Check-in posts are not counted and are never refused.
+  - **At most 10 photo posts per person per IST day** (`RL430`).
+  - **Repeated comment notifications merge**: the same commenter, post, recipient and kind, while unread,
+    update the existing row and send no second push.
+  - **The app maps both codes to a friendly message** in `src/lib/errors.ts`. The post policies are
+    unchanged.
+- **Judgement calls.** The numbers are round figures chosen to be invisible to real use; they are two
+  constants in the migration. The photo cap counts posts, so an upload whose post is never created is not
+  counted.
+- **Reference.** `supabase/migrations/20261226112000_abuse_limits.sql`.
+
+### D-54 Thread replies and mentions
+
+- **Context.** A comment only told the post's author. People who joined a conversation never heard that it
+  went on, and there was no way to call someone in.
+- **Decision.**
+  - **`thread_reply`**: a comment notifies everyone who commented earlier on the post, except the
+    commenter and the post's author (who gets `comment`).
+  - **`mention`**: `comments.mention_ids uuid[]` (default empty), validated by a trigger: members only, not
+    yourself, at most 5, duplicates dropped. Each mention gets a `mention` notification.
+  - **One notification per person per comment**, in the order mention, then comment, then thread reply.
+  - All three follow the Activity switch. The Feed PR builds the picker and writes `mention_ids`.
+- **Reference.** `supabase/migrations/20261226111000_thread_notifications.sql`.
+
+### D-55 Streak and comeback nudges
+
+- **Decision.**
+  - **`streak_risk`**: Friday and Saturday at 7 PM IST, to a member whose workout days or steps days this
+    week are still below the weekly target (the same counting as the weekly report). At most once a day.
+  - **`comeback`**: once, at 11 AM IST, after three days with no post and no check-in, and once per quiet
+    stretch.
+  - Both follow the Nudges switch and go only to the person concerned.
+- **Judgement calls.** Streak risk fires whenever a target is still short, whether or not it can still be
+  reached that week.
+- **Reference.** `supabase/migrations/20261226113000_nudges_and_pokes.sql`.
+
+### D-56 Poke
+
+- **Decision.** A member can poke a friend who has not checked in today (IST), once per pair per IST day.
+  `poke(target)` refuses the Ghost, yourself, a non-member, someone who has already checked in and a
+  second poke. It writes a `poke` notification that names the poker, under the Nudges switch. The button
+  is in the circle sheet next to each such member; `poke_targets()` tells the app who can be poked without
+  any date arithmetic in the browser.
+- **Judgement calls.** A poke to someone with Nudges off is accepted and quietly writes nothing, which uses
+  up that day's poke. The reply does not say whether the person will see it.
+- **Reference.** `supabase/migrations/20261226113000_nudges_and_pokes.sql`.
