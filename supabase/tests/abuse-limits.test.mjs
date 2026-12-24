@@ -3,7 +3,7 @@
 // person per 10 minutes (error RL429), and at most 10 photo posts per person per IST day (RL430).
 // Check-in posts are never counted. All names and emails are fake.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { asUser, createDatabase, createUser, makeMember, resetData } from './harness.mjs'
+import { asUser, createDatabase, createUser, makeMember, photoPath, resetData } from './harness.mjs'
 
 let db
 let alice
@@ -40,7 +40,7 @@ const post = (userId, photo = false) =>
     userId,
     `insert into public.posts (author_id, kind, update_category, body, photo_path)
      values ($1, 'update', 'general', 'fake post', $2)`,
-    [userId, photo ? `${userId}/${crypto.randomUUID()}.jpg` : null],
+    [userId, photo ? photoPath(userId) : null],
   )
 
 const comment = (userId) =>
@@ -126,7 +126,7 @@ describe('photo posts per day', () => {
       alice,
       `insert into public.posts (author_id, kind, showing_off_category, photo_path)
        values ($1, 'showing_off', 'face_skin', $2)`,
-      [alice, `${alice}/showing-off.jpg`],
+      [alice, photoPath(alice)],
     )
     await expect(post(alice, true)).rejects.toMatchObject({ code: 'RL430' })
   })
