@@ -284,6 +284,10 @@ describe('poke', () => {
 
 describe('poke_targets', () => {
   it('lists the other members with who has checked in and who the caller poked today', async () => {
+    await db.query(
+      `update public.memberships set joined_at = case user_id when $1 then '2026-12-01T00:00:00Z'::timestamptz else '2026-12-02T00:00:00Z'::timestamptz end`,
+      [bob],
+    )
     await db.query('insert into public.daily_checkins (user_id, workout) values ($1, true)', [cara])
     await asUser(db, alice, 'select public.poke($1)', [bob])
     const rows = await rowsAs(db, alice, 'select * from public.poke_targets()')
