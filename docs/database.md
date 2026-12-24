@@ -533,7 +533,7 @@ posts are handled in two steps.
    purge removes it, or its author's account is deleted (the posts cascade). Nobody can read or write
    the table through the API; only the service role can.
 2. **Remove (Edge Function).** `supabase/functions/cleanup-photos` runs once a day. It removes the
-   queued files from the `post-photos` bucket, then forgets their queue rows. A queued path that is not `<uuid>/<uuid>.<webp|jpg|png>` (or contains `..`) is never sent to Storage: it is forgotten at once and counted as `refused` in the answer, never logged. It works in batches of 500, removed in groups of 100, oldest first. A file that cannot be removed stays queued and is tried again the next day. A missing file is
+   queued files from the bucket each row names (`post-photos`, then `progress-photos`), then forgets their queue rows. Both buckets get the same path check: a queued path that is not `<uuid>/<uuid>.<webp|jpg|png>` (or contains `..`) is never sent to Storage: it is forgotten at once and counted as `refused` in the answer, never logged. It works in batches of 500, removed in groups of 100, oldest first. A file that cannot be removed stays queued and is tried again the next day. A missing file is
    not an error.
 
 **Schedule:** `.github/workflows/photo-cleanup.yml` calls the function every day at 03:47 UTC (09:17
@@ -558,7 +558,7 @@ npm run supabase -- functions deploy cleanup-photos --no-verify-jwt --remote
 
 Then add the same value as the GitHub repository secret `CLEANUP_SECRET` (and `SUPABASE_URL`, which
 the keep-alive workflow already uses). Run the workflow once by hand (`workflow_dispatch`) and check
-that it answers `{"removed":...}`.
+that it answers `{"removed":...,"refused":...}`.
 
 **Not covered:** photos of posts deleted before this migration was applied were never queued, so no
 one removes them. The bucket can hold those orphans. Finding them means comparing the bucket with the

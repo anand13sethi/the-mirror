@@ -1,20 +1,11 @@
-// Edge Function: removes the photo files of deleted posts. Called once a day by the photo-cleanup
+// Edge Function: removes the photo files of deleted posts and progress photos. Called once a day by the photo-cleanup
 // GitHub Actions workflow, with the shared secret CLEANUP_SECRET in the x-cleanup-secret header. The
 // function is deployed with --no-verify-jwt (the workflow has no user session), so the secret is what
 // keeps strangers out. See docs/database.md, "Photo cleanup".
 //
 // Deno runtime: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0'
-import {
-  BATCH_SIZE,
-  PHOTO_BUCKET,
-  cleanupBatch,
-  secretMatches,
-  type CleanupStore,
-} from './cleanup.ts'
-
-/** The private bucket of progress photos (20261226142000_progress_photos.sql). Each bucket has its own queue rows. */
-const PROGRESS_PHOTO_BUCKET = 'progress-photos'
+import { BATCH_SIZE, cleanupBuckets, secretMatches, type CleanupStore } from './cleanup.ts'
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
@@ -34,12 +25,8 @@ Deno.serve(async (request: Request) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
       { auth: { persistSession: false, autoRefreshToken: false } },
     )
-    const posts = await cleanupBatch(storeFor(admin, PHOTO_BUCKET), BATCH_SIZE)
-    const progress = await cleanupBatch(storeFor(admin, PROGRESS_PHOTO_BUCKET), BATCH_SIZE)
-    return json({
-      removed: posts.removed + progress.removed,
-      refused: posts.refused + progress.refused,
-    })
+    const result = await cleanupBuckets((bucket) => storeFor(admin, bucket), BATCH_SIZE)
+    return json({ removed: result.removed, refused: result.refused })
   } catch (error) {
     // The detail stays in the function logs; the caller gets a fixed message.
     console.error('cleanup-photos failed', error)

@@ -4,6 +4,12 @@
 /** The bucket that holds post photos. Must match the bucket in the core schema migration. */
 export const PHOTO_BUCKET = 'post-photos'
 
+/** The private bucket of progress photos (20261226142000_progress_photos.sql). */
+export const PROGRESS_PHOTO_BUCKET = 'progress-photos'
+
+/** Every bucket with queued removals. Must match the bucket check on photo_removals. */
+export const PHOTO_BUCKETS = [PHOTO_BUCKET, PROGRESS_PHOTO_BUCKET] as const
+
 /** How many queued photos one run handles. A daily run clears any backlog over a few days. */
 export const BATCH_SIZE = 500
 
@@ -17,7 +23,7 @@ export const CHUNK_SIZE = 100
 export type CleanupStore = {
   /** Up to `limit` queued photo paths, oldest first. */
   queuedPaths(limit: number): Promise<string[]>
-  /** Removes these files from the post photo bucket. Missing files are not an error. */
+  /** Removes these files from the store's bucket. Missing files are not an error. */
   removeFiles(paths: string[]): Promise<void>
   /** Forgets these paths once their files are gone. */
   forgetQueued(paths: string[]): Promise<void>
@@ -64,6 +70,24 @@ export async function cleanupBatch(
     removed += group.length
   }
   return { removed, refused: refusedPaths.length }
+}
+
+/**
+ * One batch for each bucket, through that bucket's own queue rows and store, so a path is only ever
+ * removed from the bucket it was queued for. Every bucket gets the same path check.
+ */
+export async function cleanupBuckets(
+  storeFor: (bucket: string) => CleanupStore,
+  limit = BATCH_SIZE,
+): Promise<CleanupResult> {
+  let removed = 0
+  let refused = 0
+  for (const bucket of PHOTO_BUCKETS) {
+    const result = await cleanupBatch(storeFor(bucket), limit)
+    removed += result.removed
+    refused += result.refused
+  }
+  return { removed, refused }
 }
 
 export { secretMatches } from '../_shared/secret.ts'
