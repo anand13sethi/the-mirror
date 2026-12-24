@@ -1224,6 +1224,103 @@ Each item lists options and a recommendation. Nothing here has been changed in t
   it lazy is the next saving and belongs to the feed.
 - **Reference.** `package.json`, `src/features/checkins/components/CheckinCard.tsx`.
 
+### D-70 Progress charts over a chosen range, and a lighter past-weeks read
+
+- **Context.** The Progress screen drew one small chart per body measure with tabs, showed the daily
+  habits only as this week's dots, and read up to 52 full weekly reports (every member's line) to
+  keep the caller's own.
+- **Decision.**
+  - **A time range** (1M, 3M, 6M, 1Y, All; default 3M) drives every chart. It is remembered on the
+    device per person and nothing is sent anywhere.
+  - **Weight, waist and body fat are all visible**, each a line chart. A week with no entry is a
+    dashed bridge and a hollow marker, never an invented value; the starting point is a ring. The
+    latest value and its change are in neutral words (lower or higher, never better or worse). The
+    tooltip works by keyboard as well as by pointer, and every chart has a hidden table.
+  - **Daily habits** (sleep, steps, workouts) are drawn over the range with their targets. A day with
+    nothing logged is a dashed empty outline, never a zero. Over 35 days the bars are Monday-week
+    averages of the days that were logged, and the caption says so. A past-weeks strip shows three
+    marks per published week and the streak.
+  - **The charts are plain SVG in React** with no new dependency, in the existing tokens, and are
+    loaded only where they are shown, so Home carries none of them.
+  - **Past weeks** are read through `own_report_weeks`, which returns only the caller's line from each
+    report, instead of downloading the reports. The every-day table is built only when opened.
+- **Judgement calls** (the owner can reverse each one).
+  - **Averaging long ranges by week** keeps a year readable. Averages use only the days that were logged.
+  - **Charts are SVG by hand, not a library.** More code to own, but about 55 kB for the whole screen,
+    and exact control of "not logged".
+  - **The range is a device setting**, not stored in the database.
+- **Reference.** [progress.md](features/progress.md); migration `20261226141000_progress_reads.sql`.
+
+### D-71 The weigh-in opens as a sheet on Home and Progress, and skipping the baseline is remembered
+
+- **Context.** "Add this week's values" took the person to another screen, and the baseline prompt came
+  back before every weigh-in for someone who had chosen not to give a starting point.
+- **Decision.**
+  - **`WeighInDue` on Home** is a quiet line, shown only to a member whose week is still open, that opens
+    the weigh-in sheet in place. It never shows a number.
+  - **Progress opens the same sheet** from its buttons, and `/progress?weighin=1` opens it and then
+    removes the parameter, so back and refresh do not reopen it.
+  - **"Skip the starting point" is remembered per person on the device** and can be undone from the
+    weekly form.
+- **Judgement calls.** The reminder is a line, not a banner, so Home keeps its layout. The sheet code is
+  fetched on the first press. Hiding the baseline prompt also remembers the skip, so one choice is not
+  asked twice.
+- **Reference.** [progress.md](features/progress.md#home-and-the-weigh-in-ux5).
+
+### D-72 One personal goal per member
+
+- **Context.** The app had targets but no goals of the member's own.
+- **Decision.** Each member may set one goal: workout days, step days or sleep nights a week (1 to 7),
+  or a target weight, with an end date up to a year ahead. Table `member_goals` with row level security.
+  A habit goal is visible to the circle as a sentence with its end date; a weight goal is visible to its
+  owner only, the Ghost included. Changing a goal starts it again from today. Progress is worked out in
+  the app from the owner's own check-ins and shown on Progress and Profile. Saved with an update, then
+  an insert, because an upsert would need the right to change `user_id`.
+- **Judgement calls.**
+  - **Habit goals are public to members, weight goals are private**, as the owner's privacy rule for
+    body data requires.
+  - **One goal at a time** keeps the screen calm; more can be added later without a change of shape.
+  - **A changed goal restarts**, so a weekly count never includes weeks before the change.
+- **Reference.** [progress.md](features/progress.md#goals-n8); migration `20261226140000_progress_goals.sql`.
+
+### D-73 My ratings: a private chart of the scores you received
+
+- **Context.** Members can rate each other's Showing off posts but could not see how their own were rated
+  over time.
+- **Decision.** `my_received_ratings()` (members only, `security definer`) returns the averages for the
+  caller's own posts, with how many members rated each. Raters are never named. Progress shows one chart
+  per category on a fixed 1 to 5 scale, with a line that says the scores are impressions, not measurements.
+- **Judgement calls.** Averages by day (two posts on a day are joined, weighted by raters) so no one's score
+  is counted twice. Only current members' ratings count, as everywhere else. The section is private.
+- **Reference.** [progress.md](features/progress.md#my-ratings-n10); migration `20261226141000_progress_reads.sql`.
+
+### D-74 Export my data
+
+- **Context.** A member should be able to take their data with them.
+- **Decision.** `export_my_data()` builds one JSON document from the caller's own rows. The app saves it as
+  a file, and also a CSV of daily check-ins, from the browser. Other people appear only as the display name
+  of someone who rated the caller's post, never by email, and nothing of anyone else's is read. Members only.
+- **Judgement calls.** Photo files are not in the export (the weeks that have one are listed). A missing
+  reading is an empty CSV cell, not a zero. The document is built in the database so the rule "own rows only"
+  is enforced where the data is.
+- **Reference.** [progress.md](features/progress.md#export-my-data-n11); migration `20261226143000_export_my_data.sql`.
+
+### D-75 Private progress photos
+
+- **Context.** A weekly photo is a useful record, but it is the most sensitive thing in the app.
+- **Decision.** A private bucket `progress-photos` and a table `progress_photos`, owner only. There is no policy
+  for other members and none for the Ghost. One photo per person per week. The photo is resized on the device
+  with the composer's rules, then uploaded, then its row is saved; a refused row removes the file again. Links are
+  signed for an hour per visit. Removing a photo queues the file for the daily cleanup (the queue now records its
+  bucket) and the nightly retention purge removes photos older than a year. Photos are never in the feed, a report
+  or a notification. A then-and-now view compares two of your own photos.
+- **Judgement calls.**
+  - **One a week**, not unlimited, keeps storage small and the habit light.
+  - **Owner-only, even from the Ghost**, as the privacy rule says; if the Ghost ever needs to remove a photo, that
+    is a database action by the owner.
+  - **The owner must redeploy the `cleanup-photos` function** after applying the migration.
+- **Reference.** [progress.md](features/progress.md#private-progress-photos-n13); migration `20261226142000_progress_photos.sql`.
+
 ### O-01 Supabase email delivery (SMTP)
 
 The built-in sender delivers only to members of your Supabase organization and allows roughly two
@@ -1366,100 +1463,3 @@ this documentation PR (PR #9 was documentation and verification only).
 first build gave 1080.94 KiB (Tailwind scanned `node_modules`), and a second build with `node_modules`
 excluded by hand gave 976.78 KiB (it still scanned the `dist/`, `.cache/` and `.wrangler/` folders
 left in the copy).
-
-### D-70 Progress charts over a chosen range, and a lighter past-weeks read
-
-- **Context.** The Progress screen drew one small chart per body measure with tabs, showed the daily
-  habits only as this week's dots, and read up to 52 full weekly reports (every member's line) to
-  keep the caller's own.
-- **Decision.**
-  - **A time range** (1M, 3M, 6M, 1Y, All; default 3M) drives every chart. It is remembered on the
-    device per person and nothing is sent anywhere.
-  - **Weight, waist and body fat are all visible**, each a line chart. A week with no entry is a
-    dashed bridge and a hollow marker, never an invented value; the starting point is a ring. The
-    latest value and its change are in neutral words (lower or higher, never better or worse). The
-    tooltip works by keyboard as well as by pointer, and every chart has a hidden table.
-  - **Daily habits** (sleep, steps, workouts) are drawn over the range with their targets. A day with
-    nothing logged is a dashed empty outline, never a zero. Over 35 days the bars are Monday-week
-    averages of the days that were logged, and the caption says so. A past-weeks strip shows three
-    marks per published week and the streak.
-  - **The charts are plain SVG in React** with no new dependency, in the existing tokens, and are
-    loaded only where they are shown, so Home carries none of them.
-  - **Past weeks** are read through `own_report_weeks`, which returns only the caller's line from each
-    report, instead of downloading the reports. The every-day table is built only when opened.
-- **Judgement calls** (the owner can reverse each one).
-  - **Averaging long ranges by week** keeps a year readable. Averages use only the days that were logged.
-  - **Charts are SVG by hand, not a library.** More code to own, but about 55 kB for the whole screen,
-    and exact control of "not logged".
-  - **The range is a device setting**, not stored in the database.
-- **Reference.** [progress.md](features/progress.md); migration `20261226141000_progress_reads.sql`.
-
-### D-71 The weigh-in opens as a sheet on Home and Progress, and skipping the baseline is remembered
-
-- **Context.** "Add this week's values" took the person to another screen, and the baseline prompt came
-  back before every weigh-in for someone who had chosen not to give a starting point.
-- **Decision.**
-  - **`WeighInDue` on Home** is a quiet line, shown only to a member whose week is still open, that opens
-    the weigh-in sheet in place. It never shows a number.
-  - **Progress opens the same sheet** from its buttons, and `/progress?weighin=1` opens it and then
-    removes the parameter, so back and refresh do not reopen it.
-  - **"Skip the starting point" is remembered per person on the device** and can be undone from the
-    weekly form.
-- **Judgement calls.** The reminder is a line, not a banner, so Home keeps its layout. The sheet code is
-  fetched on the first press. Hiding the baseline prompt also remembers the skip, so one choice is not
-  asked twice.
-- **Reference.** [progress.md](features/progress.md#home-and-the-weigh-in-ux5).
-
-### D-72 One personal goal per member
-
-- **Context.** The app had targets but no goals of the member's own.
-- **Decision.** Each member may set one goal: workout days, step days or sleep nights a week (1 to 7),
-  or a target weight, with an end date up to a year ahead. Table `member_goals` with row level security.
-  A habit goal is visible to the circle as a sentence with its end date; a weight goal is visible to its
-  owner only, the Ghost included. Changing a goal starts it again from today. Progress is worked out in
-  the app from the owner's own check-ins and shown on Progress and Profile. Saved with an update, then
-  an insert, because an upsert would need the right to change `user_id`.
-- **Judgement calls.**
-  - **Habit goals are public to members, weight goals are private**, as the owner's privacy rule for
-    body data requires.
-  - **One goal at a time** keeps the screen calm; more can be added later without a change of shape.
-  - **A changed goal restarts**, so a weekly count never includes weeks before the change.
-- **Reference.** [progress.md](features/progress.md#goals-n8); migration `20261226140000_progress_goals.sql`.
-
-### D-73 My ratings: a private chart of the scores you received
-
-- **Context.** Members can rate each other's Showing off posts but could not see how their own were rated
-  over time.
-- **Decision.** `my_received_ratings()` (members only, `security definer`) returns the averages for the
-  caller's own posts, with how many members rated each. Raters are never named. Progress shows one chart
-  per category on a fixed 1 to 5 scale, with a line that says the scores are impressions, not measurements.
-- **Judgement calls.** Averages by day (two posts on a day are joined, weighted by raters) so no one's score
-  is counted twice. Only current members' ratings count, as everywhere else. The section is private.
-- **Reference.** [progress.md](features/progress.md#my-ratings-n10); migration `20261226141000_progress_reads.sql`.
-
-### D-74 Export my data
-
-- **Context.** A member should be able to take their data with them.
-- **Decision.** `export_my_data()` builds one JSON document from the caller's own rows. The app saves it as
-  a file, and also a CSV of daily check-ins, from the browser. Other people appear only as the display name
-  of someone who rated the caller's post, never by email, and nothing of anyone else's is read. Members only.
-- **Judgement calls.** Photo files are not in the export (the weeks that have one are listed). A missing
-  reading is an empty CSV cell, not a zero. The document is built in the database so the rule "own rows only"
-  is enforced where the data is.
-- **Reference.** [progress.md](features/progress.md#export-my-data-n11); migration `20261226143000_export_my_data.sql`.
-
-### D-75 Private progress photos
-
-- **Context.** A weekly photo is a useful record, but it is the most sensitive thing in the app.
-- **Decision.** A private bucket `progress-photos` and a table `progress_photos`, owner only. There is no policy
-  for other members and none for the Ghost. One photo per person per week. The photo is resized on the device
-  with the composer's rules, then uploaded, then its row is saved; a refused row removes the file again. Links are
-  signed for an hour per visit. Removing a photo queues the file for the daily cleanup (the queue now records its
-  bucket) and the nightly retention purge removes photos older than a year. Photos are never in the feed, a report
-  or a notification. A then-and-now view compares two of your own photos.
-- **Judgement calls.**
-  - **One a week**, not unlimited, keeps storage small and the habit light.
-  - **Owner-only, even from the Ghost**, as the privacy rule says; if the Ghost ever needs to remove a photo, that
-    is a database action by the owner.
-  - **The owner must redeploy the `cleanup-photos` function** after applying the migration.
-- **Reference.** [progress.md](features/progress.md#private-progress-photos-n13); migration `20261226142000_progress_photos.sql`.
