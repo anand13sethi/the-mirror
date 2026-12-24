@@ -3,7 +3,7 @@ import { Card } from '@/components/ui/card'
 import { CheckinCard } from '@/features/checkins'
 import { Feed } from '@/features/feed'
 import { MembershipNotice } from '@/features/membership'
-import { HomeWeekProgress } from '@/features/progress'
+import { HomeWeekProgress, WeighInDue } from '@/features/progress'
 import { LeaderboardCard } from '@/features/weekly-report'
 
 function greeting(hour: number) {
@@ -46,6 +46,8 @@ export function Component() {
         <HomeWeekProgress className="md:p-8 md:pr-10" />
         <LeaderboardCard className="border-t border-border pt-8 md:border-t-0 md:border-l md:p-8 md:pl-10" />
       </Card>
+
+      <WeighInDue className="mt-6" />
 
       <MembershipNotice />
 

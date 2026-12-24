@@ -7,32 +7,27 @@ import { fakeAccessService, MEMBER } from '@/test/fake-access-service'
 import { FakeAuthService, TEST_USER } from '@/test/fake-auth-service'
 import { fakeReportHistoryService } from '@/test/fake-report-history-service'
 import { TestProviders } from '@/test/TestProviders'
-import type { LatestReport, ReportMember } from '../types'
+import type { OwnReportLine } from '../types'
 import { ReportHistoryServiceContext } from './report-history-service-context'
 import { useOwnPastWeeks } from './use-own-past-weeks'
 
-// Fake people and numbers only.
-const member = (userId: string, targetsHit: number, streak: number): ReportMember => ({
-  userId,
-  displayName: userId === TEST_USER.id ? 'Me' : 'Other',
-  sleepDays: 5,
-  workoutDays: 3,
-  stepsDays: 1,
-  targetsHit,
-  score: 67,
-  streak,
-})
-
-const REPORTS: LatestReport[] = [
-  {
-    weekStart: '2026-12-07',
-    publishedAt: '2026-12-13T17:30:00Z',
-    members: [member('u-other', 3, 4), member(TEST_USER.id, 2, 2)],
-  },
+// Fake numbers only.
+const LINES: OwnReportLine[] = [
   {
     weekStart: '2026-11-30',
-    publishedAt: '2026-12-06T17:30:00Z',
-    members: [member('u-other', 3, 4)],
+    sleepDays: 3,
+    workoutDays: 3,
+    stepsDays: 3,
+    targetsHit: 2,
+    streak: 3,
+  },
+  {
+    weekStart: '2026-12-07',
+    sleepDays: 7,
+    workoutDays: 3,
+    stepsDays: 1,
+    targetsHit: 2,
+    streak: 0,
   },
 ]
 
@@ -52,20 +47,20 @@ function wrapperFor(service: ReturnType<typeof fakeReportHistoryService>) {
 }
 
 describe('useOwnPastWeeks', () => {
-  it('returns only the signed-in member’s own line for each published week', async () => {
-    const service = fakeReportHistoryService({ reports: REPORTS })
+  it('asks only for the caller’s own lines and lists the newest week first', async () => {
+    const service = fakeReportHistoryService({ weeks: LINES })
     const { result } = renderHook(() => useOwnPastWeeks(), { wrapper: wrapperFor(service) })
     await waitFor(() => expect(result.current.isPending).toBe(false))
-    expect(service.listReports).toHaveBeenCalledWith(52)
-    expect(result.current.weeks).toEqual([
-      { weekStart: '2026-12-07', range: '7 to 13 Dec', targetsHit: 2, streak: 2 },
+    expect(service.listOwnWeeks).toHaveBeenCalledWith(52)
+    expect(result.current.weeks.map((week) => [week.weekStart, week.range, week.streak])).toEqual([
+      ['2026-12-07', '7 to 13 Dec', 0],
+      ['2026-11-30', '30 Nov to 6 Dec', 3],
     ])
-    expect(JSON.stringify(result.current.weeks)).not.toContain('Other')
   })
 
   it('reports a failed read without throwing, so a caller can go without the reports', async () => {
-    const service = fakeReportHistoryService({ reports: REPORTS })
-    service.listReports.mockRejectedValueOnce(new AppError('network'))
+    const service = fakeReportHistoryService({ weeks: LINES })
+    service.listOwnWeeks.mockRejectedValueOnce(new AppError('network'))
     const { result } = renderHook(() => useOwnPastWeeks(), { wrapper: wrapperFor(service) })
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(result.current.weeks).toEqual([])

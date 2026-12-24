@@ -1,10 +1,12 @@
 import { ChevronDown } from 'lucide-react'
+import { useState } from 'react'
 import { ErrorState } from '@/components/common/ErrorState'
 import { LoadingState } from '@/components/common/LoadingState'
 import { Badge } from '@/components/ui/badge'
-import { useDailyCheckinHistory } from '@/features/checkins'
+import { useDailyCheckinHistory, type DailyCheckin } from '@/features/checkins'
 import { useOwnPastWeeks } from '@/features/weekly-report'
 import { toAppError } from '@/lib/errors'
+import { cn } from '@/lib/utils'
 import {
   checkinHistory,
   historyWeeks,
@@ -43,21 +45,44 @@ function WeekRow({ week }: { week: HistoryWeek }) {
   )
 }
 
-/** Every saved day in the last 365 days, as a table. Kept so no day is out of reach. */
-function EveryDay({ rows }: { rows: ReturnType<typeof checkinHistory> }) {
+/**
+ * Every saved day in the last 365 days, as a table. Kept so no day is out of reach. The rows are
+ * only worked out, and the table only drawn, once the disclosure is opened: a year of rows is
+ * not built for someone who never looks at it.
+ */
+function EveryDay({ rows, today }: { rows: readonly DailyCheckin[]; today: string }) {
+  const [open, setOpen] = useState(false)
   return (
-    <details className="group border-t border-border pt-1">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-[14px] font-medium [&::-webkit-details-marker]:hidden">
+    <div className="border-t border-border pt-1">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls="progress-every-day"
+        onClick={() => setOpen((current) => !current)}
+        className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 text-left text-[14px] font-medium"
+      >
         See every day
         <ChevronDown
-          className="size-4 text-muted-foreground transition-transform group-open:rotate-180"
+          className={cn(
+            'size-4 text-muted-foreground transition-transform motion-reduce:transition-none',
+            open && 'rotate-180',
+          )}
           aria-hidden="true"
         />
-      </summary>
+      </button>
+      <div id="progress-every-day">{open && <EveryDayTable rows={rows} today={today} />}</div>
+    </div>
+  )
+}
+
+function EveryDayTable({ rows, today }: { rows: readonly DailyCheckin[]; today: string }) {
+  const lines = checkinHistory(rows, today)
+  return (
+    <>
       <p className="subtitle mb-2">
         Your own days from the last {HISTORY_DAYS} days, newest first.
       </p>
-      {rows.length === 0 ? (
+      {lines.length === 0 ? (
         <p className="subtitle">
           No check-ins yet. Your check-ins from the last {HISTORY_DAYS} days will show here.
         </p>
@@ -87,7 +112,7 @@ function EveryDay({ rows }: { rows: ReturnType<typeof checkinHistory> }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {rows.map((row) => (
+              {lines.map((row) => (
                 <tr key={row.day}>
                   <th scope="row" className="py-2 pr-3 font-normal whitespace-nowrap">
                     {row.date}
@@ -101,7 +126,7 @@ function EveryDay({ rows }: { rows: ReturnType<typeof checkinHistory> }) {
           </table>
         </div>
       )}
-    </details>
+    </>
   )
 }
 
@@ -137,7 +162,7 @@ export function CheckinHistory({ today }: { today: string }) {
             <WeekRow key={week.weekStart} week={week} />
           ))}
         </ol>
-        <EveryDay rows={checkinHistory(history.data, today)} />
+        <EveryDay rows={history.data} today={today} />
       </>
     )
   }

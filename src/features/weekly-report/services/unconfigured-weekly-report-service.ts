@@ -9,7 +9,7 @@ export const unconfiguredWeeklyReportService: WeeklyReportService = {
   latestReport: unconfigured,
 }
 
-/** Used when Supabase is not configured. The Past weeks card does not call it; this is a backstop. */
+/** Used when Supabase is not configured. Progress does not call it; this is a backstop. */
 export const unconfiguredReportHistoryService: ReportHistoryService = {
-  listReports: unconfigured,
+  listOwnWeeks: unconfigured,
 }

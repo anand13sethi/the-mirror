@@ -1,123 +1,164 @@
 import { Lock } from 'lucide-react'
-import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import type { BodyCheckin } from '@/features/checkins'
-import { cn } from '@/lib/utils'
-import { NOT_LOGGED } from '../summary'
+import { rangeInfo, type DayWindow, type RangeKey } from '../ranges'
+import { entriesIn, niceScale, type Entry } from '../series'
+import { formatShortDay, NOT_LOGGED } from '../summary'
 import {
-  bodyTrend,
+  bodyRange,
   describeChange,
   formatValue,
+  pointChange,
   TREND_METRICS,
-  trendEmptyText,
-  type Change,
-  type Trend,
   type TrendMetric,
 } from '../trends'
-import { TrendChart } from './TrendChart'
+import { LineChart } from './LineChart'
 
-/** One change in words. A change that cannot be worked out yet says so, calmly. */
-function ChangeLine({
-  label,
-  change,
-  trend,
+/** An entry is weekly, so a gap of more than a week is a week not logged. */
+const GAP_DAYS = 7
+
+function MetricCard({
+  rows,
+  metricKey,
+  window,
+  range,
 }: {
-  label: string
-  change: Change | null
-  trend: Trend
+  rows: BodyCheckin[]
+  metricKey: TrendMetric
+  window: DayWindow
+  range: RangeKey
 }) {
-  let text = describeChange(change, trend.metric)
-  if (change === null && trend.logged > 0) text = 'Log one more week to see this'
+  const data = bodyRange(rows, metricKey, window)
+  const { metric, latest, change, inWindow, all } = data
+  const headingId = `progress-${metric.key}-heading`
+  const words = rangeInfo(range).words
+
+  let changeLine: string
+  if (all.length === 0) changeLine = 'Log your first value to start a trend.'
+  else if (inWindow.length === 0) changeLine = `Nothing logged in ${words}.`
+  else if (change === null) changeLine = 'Log one more week to see a change.'
+  else changeLine = describeChange(change, metric)
+
+  const scale = niceScale(
+    inWindow.map((entry) => entry.value),
+    metric.minSpan,
+  )
+  const valueText = (value: number) => formatValue(value, metric)
+  const dayText = (point: Entry) =>
+    point.isBaseline
+      ? `Starting point, week of ${formatShortDay(point.day)}`
+      : `Week of ${formatShortDay(point.day)}`
+  const missed = data.notLoggedWeeks
+
   return (
-    <div className="grid gap-1">
-      <dt className="text-[12px] text-muted-foreground">{label}</dt>
-      <dd
-        className={cn(
-          change === null
-            ? 'text-[14px] text-muted-foreground'
-            : 'font-display text-[20px]/[1.2] font-medium',
+    <section
+      aria-labelledby={headingId}
+      className="grid gap-4 surface p-5 sm:p-6 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8"
+    >
+      <div className="grid content-start gap-1">
+        <h3 id={headingId} className="mb-0 eyebrow">
+          {metric.label}
+        </h3>
+        <p className="font-display text-[34px]/none font-medium tracking-[-0.02em] tabular-nums">
+          {latest ? formatValue(latest.value, metric) : NOT_LOGGED}
+        </p>
+        <p className="subtitle">{changeLine}</p>
+        {latest && (
+          <p className="subtitle text-[13px]">
+            {latest.isBaseline ? 'Starting point' : `Week of ${formatShortDay(latest.day)}`}
+          </p>
         )}
-      >
-        {text}
-      </dd>
-    </div>
+      </div>
+
+      <figure className="m-0 grid min-w-0 gap-2">
+        {inWindow.length === 0 ? (
+          <div className="grid min-h-32 content-center rounded-2xl bg-soft/60 p-5">
+            <p className="subtitle">
+              {all.length === 0
+                ? `${NOT_LOGGED} yet. Add a weekly entry and the line starts here.`
+                : `Nothing in ${words}. Try a longer range.`}
+            </p>
+          </div>
+        ) : (
+          <LineChart
+            label={`${metric.label} over time`}
+            all={all}
+            window={window}
+            scale={scale}
+            gapDays={GAP_DAYS}
+            valueText={valueText}
+            dayText={dayText}
+            changeText={(point) => pointChange(point, metric)}
+          />
+        )}
+        {inWindow.length > 0 && (
+          <figcaption className="subtitle text-[13px]">
+            {`${metric.label} by week, ${formatShortDay(window.from)} to ${formatShortDay(window.to)}.`}
+            {missed > 0 && ` ${missed} ${missed === 1 ? 'week' : 'weeks'} not logged.`}
+          </figcaption>
+        )}
+
+        {/* The same values as a table, for screen readers. The drawing is hidden from them. */}
+        {inWindow.length > 0 && (
+          <table className="sr-only">
+            <caption>{`${metric.label} by week, ${words}`}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Week</th>
+                <th scope="col">{metric.label}</th>
+                <th scope="col">Change from the entry before</th>
+              </tr>
+            </thead>
+            <tbody>
+              {entriesIn(all, window).map((point) => (
+                <tr key={point.day}>
+                  <th scope="row">{dayText(point)}</th>
+                  <td>{valueText(point.value)}</td>
+                  <td>{pointChange(point, metric)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </figure>
+    </section>
   )
 }
 
 /**
- * "Body trends": a calm, private trend of one measure at a time. The words say lower or higher,
- * never better or worse, and the chart has no colour judgement. Missing weeks are gaps.
+ * "Body trends": a private line for weight, waist and body fat over the selected range, all in
+ * view at once. The words say lower or higher, never better or worse, and the lines carry no colour
+ * judgement. A week that was not logged is a dashed bridge, never a drop to zero.
  */
-export function BodyTrends({ rows }: { rows: BodyCheckin[] }) {
-  const [metric, setMetric] = useState<TrendMetric>('weight')
-  const trend = bodyTrend(rows, metric)
-  const empty = trendEmptyText(trend)
-
+export function BodyTrends({
+  rows,
+  window,
+  range,
+}: {
+  rows: BodyCheckin[]
+  window: DayWindow
+  range: RangeKey
+}) {
   return (
-    <section aria-labelledby="progress-trends-heading" className="grid gap-5 surface p-5 sm:p-6">
+    <section aria-labelledby="progress-trends-heading" className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 id="progress-trends-heading" className="mb-0">
           Body trends
         </h2>
         <Badge variant="neutral" className="gap-1.5">
           <Lock className="size-3" aria-hidden="true" />
-          Private
+          Only you can see these
         </Badge>
       </div>
-
-      <div
-        role="group"
-        aria-label="Measure"
-        className="grid grid-cols-3 gap-1 rounded-pill bg-soft p-1 sm:max-w-sm"
-      >
-        {TREND_METRICS.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            aria-pressed={metric === item.key}
-            onClick={() => setMetric(item.key)}
-            className={cn(
-              'min-h-11 rounded-pill px-2 text-[14px] font-medium transition-colors',
-              metric === item.key
-                ? 'bg-card text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_280px] md:gap-8">
-        <div className="min-w-0">
-          {empty === '' ? (
-            <TrendChart trend={trend} />
-          ) : (
-            <div className="grid min-h-40 content-center gap-1 rounded-2xl bg-soft/60 p-5">
-              <p className="font-display text-[22px]/tight font-medium">
-                {trend.logged === 0
-                  ? NOT_LOGGED
-                  : formatValue(trend.latest?.value ?? null, trend.metric)}
-              </p>
-              <p className="subtitle">
-                {empty === NOT_LOGGED ? 'Log two weeks to see a trend' : empty}
-              </p>
-            </div>
-          )}
-        </div>
-
-        <div className="grid content-start gap-4 rounded-2xl bg-soft p-5">
-          <h3 className="mb-0">Latest changes</h3>
-          <dl className="grid gap-4">
-            <ChangeLine label="Weekly change" change={trend.weekly} trend={trend} />
-            <ChangeLine label="Overall change" change={trend.overall} trend={trend} />
-          </dl>
-          <p className="subtitle text-[13px]">
-            Only you can see this. Change is measured from your starting point, and a missing week
-            is a gap, not a zero.
-          </p>
-        </div>
-      </div>
+      {TREND_METRICS.map((metric) => (
+        <MetricCard
+          key={metric.key}
+          rows={rows}
+          metricKey={metric.key}
+          window={window}
+          range={range}
+        />
+      ))}
     </section>
   )
 }

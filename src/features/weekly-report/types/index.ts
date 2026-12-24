@@ -27,3 +27,16 @@ export type LatestReport = {
   publishedAt: string
   members: ReportMember[]
 }
+
+/** The signed-in member's own line from one published week. Nobody else's numbers are in it. */
+export type OwnReportLine = {
+  /** The Monday that starts the week, `YYYY-MM-DD`. */
+  weekStart: string
+  sleepDays: number
+  workoutDays: number
+  stepsDays: number
+  /** Targets hit that week, 0 to 3. */
+  targetsHit: number
+  /** Consecutive weeks, as stored when that week was published. */
+  streak: number
+}

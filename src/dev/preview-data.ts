@@ -2,8 +2,9 @@
 import { addDays, istDay, istWeekStart } from '@/features/checkins'
 import type { BodyCheckin, DailyCheckin } from '@/features/checkins'
 import type { FeedPost, ReactionEmoji } from '@/features/feed'
-import type { LatestReport, ReportMember } from '@/features/weekly-report'
+import type { LatestReport, OwnReportLine, ReportMember } from '@/features/weekly-report'
 import type { Notification } from '@/features/notifications'
+import type { CircleGoal, Goal, ProgressPhoto, ReceivedRating } from '@/features/progress'
 
 export const ME = { id: 'me', email: 'aditi@example.test', displayName: 'Aditi Rao' }
 
@@ -126,7 +127,7 @@ function member(
 
 export function reports(): LatestReport[] {
   const monday = istWeekStart(istDay())
-  const weeks = [1, 2, 3, 4, 5, 6]
+  const weeks = Array.from({ length: 24 }, (_, index) => index + 1)
   return weeks.map((back, index) => ({
     weekStart: addDays(monday, -7 * back),
     publishedAt: new Date(Date.now() - back * 7 * 86_400_000).toISOString(),
@@ -140,6 +141,11 @@ export function reports(): LatestReport[] {
   }))
 }
 
+/** A steady, repeatable wobble from -1 to 1 for a day number, so sample charts look real. */
+function wobble(n: number, salt: number): number {
+  return Math.sin(n * 12.9898 + salt * 78.233)
+}
+
 /** Daily check-ins for the last `weeks` weeks. Today is only included when `includeToday`. */
 export function dailyCheckins(weeks: number, includeToday: boolean): DailyCheckin[] {
   const today = istDay()
@@ -147,15 +153,19 @@ export function dailyCheckins(weeks: number, includeToday: boolean): DailyChecki
   for (let back = weeks * 7; back >= 0; back -= 1) {
     const day = addDays(today, -back)
     if (day === today && !includeToday) continue
-    // Leave a few gaps so "not logged" is visible, including one day last week.
+    // Leave a few gaps so "not logged" is visible: single days, and one stretch of a week.
     if (back === 9 || back === 17 || back === 30) continue
-    const seed = back % 5
+    if (back >= 70 && back <= 76) continue
+    // Sleep and steps drift upward a little over the months, with a wobble.
+    const drift = (weeks * 7 - back) / (weeks * 7)
+    const sleep = 6.2 + drift * 0.9 + wobble(back, 1) * 0.9
+    const steps = 6.5 + drift * 2 + wobble(back, 2) * 3
     rows.push({
       id: `d-${day}`,
       day,
-      sleepHours: [7.5, 6.5, 8, 7, 5.5][seed] ?? 7,
-      workout: [true, false, true, true, false][seed] ?? null,
-      stepsK: [9, 6.5, 11, 8.5, 4][seed] ?? null,
+      sleepHours: Math.round(sleep * 2) / 2,
+      workout: wobble(back, 3) > -0.15,
+      stepsK: Math.max(1, Math.round(steps * 2) / 2),
     })
   }
   return rows
@@ -163,28 +173,120 @@ export function dailyCheckins(weeks: number, includeToday: boolean): DailyChecki
 
 export function bodyCheckins(): BodyCheckin[] {
   const monday = istWeekStart(istDay())
+  const joinWeeks = 22
   const rows: BodyCheckin[] = [
     {
       id: 'b-join',
-      weekStart: addDays(monday, -49),
+      weekStart: addDays(monday, -7 * joinWeeks),
       isJoin: true,
-      weightKg: 82.4,
-      waistCm: 91,
-      bodyFatPct: 24.1,
+      weightKg: 84.6,
+      waistCm: 93,
+      bodyFatPct: 25.2,
     },
   ]
-  const weights = [82.1, 81.8, 81.9, 81.2, 80.9, 80.7]
-  weights.forEach((weightKg, index) => {
+  // A slow, uneven drift down with a few weeks not logged (the dashed bridges on the charts).
+  const skipped = new Set([5, 6, 13, 14, 15])
+  for (let week = 1; week < joinWeeks; week += 1) {
+    if (skipped.has(week)) continue
     rows.push({
-      id: `b-${index}`,
-      weekStart: addDays(monday, -7 * (weights.length - index)),
+      id: `b-${week}`,
+      weekStart: addDays(monday, -7 * (joinWeeks - week)),
       isJoin: false,
-      weightKg,
-      waistCm: index === 2 ? null : 90.6 - index * 0.4,
-      bodyFatPct: index % 2 === 0 ? 23.8 - index * 0.2 : null,
+      weightKg: Math.round((84.4 - week * 0.2 + wobble(week, 4) * 0.5) * 10) / 10,
+      waistCm:
+        week % 7 === 3 ? null : Math.round((92.6 - week * 0.16 + wobble(week, 5) * 0.4) * 10) / 10,
+      bodyFatPct:
+        week % 3 === 0 ? null : Math.round((25 - week * 0.07 + wobble(week, 6) * 0.3) * 10) / 10,
     })
-  })
+  }
+  // This week is left open, so the weigh-in reminder shows.
   return rows
+}
+
+/** The caller's own line from each sample report. */
+export function ownReportLines(): OwnReportLine[] {
+  return reports().flatMap((report) => {
+    const mine = report.members.find((row) => row.userId === ME.id)
+    return mine
+      ? [
+          {
+            weekStart: report.weekStart,
+            sleepDays: mine.sleepDays,
+            workoutDays: mine.workoutDays,
+            stepsDays: mine.stepsDays,
+            targetsHit: mine.targetsHit,
+            streak: mine.streak,
+          },
+        ]
+      : []
+  })
+}
+
+/** A goal that began three weeks ago. */
+export function sampleGoal(): Goal {
+  const today = istDay()
+  return {
+    kind: 'workout_days',
+    target: 4,
+    startsOn: addDays(today, -21),
+    endsOn: addDays(today, 35),
+  }
+}
+
+export function circleGoals(): CircleGoal[] {
+  const today = istDay()
+  return [
+    {
+      userId: 'u-rohan',
+      displayName: 'Rohan Mehta',
+      kind: 'step_days',
+      target: 5,
+      endsOn: addDays(today, 40),
+    },
+    {
+      userId: 'u-isha',
+      displayName: 'Isha Nair',
+      kind: 'sleep_nights',
+      target: 6,
+      endsOn: addDays(today, 20),
+    },
+  ]
+}
+
+/** Two private photos, a few weeks apart. */
+export function progressPhotos(): ProgressPhoto[] {
+  const monday = istWeekStart(istDay())
+  return [
+    {
+      id: 'ph2',
+      weekStart: addDays(monday, -14),
+      path: 'me/two.webp',
+      url: portrait('#e9ebe3', '#c9cfc0', '#687560'),
+    },
+    {
+      id: 'ph1',
+      weekStart: addDays(monday, -77),
+      path: 'me/one.webp',
+      url: portrait('#efe9e0', '#d8cdbd', '#9c6555'),
+    },
+  ]
+}
+
+/** What members scored the caller's Showing off posts, one entry per post, spread over months. */
+export function receivedRatings(): ReceivedRating[] {
+  const today = istDay()
+  return Array.from({ length: 11 }, (_, index) => {
+    const back = 150 - index * 14
+    const day = addDays(today, -back)
+    return {
+      postId: `rp-${index}`,
+      postedAt: `${day}T10:30:00Z`,
+      ratedCount: 2 + (index % 3),
+      faceSkin: Math.round((3.4 + index * 0.06 + wobble(index, 7) * 0.4) * 10) / 10,
+      hair: Math.round((3.2 + index * 0.04 + wobble(index, 8) * 0.5) * 10) / 10,
+      presentation: Math.round((3.6 + index * 0.07 + wobble(index, 9) * 0.3) * 10) / 10,
+    }
+  })
 }
 
 export function notifications(): Notification[] {

@@ -1,7 +1,7 @@
 import { addDays } from '@/features/checkins'
-import type { LatestReport } from '../types'
+import type { OwnReportLine } from '../types'
 
-/** How many published weeks the Past weeks card reads and shows. */
+/** How many published weeks Progress reads and shows. */
 export const PAST_WEEKS_LIMIT = 52
 
 const MONTHS = [
@@ -41,39 +41,30 @@ export function formatWeekRange(weekStart: string): string {
   return `${start.day} to ${end.day} ${MONTHS[end.month]}`
 }
 
-/** One week in the Past weeks card: the signed-in member's own numbers only. */
+/** One published week: the signed-in member's own numbers only. */
 export type PastWeek = {
   weekStart: string
   /** "8 to 14 Dec" */
   range: string
+  /** Days with sleep of 7 hours or more. The target is every day (7). */
+  sleepDays: number
+  /** Days with a workout. The target is 3 or more. */
+  workoutDays: number
+  /** Days with 8 thousand steps or more. The target is 3 or more. */
+  stepsDays: number
   /** Targets hit that week, 0 to 3. */
   targetsHit: number
   /** Consecutive weeks, as stored when that week was published. */
   streak: number
 }
 
-/**
- * The caller's own line from each published report, newest week first, at most `limit` weeks. A
- * week in which the caller has no line is skipped. No other member's numbers leave this function.
- */
-export function ownPastWeeks(
-  reports: readonly LatestReport[],
-  userId: string,
+/** The caller's own lines as weeks, newest first, at most `limit`. */
+export function pastWeeksFrom(
+  lines: readonly OwnReportLine[],
   limit: number = PAST_WEEKS_LIMIT,
 ): PastWeek[] {
-  return [...reports]
+  return [...lines]
     .sort((a, b) => b.weekStart.localeCompare(a.weekStart))
-    .flatMap((report) => {
-      const own = report.members.find((member) => member.userId === userId)
-      if (!own) return []
-      return [
-        {
-          weekStart: report.weekStart,
-          range: formatWeekRange(report.weekStart),
-          targetsHit: own.targetsHit,
-          streak: own.streak,
-        },
-      ]
-    })
     .slice(0, limit)
+    .map((line) => ({ ...line, range: formatWeekRange(line.weekStart) }))
 }

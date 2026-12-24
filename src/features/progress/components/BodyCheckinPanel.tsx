@@ -1,5 +1,4 @@
 import { Check, Lock } from 'lucide-react'
-import { Link } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import type { BodyCheckin } from '@/features/checkins'
@@ -12,13 +11,15 @@ import {
   NOT_LOGGED,
   weeklyFor,
 } from '../summary'
-import { BaselinePrompt, METRICS_PATH } from './BaselinePrompt'
+import { BaselinePrompt } from './BaselinePrompt'
 
 type Props = {
   rows: BodyCheckin[]
   /** The Monday of the current IST week. */
   weekStart: string
   baselineEntry: BaselineEntry
+  /** Opens the weigh-in sheet. The form is not on this page; it is the same sheet as on Home. */
+  onOpenWeighIn: () => void
 }
 
 /** Which weekly entry the panel shows, and how it is labelled. */
@@ -60,7 +61,7 @@ function Value({ value }: { value: string }) {
  * logged" (never zero, never a miss). The action to add this week's values is a link to the
  * Update page's Metrics mode; the form is not here.
  */
-export function BodyCheckinPanel({ rows, weekStart, baselineEntry }: Props) {
+export function BodyCheckinPanel({ rows, weekStart, baselineEntry, onOpenWeighIn }: Props) {
   const { row, label, saved } = shown(rows, weekStart)
   const baseline = joinBaseline(rows)
   const current: [string, string][] = [
@@ -108,9 +109,7 @@ export function BodyCheckinPanel({ rows, weekStart, baselineEntry }: Props) {
         </p>
       ) : (
         <div>
-          <Button asChild>
-            <Link to={METRICS_PATH}>Add this week’s values</Link>
-          </Button>
+          <Button onClick={onOpenWeighIn}>Add this week’s values</Button>
         </div>
       )}
 
@@ -127,16 +126,17 @@ export function BodyCheckinPanel({ rows, weekStart, baselineEntry }: Props) {
           </dl>
         </div>
       ) : baselineEntry.promptShown ? (
-        <BaselinePrompt entry={baselineEntry} />
+        <BaselinePrompt entry={baselineEntry} onOpenWeighIn={onOpenWeighIn} />
       ) : (
         <p className="border-t border-border/70 pt-4 text-[13px] text-muted-foreground">
           No starting point yet.{' '}
-          <Link
-            to={METRICS_PATH}
-            className="font-medium text-foreground underline underline-offset-4"
+          <button
+            type="button"
+            onClick={onOpenWeighIn}
+            className="min-h-11 font-medium text-foreground underline underline-offset-4"
           >
             Add a starting point
-          </Link>
+          </button>
         </p>
       )}
     </section>

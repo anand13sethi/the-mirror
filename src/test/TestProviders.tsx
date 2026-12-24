@@ -12,6 +12,7 @@ import {
   type NotificationService,
   type PushService,
 } from '@/features/notifications'
+import { ProgressServiceContext, type ProgressService } from '@/features/progress'
 import { RatingsServiceContext, type RatingsService } from '@/features/ratings'
 import { WeeklyReportServiceContext, type WeeklyReportService } from '@/features/weekly-report'
 import { fakeAccessService } from '@/test/fake-access-service'
@@ -20,6 +21,7 @@ import { fakeComposerService } from '@/test/fake-composer-service'
 import { fakeFeedService } from '@/test/fake-feed-service'
 import { fakeMembershipService } from '@/test/fake-membership-service'
 import { fakeNotificationService } from '@/test/fake-notification-service'
+import { fakeProgressService } from '@/test/fake-progress-service'
 import { fakePushService } from '@/test/fake-push-service'
 import { fakeRatingsService } from '@/test/fake-ratings-service'
 import { fakeWeeklyReportService } from '@/test/fake-weekly-report-service'
@@ -48,6 +50,8 @@ type Props = {
   checkinService?: CheckinService
   /** Defaults to one where this browser is not subscribed. */
   pushService?: PushService
+  /** Defaults to one with no goal, no photos and no ratings. */
+  progressService?: ProgressService
 }
 
 const DEFAULT_ACCESS_SERVICE = fakeAccessService()
@@ -72,11 +76,13 @@ export function TestProviders({
   notificationService,
   checkinService,
   pushService,
+  progressService,
 }: Props) {
   // One fresh fake per render tree, so notification and check-in state and call counts never carry between tests.
   const [fallbackNotificationService] = useState(() => fakeNotificationService())
   const [fallbackCheckinService] = useState(() => fakeCheckinService())
   const [fallbackPushService] = useState(() => fakePushService())
+  const [fallbackProgressService] = useState(() => fakeProgressService())
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider service={service} isConfigured={isConfigured}>
@@ -91,7 +97,11 @@ export function TestProviders({
                     >
                       <CheckinServiceContext value={checkinService ?? fallbackCheckinService}>
                         <PushServiceContext value={pushService ?? fallbackPushService}>
-                          {children}
+                          <ProgressServiceContext
+                            value={progressService ?? fallbackProgressService}
+                          >
+                            {children}
+                          </ProgressServiceContext>
                         </PushServiceContext>
                       </CheckinServiceContext>
                     </NotificationServiceContext>

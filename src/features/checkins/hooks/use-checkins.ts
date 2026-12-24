@@ -12,6 +12,9 @@ export const checkinKeys = {
     [...checkinKeys.all(userId), 'daily', weekStart] as const,
   workoutDays: (userId: string | null, weekStart: string) =>
     [...checkinKeys.all(userId), 'workout-days', weekStart] as const,
+  // Not stored on the device (see `persist.ts`): a long range is read again on a new visit.
+  workoutRange: (userId: string | null, from: string, to: string) =>
+    [...checkinKeys.all(userId), 'workout-range', from, to] as const,
   body: (userId: string | null) => [...checkinKeys.all(userId), 'body'] as const,
   history: (userId: string | null, from: string, to: string) =>
     [...checkinKeys.all(userId), 'history', from, to] as const,
@@ -45,6 +48,18 @@ export function useWorkoutPostDays(enabled: boolean, weekStart: string) {
     queryKey: checkinKeys.workoutDays(userId, weekStart),
     gcTime: PERSIST_MAX_AGE_MS,
     queryFn: () => service.listWorkoutPostDays(ownerOf(userId), weekStart, addDays(weekStart, 6)),
+    enabled: enabled && userId !== null,
+  })
+}
+
+/** The IST days from `from` to `to` (inclusive) on which the caller posted a workout update. */
+export function useWorkoutPostDaysInRange(enabled: boolean, from: string, to: string) {
+  const { user } = useAuth()
+  const service = useCheckinService()
+  const userId = user?.id ?? null
+  return useQuery({
+    queryKey: checkinKeys.workoutRange(userId, from, to),
+    queryFn: () => service.listWorkoutPostDays(ownerOf(userId), from, to),
     enabled: enabled && userId !== null,
   })
 }

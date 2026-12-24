@@ -14,6 +14,7 @@ export {
   useSaveBodyCheckin,
   useSaveDailyCheckin,
   useWorkoutPostDays,
+  useWorkoutPostDaysInRange,
 } from './hooks/use-checkins'
 export { addDays, istDay, istWeekDays, istWeekStart } from './ist'
 export type { CheckinService } from './services'

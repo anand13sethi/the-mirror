@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Suspense, useState, type ReactNode } from 'react'
 import { ErrorState } from '@/components/common/ErrorState'
 import { LoadingState } from '@/components/common/LoadingState'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/card'
 import { useAccess } from '@/features/access'
 import { SignOutButton } from '@/features/auth'
 import { MembershipSheet } from '@/features/membership'
+import { ExportSection, GoalSection } from '@/features/progress'
 import { toAppError } from '@/lib/errors'
 import { useProfile } from '../hooks/use-profile'
 import { ProfileHero } from './ProfileHero'
@@ -19,12 +20,25 @@ export function ProfilePage() {
   return (
     <div className="grid gap-8 md:gap-10">
       <Identity />
+      <MemberOnly>
+        <GoalSection />
+      </MemberOnly>
       <div className="grid gap-8 md:grid-cols-2 md:gap-6">
         <InviteSection />
         <AccountSection />
       </div>
+      <MemberOnly>
+        <ExportSection />
+      </MemberOnly>
     </div>
   )
+}
+
+/** The goal and the export are the member's own; the database refuses them to anyone else. */
+function MemberOnly({ children }: { children: ReactNode }) {
+  if (useAccess().data?.isMember !== true) return null
+  // The sections are fetched when they are first shown, not with the rest of the page.
+  return <Suspense fallback={<LoadingState label="Loading…" />}>{children}</Suspense>
 }
 
 function Identity() {
