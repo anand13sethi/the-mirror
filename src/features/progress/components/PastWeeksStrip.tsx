@@ -173,23 +173,25 @@ export function PastWeeksStrip({ weeks }: { weeks: readonly HistoryWeek[] }) {
         <ChartLegend items={LEGEND} />
       </div>
 
-      <table className="sr-only">
-        <caption>Targets by published week</caption>
-        <thead>
-          <tr>
-            <th scope="col">Week</th>
-            <th scope="col">Result</th>
-          </tr>
-        </thead>
-        <tbody>
-          {[...marks].reverse().map((mark) => (
-            <tr key={mark.weekStart}>
-              <th scope="row">{mark.range}</th>
-              <td>{mark.detail}</td>
+      <div className="sr-only">
+        <table>
+          <caption>Targets by published week</caption>
+          <thead>
+            <tr>
+              <th scope="col">Week</th>
+              <th scope="col">Result</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {[...marks].reverse().map((mark) => (
+              <tr key={mark.weekStart}>
+                <th scope="row">{mark.range}</th>
+                <td>{mark.detail}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   )
 }

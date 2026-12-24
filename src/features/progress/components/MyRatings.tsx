@@ -77,23 +77,25 @@ function CategoryChart({
             changeText={change}
             legendLabel="Average of the day’s rated posts"
           />
-          <table className="sr-only">
-            <caption>{`${label} average by day, ${words}`}</caption>
-            <thead>
-              <tr>
-                <th scope="col">Day</th>
-                <th scope="col">Average</th>
-              </tr>
-            </thead>
-            <tbody>
-              {inWindow.map((entry) => (
-                <tr key={entry.day}>
-                  <th scope="row">{dayText(entry)}</th>
-                  <td>{formatAverage(entry.value)}</td>
+          <div className="sr-only">
+            <table>
+              <caption>{`${label} average by day, ${words}`}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Day</th>
+                  <th scope="col">Average</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {inWindow.map((entry) => (
+                  <tr key={entry.day}>
+                    <th scope="row">{dayText(entry)}</th>
+                    <td>{formatAverage(entry.value)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
     </div>

@@ -278,23 +278,25 @@ export function WorkoutChart({
           : 'Each bar is the number of days with a workout in one week.'}
       </figcaption>
 
-      <table className="sr-only">
-        <caption>Workout days by week</caption>
-        <thead>
-          <tr>
-            <th scope="col">Week</th>
-            <th scope="col">Workout days</th>
-          </tr>
-        </thead>
-        <tbody>
-          {weeks.map((week) => (
-            <tr key={week.weekStart}>
-              <th scope="row">{`${formatShortDay(week.weekStart)} to ${formatShortDay(addDays(week.weekStart, 6))}`}</th>
-              <td>{spokenWeek(week)}</td>
+      <div className="sr-only">
+        <table>
+          <caption>Workout days by week</caption>
+          <thead>
+            <tr>
+              <th scope="col">Week</th>
+              <th scope="col">Workout days</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {weeks.map((week) => (
+              <tr key={week.weekStart}>
+                <th scope="row">{`${formatShortDay(week.weekStart)} to ${formatShortDay(addDays(week.weekStart, 6))}`}</th>
+                <td>{spokenWeek(week)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   )
 }

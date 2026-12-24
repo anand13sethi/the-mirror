@@ -92,23 +92,25 @@ export function HabitBars({
           ` ${notLogged} ${notLogged === 1 ? unit : `${unit}s`} with nothing logged, drawn as dashed outlines.`}
       </figcaption>
 
-      <table className="sr-only">
-        <caption>{`${habit.label} ${weekly ? 'by week' : 'by day'}, ${habit.targetLabel} target`}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{weekly ? 'Week' : 'Day'}</th>
-            <th scope="col">{habit.label}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {bars.map((bar) => (
-            <tr key={bar.start}>
-              <th scope="row">{bar.lines[1] ?? bar.start}</th>
-              <td>{bar.spoken}</td>
+      <div className="sr-only">
+        <table>
+          <caption>{`${habit.label} ${weekly ? 'by week' : 'by day'}, ${habit.targetLabel} target`}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{weekly ? 'Week' : 'Day'}</th>
+              <th scope="col">{habit.label}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {bars.map((bar) => (
+              <tr key={bar.start}>
+                <th scope="row">{bar.lines[1] ?? bar.start}</th>
+                <td>{bar.spoken}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   )
 }

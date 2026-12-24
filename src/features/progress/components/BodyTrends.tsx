@@ -100,25 +100,27 @@ function MetricCard({
 
         {/* The same values as a table, for screen readers. The drawing is hidden from them. */}
         {inWindow.length > 0 && (
-          <table className="sr-only">
-            <caption>{`${metric.label} by week, ${words}`}</caption>
-            <thead>
-              <tr>
-                <th scope="col">Week</th>
-                <th scope="col">{metric.label}</th>
-                <th scope="col">Change from the entry before</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entriesIn(all, window).map((point) => (
-                <tr key={point.day}>
-                  <th scope="row">{dayText(point)}</th>
-                  <td>{valueText(point.value)}</td>
-                  <td>{pointChange(point, metric)}</td>
+          <div className="sr-only">
+            <table>
+              <caption>{`${metric.label} by week, ${words}`}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Week</th>
+                  <th scope="col">{metric.label}</th>
+                  <th scope="col">Change from the entry before</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {entriesIn(all, window).map((point) => (
+                  <tr key={point.day}>
+                    <th scope="row">{dayText(point)}</th>
+                    <td>{valueText(point.value)}</td>
+                    <td>{pointChange(point, metric)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </figure>
     </section>
