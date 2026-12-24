@@ -212,6 +212,32 @@ describe('the recap post', () => {
     expect(rows).toEqual([{ kind: 'weekly_report' }])
   })
 
+  it('still sends thread replies and mentions in its comments, never a comment to an author', async () => {
+    await publish([member(alice, 'Alice')])
+    const id = (await q(`select id from public.posts where kind = 'recap'`)).rows[0].id
+    await q("delete from public.notifications where kind = 'weekly_report'")
+    await asUser(
+      db,
+      bob,
+      `insert into public.comments (post_id, author_id, body) values ($1, $2, 'ha')`,
+      [id, bob],
+    )
+    await asUser(
+      db,
+      alice,
+      `insert into public.comments (post_id, author_id, body, mention_ids)
+       values ($1, $2, 'same', array[$3]::uuid[])`,
+      [id, alice, cara],
+    )
+    const { rows } = await q(
+      'select recipient_id, kind, actor_id from public.notifications order by kind',
+    )
+    expect(rows).toEqual([
+      { recipient_id: cara, kind: 'mention', actor_id: alice },
+      { recipient_id: bob, kind: 'thread_reply', actor_id: alice },
+    ])
+  })
+
   it('is cleared with its week by the nightly purge', async () => {
     await publish([member(alice, 'Alice')])
     await q(`update public.posts set created_at = now() - interval '2 years' where kind = 'recap'`)
