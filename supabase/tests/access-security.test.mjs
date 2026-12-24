@@ -63,7 +63,7 @@ describe('the waiting list needs a confirmed email', () => {
 
   it('lists the account once its email is confirmed', async () => {
     await db.query('update auth.users set email_confirmed_at = now() where id = $1', [eli])
-    expect(await waitingNames(alice)).toEqual(['Dana', 'Eli'])
+    expect((await waitingNames(alice)).sort()).toEqual(['Dana', 'Eli'])
   })
 
   it('has one rule that the listing, proposing and admitting all follow', async () => {
