@@ -6,12 +6,21 @@ import type { AuthService } from '@/features/auth'
 import type { CheckinService, DailyCheckin } from '@/features/checkins'
 import type { ComposerService } from '@/features/composer'
 import type { FeedComment, FeedPost, FeedService } from '@/features/feed'
+import type { GhostService } from '@/features/ghost'
 import type { MembershipService } from '@/features/membership'
 import type { NotificationService, PushService } from '@/features/notifications'
 import type { ProfileService } from '@/features/profile'
 import type { RatingsService } from '@/features/ratings'
 import type { ReportHistoryService, WeeklyReportService } from '@/features/weekly-report'
-import { bodyCheckins, dailyCheckins, feedPosts, ME, notifications, reports } from './preview-data'
+import {
+  bodyCheckins,
+  dailyCheckins,
+  feedPosts,
+  ghostData,
+  ME,
+  notifications,
+  reports,
+} from './preview-data'
 
 export type PreviewOptions = {
   /** Today's daily check-in is already saved. */
@@ -22,6 +31,10 @@ export type PreviewOptions = {
   membership: boolean
   /** No body check-ins at all. */
   noBody: boolean
+  /** Signed in as the Ghost (admin, not a member). */
+  admin?: boolean
+  /** Signed in but not yet admitted. */
+  waiting?: boolean
 }
 
 const wait = <T>(value: T) => new Promise<T>((resolve) => setTimeout(() => resolve(value), 30))
@@ -59,7 +72,10 @@ export function previewServices(options: PreviewOptions) {
     },
   }
 
-  const access: AccessService = { getAccess: () => wait({ isMember: true, isAdmin: false }) }
+  const access: AccessService = {
+    getAccess: () =>
+      wait({ isMember: !options.admin && !options.waiting, isAdmin: options.admin === true }),
+  }
 
   const feed: FeedService = {
     listPosts: () => wait({ posts, hasMore: false }),
@@ -218,6 +234,20 @@ export function previewServices(options: PreviewOptions) {
 
   const composer: ComposerService = { createPost: () => wait(undefined) }
 
+  const data = ghostData()
+  const ghost: GhostService = {
+    listMembers: () => wait(data.members),
+    listWaiting: () => wait(data.waiting),
+    listRecentPosts: () => wait(data.posts),
+    listOverview: () => wait(data.overview),
+    listMissedWeeks: () => wait(data.missedWeeks),
+    listActions: () => wait(data.actions),
+    admit: () => wait(undefined),
+    remove: () => wait(undefined),
+    deletePost: () => wait(undefined),
+    publishMissedReport: () => wait(true),
+  }
+
   return {
     auth,
     access,
@@ -231,5 +261,6 @@ export function previewServices(options: PreviewOptions) {
     notification,
     push,
     composer,
+    ghost,
   }
 }

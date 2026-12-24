@@ -2,7 +2,7 @@
 // signed-in screen can be seen (and screenshotted) without a backend or a login.
 //   /preview.html?p=/home            Home            ?p=/progress  ?p=/update  ?p=/profile
 //   &checked=1   today's check-in is saved     &empty=1   no posts     &members=1   a waiting person
-//   &nobody=1    no body check-ins
+//   &nobody=1    no body check-ins   &admin=1   signed in as the Ghost (/ghost)   &waiting=1   not yet admitted
 // It is not part of the production build (vite builds index.html only) and is never linked.
 import { QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
@@ -16,6 +16,7 @@ import { AuthProvider } from '@/features/auth'
 import { CheckinServiceContext } from '@/features/checkins'
 import { ComposerServiceContext } from '@/features/composer'
 import { FeedServiceContext } from '@/features/feed'
+import { GhostServiceContext } from '@/features/ghost'
 import { MembershipServiceContext } from '@/features/membership'
 import { NotificationServiceContext, PushServiceContext } from '@/features/notifications'
 import { ProfileServiceContext } from '@/features/profile'
@@ -32,6 +33,8 @@ const services = previewServices({
   emptyFeed: flag('empty'),
   membership: flag('members'),
   noBody: flag('nobody'),
+  admin: flag('admin'),
+  waiting: flag('waiting'),
 })
 // `mode` is forwarded so /update?mode=metrics can be previewed (the page reads it from the URL).
 const mode = params.get('mode')
@@ -54,7 +57,9 @@ createRoot(document.getElementById('root')!).render(
                         <CheckinServiceContext value={services.checkins}>
                           <PushServiceContext value={services.push}>
                             <ProfileServiceContext value={services.profile}>
-                              <RouterProvider router={router} />
+                              <GhostServiceContext value={services.ghost}>
+                                <RouterProvider router={router} />
+                              </GhostServiceContext>
                             </ProfileServiceContext>
                           </PushServiceContext>
                         </CheckinServiceContext>

@@ -2,6 +2,13 @@
 import { addDays, istDay, istWeekStart } from '@/features/checkins'
 import type { BodyCheckin, DailyCheckin } from '@/features/checkins'
 import type { FeedPost, ReactionEmoji } from '@/features/feed'
+import type {
+  AdminActionEntry,
+  GhostMember,
+  GhostWaitingAccount,
+  MemberActivity,
+  RecentPost,
+} from '@/features/ghost'
 import type { LatestReport, ReportMember } from '@/features/weekly-report'
 import type { Notification } from '@/features/notifications'
 
@@ -214,4 +221,96 @@ export function notifications(): Notification[] {
       readAt: hoursAgo(50),
     },
   ]
+}
+
+/** What the Ghost's console shows in the preview: names, counts and dates only. */
+export function ghostData(): {
+  members: GhostMember[]
+  waiting: GhostWaitingAccount[]
+  posts: RecentPost[]
+  overview: MemberActivity[]
+  missedWeeks: string[]
+  actions: AdminActionEntry[]
+} {
+  const monday = istWeekStart(istDay())
+  return {
+    members: [
+      {
+        id: 'u-isha',
+        displayName: 'Isha Nair',
+        joinedAt: hoursAgo(24 * 40),
+        admittedByName: 'Rohan Mehta',
+      },
+      {
+        id: 'u-kabir',
+        displayName: 'Kabir Shah',
+        joinedAt: hoursAgo(24 * 33),
+        admittedByName: null,
+      },
+    ],
+    waiting: [{ id: 'w1', displayName: 'Neel Kapoor', signedUpAt: hoursAgo(20) }],
+    posts: [
+      {
+        id: 'p1',
+        authorName: 'Isha Nair',
+        kind: 'showing_off',
+        createdAt: hoursAgo(3),
+        body: '',
+        photoUrl: portrait('#d8c3a5', '#8a9a8b', '#c97b63'),
+      },
+      {
+        id: 'p2',
+        authorName: 'Kabir Shah',
+        kind: 'update',
+        createdAt: hoursAgo(6),
+        body: 'Took the stairs to the fourth floor, twice, on purpose. Nobody asked me to.',
+        photoUrl: null,
+      },
+      {
+        id: 'p3',
+        authorName: 'Isha Nair',
+        kind: 'checkin',
+        createdAt: hoursAgo(8),
+        body: '',
+        photoUrl: null,
+      },
+    ],
+    overview: [
+      {
+        userId: 'u-isha',
+        displayName: 'Isha Nair',
+        lastPostAt: hoursAgo(3),
+        lastCheckinDay: istDay(),
+        checkinDays14: 12,
+        notificationsOn: true,
+        pushEnabled: true,
+      },
+      {
+        userId: 'u-kabir',
+        displayName: 'Kabir Shah',
+        lastPostAt: null,
+        lastCheckinDay: addDays(istDay(), -6),
+        checkinDays14: 3,
+        notificationsOn: false,
+        pushEnabled: false,
+      },
+    ],
+    missedWeeks: [addDays(monday, -7), addDays(monday, -14)],
+    actions: [
+      {
+        id: 'a1',
+        action: 'admit',
+        target: 'Kabir Shah',
+        createdAt: hoursAgo(24 * 33),
+        actorName: 'The Ghost',
+      },
+      {
+        id: 'a2',
+        action: 'delete_post',
+        target: 'post by Isha Nair',
+        createdAt: hoursAgo(24 * 5),
+        actorName: 'The Ghost',
+      },
+    ],
+  }
 }
