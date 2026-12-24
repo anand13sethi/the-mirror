@@ -1,17 +1,28 @@
 import { vi } from 'vitest'
-import type { BodyCheckin, CheckinService, DailyCheckin } from '@/features/checkins'
+import type {
+  BodyCheckin,
+  CheckedInMember,
+  CheckinService,
+  DailyCheckin,
+} from '@/features/checkins'
 
 type Data = {
   daily?: DailyCheckin[]
   workoutDays?: string[]
   body?: BodyCheckin[]
+  checkedIn?: CheckedInMember[]
 }
 
 /**
  * A controllable CheckinService for tests. It is stateful: a save is added to the rows that later
  * reads return, so a refetch after a save shows it, as the database would. Every call is a spy.
  */
-export function fakeCheckinService({ daily = [], workoutDays = [], body = [] }: Data = {}) {
+export function fakeCheckinService({
+  daily = [],
+  workoutDays = [],
+  body = [],
+  checkedIn = [],
+}: Data = {}) {
   const dailyRows = [...daily]
   const bodyRows = [...body]
 
@@ -24,6 +35,9 @@ export function fakeCheckinService({ daily = [], workoutDays = [], body = [] }: 
     ),
     listBodyCheckins: vi.fn<CheckinService['listBodyCheckins']>(() =>
       Promise.resolve([...bodyRows]),
+    ),
+    listCheckedInToday: vi.fn<CheckinService['listCheckedInToday']>(() =>
+      Promise.resolve([...checkedIn]),
     ),
     saveDailyCheckin: vi.fn<CheckinService['saveDailyCheckin']>((input) => {
       const row: DailyCheckin = {

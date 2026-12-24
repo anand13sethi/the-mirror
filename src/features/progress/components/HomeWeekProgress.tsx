@@ -3,10 +3,10 @@ import { LoadingState } from '@/components/common/LoadingState'
 import { useAccess } from '@/features/access'
 import { useAuth } from '@/features/auth'
 import {
-  istDay,
   istWeekDays,
   istWeekStart,
   useDailyCheckins,
+  useIstToday,
   useWorkoutPostDays,
 } from '@/features/checkins'
 import { toAppError } from '@/lib/errors'
@@ -24,7 +24,7 @@ export function HomeWeekProgress({ className }: { className?: string }) {
   const isMember = access.data?.isMember === true
   const enabled = isConfigured && user !== null && isMember
 
-  const weekStart = istWeekStart(istDay())
+  const weekStart = istWeekStart(useIstToday())
   const daily = useDailyCheckins(enabled, weekStart)
   const workoutPosts = useWorkoutPostDays(enabled, weekStart)
 

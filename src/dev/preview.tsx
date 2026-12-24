@@ -3,6 +3,7 @@
 //   /preview.html?p=/home            Home            ?p=/progress  ?p=/update  ?p=/profile
 //   &checked=1   today's check-in is saved     &empty=1   no posts     &members=1   a waiting person
 //   &nobody=1    no body check-ins
+// Deep links work too: ?p=/home%3Fcheckin%3D1 or ?p=/home%3Freport%3D1.
 // It is not part of the production build (vite builds index.html only) and is never linked.
 import { QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
@@ -16,6 +17,7 @@ import { AuthProvider } from '@/features/auth'
 import { CheckinServiceContext } from '@/features/checkins'
 import { ComposerServiceContext } from '@/features/composer'
 import { FeedServiceContext } from '@/features/feed'
+import { HomeServiceContext } from '@/features/home'
 import { MembershipServiceContext } from '@/features/membership'
 import { NotificationServiceContext, PushServiceContext } from '@/features/notifications'
 import { ProfileServiceContext } from '@/features/profile'
@@ -54,7 +56,9 @@ createRoot(document.getElementById('root')!).render(
                         <CheckinServiceContext value={services.checkins}>
                           <PushServiceContext value={services.push}>
                             <ProfileServiceContext value={services.profile}>
-                              <RouterProvider router={router} />
+                              <HomeServiceContext value={services.home}>
+                                <RouterProvider router={router} />
+                              </HomeServiceContext>
                             </ProfileServiceContext>
                           </PushServiceContext>
                         </CheckinServiceContext>

@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
@@ -13,16 +12,23 @@ const TARGETS = { sleep: 7, workout: 3, steps: 3 } as const
  * the three day counts against their targets. Body metrics are private to each person and are not
  * part of it. A blank counts as a miss.
  */
-export function WeeklyReportSheet({ report }: { report: LatestReport }) {
-  const [open, setOpen] = useState(false)
+export function WeeklyReportSheet({
+  report,
+  open,
+  onOpenChange,
+}: {
+  report: LatestReport
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
   const ranked = rankMembers(report.members)
 
   return (
     <>
-      <Button variant="ghost" size="sm" className="mt-3 -ml-4" onClick={() => setOpen(true)}>
+      <Button variant="ghost" size="sm" className="mt-3 -ml-4" onClick={() => onOpenChange(true)}>
         The week in full
       </Button>
-      <Sheet open={open} onOpenChange={setOpen}>
+      <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent
           width="lg"
           title="The week in full"

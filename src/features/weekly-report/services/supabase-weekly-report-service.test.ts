@@ -109,6 +109,102 @@ describe('supabaseWeeklyReportService.latestReport', () => {
     expect((failure as AppError).message).not.toMatch(/score|Expected|ZodError/)
   })
 
+  it.each([
+    ['a count above the week', { sleep_days: 8 }],
+    ['a fractional count', { workout_days: 1.5 }],
+    ['a score above 100', { score: 101 }],
+    ['a negative streak', { streak: -1 }],
+    ['targets above 3', { targets_hit: 4 }],
+    ['a missing name', { display_name: undefined }],
+  ])('refuses a snapshot with %s', async (_name, change) => {
+    reportQuery({
+      data: {
+        week_start: '2026-11-02',
+        published_at: '2026-11-08T17:30:00Z',
+        payload: [{ ...STORED, ...change }],
+      },
+      error: null,
+    })
+    const failure = await supabaseWeeklyReportService
+      .latestReport()
+      .catch((error: unknown) => error)
+    expect((failure as AppError).code).toBe('unknown')
+  })
+
+  it('refuses a snapshot that is not a list, or has a line that is not an object', async () => {
+    for (const payload of [{ members: [STORED] }, [STORED, null], 'nope', null]) {
+      reportQuery({
+        data: { week_start: '2026-11-02', published_at: '2026-11-08T17:30:00Z', payload },
+        error: null,
+      })
+      const failure = await supabaseWeeklyReportService
+        .latestReport()
+        .catch((error: unknown) => error)
+      expect((failure as AppError).code).toBe('unknown')
+    }
+  })
+
+  it('accepts a week with no members, and the edges of every range', async () => {
+    reportQuery({
+      data: { week_start: '2026-11-02', published_at: '2026-11-08T17:30:00Z', payload: [] },
+      error: null,
+    })
+    expect((await supabaseWeeklyReportService.latestReport())?.members).toEqual([])
+    reportQuery({
+      data: {
+        week_start: '2026-11-02',
+        published_at: '2026-11-08T17:30:00Z',
+        payload: [
+          { ...STORED, sleep_days: 0, workout_days: 7, targets_hit: 0, score: 0, streak: 104 },
+        ],
+      },
+      error: null,
+    })
+    expect((await supabaseWeeklyReportService.latestReport())?.members).toHaveLength(1)
+  })
+
+  it('reads the week so far from the live function, as names and day counts only', async () => {
+    mocks.rpc.mockResolvedValue({
+      data: [
+        {
+          user_id: 'u-alice',
+          display_name: 'Alice',
+          sleep_days: 4,
+          workout_days: 2,
+          steps_days: 1,
+          targets_hit: 0,
+          score: 41.5,
+        },
+      ],
+      error: null,
+    })
+    const live = await supabaseWeeklyReportService.liveStandings()
+    expect(mocks.rpc).toHaveBeenCalledWith('weekly_live_standings')
+    expect(live).toEqual([
+      {
+        userId: 'u-alice',
+        displayName: 'Alice',
+        sleepDays: 4,
+        workoutDays: 2,
+        stepsDays: 1,
+        targetsHit: 0,
+        score: 41.5,
+      },
+    ])
+  })
+
+  it('turns a refused live read into a safe AppError, never the server text', async () => {
+    mocks.rpc.mockResolvedValue({
+      data: null,
+      error: { code: '42501', message: 'not a member of this group' },
+    })
+    const failure = await supabaseWeeklyReportService
+      .liveStandings()
+      .catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(AppError)
+    expect((failure as AppError).message).not.toMatch(/not a member/)
+  })
+
   it('turns a refused read into a safe AppError, never the server text', async () => {
     reportQuery({ data: null, error: { code: '42501', message: 'permission denied for table' } })
     const failure = await supabaseWeeklyReportService

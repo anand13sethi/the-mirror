@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 import type { LatestReport, ReportMember } from '../types'
 import { WeeklyReportSheet } from './WeeklyReportSheet'
@@ -34,8 +35,14 @@ const REPORT: LatestReport = {
   members: [BOB, ALICE],
 }
 
+/** The card owns the open state in the app; a test needs the same. */
+function Harness() {
+  const [open, setOpen] = useState(false)
+  return <WeeklyReportSheet report={REPORT} open={open} onOpenChange={setOpen} />
+}
+
 async function openSheet() {
-  render(<WeeklyReportSheet report={REPORT} />)
+  render(<Harness />)
   await userEvent.click(screen.getByRole('button', { name: 'The week in full' }))
   return screen.findByRole('dialog', { name: 'The week in full' })
 }
@@ -50,7 +57,7 @@ async function memberRow(name: string) {
 
 describe('WeeklyReportSheet', () => {
   it('stays closed until the button is pressed', () => {
-    render(<WeeklyReportSheet report={REPORT} />)
+    render(<Harness />)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'The week in full' })).toBeInTheDocument()
   })
