@@ -2,7 +2,15 @@
 // Tests for the 10-minute edit window (20261226122000_post_edit_window.sql, D-57), run against PGlite
 // with the same harness as rls.test.mjs. All names are fake.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { asUser, createDatabase, createUser, makeAdmin, makeMember, resetData } from './harness.mjs'
+import {
+  asUser,
+  createDatabase,
+  createUser,
+  makeAdmin,
+  makeMember,
+  photoPath,
+  resetData,
+} from './harness.mjs'
 
 const DENIED = /permission denied/
 const CHECK = /violates check constraint/
@@ -106,7 +114,7 @@ describe('editing a post', () => {
       update_category: null,
       showing_off_category: 'hair',
       body: '',
-      photo_path: `${alice}/a.jpg`,
+      photo_path: photoPath(alice),
     })
     expect((await edit(alice, photo, 'a caption')).affectedRows).toBe(1)
     const { rows } = await asUser(
