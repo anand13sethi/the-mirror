@@ -39,6 +39,7 @@ export const supabaseMembershipService: MembershipService = {
         status: toStatus(row.status),
         yesCount: row.yes_count,
         noCount: row.no_count,
+        yesNeeded: row.yes_needed,
         myVote: row.my_vote,
         admittedDirectly: row.admitted_directly,
       }))

@@ -139,6 +139,7 @@ export function previewServices(options: PreviewOptions) {
                 status: 'pending' as const,
                 yesCount: 2,
                 noCount: 0,
+                yesNeeded: 3,
                 myVote: null,
                 admittedDirectly: false,
               },
