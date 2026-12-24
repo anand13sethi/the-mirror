@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import { AppError } from '@/lib/errors'
@@ -18,6 +19,7 @@ vi.mock('sonner', () => ({ toast: vi.fn() }))
 function renderPage(
   service = fakeProfileService({ memberSince: '2026-10-05T09:00:00Z' }),
   access = MEMBER,
+  path = '/profile',
 ) {
   const notificationService = fakeNotificationService()
   const membershipService = fakeMembershipService({
@@ -39,7 +41,9 @@ function renderPage(
       membershipService={membershipService}
     >
       <ProfileServiceContext value={service}>
-        <ProfilePage />
+        <MemoryRouter initialEntries={[path]}>
+          <ProfilePage />
+        </MemoryRouter>
       </ProfileServiceContext>
     </TestProviders>,
   )
@@ -199,13 +203,34 @@ describe('ProfilePage: invite, account and privacy', () => {
     expect(document.body.textContent).not.toContain('@')
   })
 
-  it('has no notification preferences, roast settings or Ghost wording, and reads no preferences', async () => {
+  it('keeps the switches behind one Notifications button, and has no roast settings or Ghost wording', async () => {
     const { notificationService } = renderPage()
     await heading()
+    expect(screen.getByRole('heading', { level: 2, name: 'Notifications' })).toBeInTheDocument()
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
-    expect(screen.queryByText(/notification/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/roast/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/ghost/i)).not.toBeInTheDocument()
     expect(notificationService.getPreferences).not.toHaveBeenCalled()
+  })
+
+  it('opens the same notification settings the bell opens', async () => {
+    const { notificationService } = renderPage()
+    await heading()
+    await userEvent.click(screen.getByRole('button', { name: 'Notification settings' }))
+    const sheet = await screen.findByRole('dialog', { name: /notification/i })
+    expect(await within(sheet).findAllByRole('switch')).toHaveLength(2)
+    expect(notificationService.getPreferences).toHaveBeenCalled()
+  })
+
+  it('shows the Ghost no Notifications section and reads no preferences', async () => {
+    const { notificationService } = renderPage(undefined, ADMIN)
+    await heading()
+    expect(screen.queryByRole('heading', { name: 'Notifications' })).not.toBeInTheDocument()
+    expect(notificationService.getPreferences).not.toHaveBeenCalled()
+  })
+
+  it('opens the circle sheet when the address asks for it (a proposal or decision notification)', async () => {
+    renderPage(undefined, MEMBER, '/profile?circle=1')
+    expect(await screen.findByRole('dialog', { name: 'The circle' })).toBeInTheDocument()
   })
 })

@@ -69,6 +69,20 @@ export function useMarkAllRead() {
   })
 }
 
+/** Marks these notifications read (the row that was tapped), then reads the list and the count again. */
+export function useMarkRead() {
+  const { userId } = useNotificationsEnabled()
+  const service = useNotificationService()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (ids: string[]) => {
+      if (userId === null) throw new AppError('auth')
+      await service.markRead(ids)
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: notificationKeys.all(userId) }),
+  })
+}
+
 /** The caller's two preferences. Nothing runs until the member is known. */
 export function useNotificationPreferences() {
   const { userId, enabled } = useNotificationsEnabled()

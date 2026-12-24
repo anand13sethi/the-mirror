@@ -77,6 +77,8 @@ describe('CheckinCard', () => {
 
   it('opens the real form in a sheet, and closes it once saved, with a calm toast', async () => {
     const service = renderCard({ daily: [MONDAY_ROW] })
+    const offered = vi.fn()
+    window.addEventListener('themirror:push-prompt-offer', offered)
     await userEvent.click(await screen.findByRole('button', { name: 'Check in' }))
     const dialog = await screen.findByRole('dialog', { name: 'Check in' })
     expect(dialog).toHaveTextContent('Tuesday 15 December')
@@ -97,6 +99,9 @@ describe('CheckinCard', () => {
     )
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(toast).toHaveBeenCalledWith('Logged for Tuesday.')
+    // A saved check-in asks the Home card to offer phone notifications once more (if dismissed).
+    expect(offered).toHaveBeenCalledTimes(1)
+    window.removeEventListener('themirror:push-prompt-offer', offered)
     expect(
       await screen.findByRole('heading', { level: 2, name: 'Logged for Tuesday.' }),
     ).toBeInTheDocument()

@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { isSupabaseConfigured } from '@/config/env'
+import { forgetThisDevice } from '@/features/notifications'
 import { clearPersistedCache } from '@/lib/query/persist'
 import { clearSignedUrls } from '@/lib/signed-url-cache'
 import { AuthContext, type AuthContextValue } from '../hooks/auth-context'
@@ -78,7 +79,10 @@ export function AuthProvider({
       isConfigured,
       signIn: (input) => service.signIn(input),
       signUp: (input) => service.signUp(input),
-      signOut: () => service.signOut(),
+      signOut: async () => {
+        await forgetThisDevice()
+        return service.signOut()
+      },
       requestPasswordReset: (input) => service.requestPasswordReset(input),
       updatePassword: (input) => service.updatePassword(input),
     }),

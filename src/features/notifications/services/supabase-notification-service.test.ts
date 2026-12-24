@@ -9,7 +9,7 @@ vi.mock('@/lib/supabase/client', () => ({ getSupabase: () => ({ from, rpc }) }))
 /** A chainable query builder; awaiting it (at any point in the chain) yields `result`. */
 function queryFor(result: unknown) {
   const chain: Record<string, unknown> = {}
-  for (const name of ['select', 'is', 'eq', 'maybeSingle', 'upsert']) {
+  for (const name of ['select', 'is', 'eq', 'in', 'update', 'maybeSingle', 'upsert']) {
     chain[name] = vi.fn(() => chain)
   }
   chain.then = (resolve: (value: unknown) => void) => resolve(result)
@@ -106,6 +106,32 @@ describe('supabaseNotificationService.markAllRead', () => {
     rpc.mockResolvedValue({ data: 2, error: null })
     await supabaseNotificationService.markAllRead()
     expect(rpc).toHaveBeenCalledWith('mark_notifications_read')
+  })
+})
+
+describe('supabaseNotificationService.markRead', () => {
+  it('marks only the named notifications, and only the ones still unread', async () => {
+    const query = queryFor({ error: null })
+    from.mockReturnValue(query)
+    await supabaseNotificationService.markRead(['n1', 'n2'])
+    expect(from).toHaveBeenCalledWith('notifications')
+    expect(query.update).toHaveBeenCalledWith({
+      read_at: expect.stringMatching(/^\d{4}-/) as string,
+    })
+    expect(query.in).toHaveBeenCalledWith('id', ['n1', 'n2'])
+    expect(query.is).toHaveBeenCalledWith('read_at', null)
+  })
+
+  it('does nothing for an empty list', async () => {
+    await supabaseNotificationService.markRead([])
+    expect(from).not.toHaveBeenCalled()
+  })
+
+  it('never shows the server text when it is refused', async () => {
+    from.mockReturnValue(queryFor({ error: { code: '42501', message: 'secret detail' } }))
+    const failure = await supabaseNotificationService.markRead(['n1']).catch((e: unknown) => e)
+    expect((failure as AppError).code).toBe('forbidden')
+    expect((failure as AppError).message).not.toContain('secret')
   })
 })
 

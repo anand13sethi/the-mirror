@@ -9,6 +9,7 @@ export type { MembershipService } from './services'
 export type {
   MemberSummary,
   MembershipAction,
+  PokeTarget,
   Proposal,
   ProposalStatus,
   WaitingAccount,

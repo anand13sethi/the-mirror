@@ -133,6 +133,72 @@ const LINES: Record<NotificationKind, readonly string[]> = {
     `${WHO} rated your post. Your presentation just got a grade. Check Home.`,
     `${WHO} rated your showing off. Don't read the average out loud.`,
   ],
+  // The kinds below are new (replies, mentions, nudges and pokes). Pending the owner's approval.
+  thread_reply: [
+    `${WHO} replied in a thread you commented on. Go finish what you started.`,
+    `${WHO} added to a conversation you're in. Your last comment is looking lonely.`,
+    `${WHO} replied after your comment. Don't leave them hanging, champ.`,
+    `${WHO} just joined the thread you're in. The plot thickens, and you're in it.`,
+    `${WHO} replied in the thread. You're on the record, so keep up.`,
+    `${WHO} has something to say in a thread you joined. Read it before you're the only one who hasn't.`,
+    `${WHO} replied. The thread you commented on has moved on without you.`,
+    `${WHO} commented on a post you also commented on. Great minds, nosy habits.`,
+    `${WHO} replied in a thread you're part of. Silence now looks like running away.`,
+    `${WHO} keeps the thread going. Show up, or watch it become about you.`,
+    `${WHO} replied where you commented. Your take was brave, so defend it.`,
+  ],
+  mention: [
+    `${WHO} mentioned you in a comment. They want your attention, and now they have it.`,
+    `${WHO} tagged you in a comment. Go and see what you did.`,
+    `${WHO} brought your name up in a comment. Praise or callout? Only one way to find out.`,
+    `${WHO} mentioned you. The group is looking at you, so don't ignore it.`,
+    `${WHO} pulled you into a comment. Resistance is futile, replying is mandatory.`,
+    `${WHO} typed your name in a comment. Hurry, before the thread answers for you.`,
+    `${WHO} dragged you into a comment thread. Show up and make it worth it.`,
+    `${WHO} mentioned you. You've been summoned, and the comments are waiting.`,
+    `${WHO} called you out in a comment, or called you in. Go and see which.`,
+    `${WHO} tagged you. Pretend you're not curious, then read it immediately.`,
+    `${WHO} mentioned you in a comment. Fame is a heavy burden, so reply lightly.`,
+  ],
+  streak_risk: [
+    'The week ends Sunday and your workout and steps targets still have gaps. Fix it while you can.',
+    'Your streak is wobbling. The weekend is the last chance to get your workouts and steps in.',
+    'Workout days and steps days are still short this week. Your streak is looking nervous.',
+    'The weekend is here and your targets are not. Move something, preferably your legs.',
+    'Your weekly streak is wobbling. A walk and a workout would steady it.',
+    "This week's targets still need days. The streak will not hold itself up.",
+    'Streak at risk. The group is watching it slip, so move before they comment.',
+    'Your week is not finished, and neither are your targets. Go earn the streak.',
+    'The week is almost over and your targets are still hungry. Lace up before the weekend is gone.',
+    'Your workouts and steps are behind this week. Sunday is a deadline, not a suggestion.',
+    'Streak at risk. Your sofa has been very supportive, but your targets disagree.',
+  ],
+  comeback: [
+    'Three days, no post, no check-in. The group has started telling stories about you.',
+    'It has been a few days. Your absence has been noted, discussed and mildly enjoyed.',
+    "You've gone quiet. The feed has been suspiciously calm without you.",
+    'Three days of nothing. Even your phone is wondering where you went.',
+    "The group hasn't heard from you in days. Check in and prove you're alive.",
+    'Still alive? A quick check-in would settle the rumours.',
+    'Your last update is gathering dust. Come back and post something.',
+    'It has been three days. The leaderboard moved on without you, but it will forgive you.',
+    "A few days of silence. Come back with a check-in, and we'll pretend we didn't notice.",
+    'The group has been wondering where you went. Say something, anything.',
+    'Three quiet days. The comeback starts with one check-in, so make it a good one.',
+  ],
+  poke: [
+    `${WHO} poked you. Your check-in is still blank, and they noticed.`,
+    `${WHO} is nudging you to check in. Subtle, like a brick.`,
+    `${WHO} poked you. The check-in isn't going to fill itself.`,
+    `${WHO} noticed your empty check-in and is not letting it slide.`,
+    `${WHO} poked you. Go check in before they tell the others.`,
+    `${WHO} is nagging on the group's behalf. Check in and make it stop.`,
+    `${WHO} poked you, because your blank check-in was getting lonely.`,
+    `${WHO} says it's time to check in. Argue with them after you've done it.`,
+    `${WHO} poked you. Consider it a gentle shove toward the check-in.`,
+    `${WHO} is waiting on your check-in. Don't make a friend wait.`,
+    `${WHO} poked you. Three boxes, one minute, then you're free.`,
+  ],
 }
 
 /** A stable number from a string (djb2), used to pick one line for one notification. */
@@ -173,7 +239,46 @@ export const BELL_COPY = {
   markAllRead: 'Mark all as read',
   markedAllRead: 'Everything is read. Look at you, being responsible.',
   unread: 'Unread',
+  /** Several unread posts folded into one line. */
+  newPosts: (count: number) => `${count} new posts from the group. They're pulling ahead of you.`,
   loading: 'Loading your notifications…',
   loadFailed: "Your notifications couldn't be loaded",
   retry: 'Try again',
+}
+
+/** The phone notification shown from this device, right after phone notifications are turned on. */
+export const PUSH_COPY = {
+  title: 'The Mirror',
+  enabled: "You're set. We'll nag you at 11 PM.",
+}
+
+/** The one-time card on Home that asks a member to turn on phone notifications. */
+export const PROMPT_COPY = {
+  enableTitle: 'Get nudged where it counts.',
+  enableBody:
+    "A reminder at 11 PM if you haven't checked in, and a buzz when the group posts. Hard to claim you didn't know.",
+  enableButton: 'Turn on the 11 PM nudge',
+  installTitle: 'Add The Mirror to your Home Screen.',
+  installBody: 'iPhone only sends notifications to apps on the Home Screen. It takes three taps.',
+  installSteps: [
+    'Tap the Share button in Safari.',
+    'Choose Add to Home Screen.',
+    'Open The Mirror from your Home Screen and turn on the nudge there.',
+  ],
+  blockedTitle: 'Notifications are blocked.',
+  blockedBody: 'You said no earlier, so the 11 PM nudge cannot reach you. It is easy to undo.',
+  blockedSteps: [
+    'Open Settings, then Notifications, then The Mirror. In a desktop browser, use the lock icon by the address.',
+    'Switch on Allow Notifications.',
+    'Come back here and tap Check again.',
+  ],
+  checkAgain: 'Check again',
+  notNow: 'Not now',
+}
+
+/** The Notifications section on Profile. */
+export const SECTION_COPY = {
+  title: 'Notifications',
+  body: 'Choose what reaches you, and whether your phone gets the 11 PM nudge.',
+  button: 'Notification settings',
 }

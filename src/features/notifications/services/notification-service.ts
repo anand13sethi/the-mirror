@@ -12,6 +12,8 @@ export type NotificationService = {
   countUnread(): Promise<number>
   /** Marks every unread notification of the caller as read. */
   markAllRead(): Promise<void>
+  /** Marks these notifications of the caller as read (the ones already read stay as they are). */
+  markRead(ids: string[]): Promise<void>
   /** The caller's two preferences. A missing row means both are on. */
   getPreferences(userId: string): Promise<NotificationPreferences>
   /** Saves the caller's two preferences. */

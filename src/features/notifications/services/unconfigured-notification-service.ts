@@ -8,6 +8,7 @@ export const unconfiguredNotificationService: NotificationService = {
   listNotifications: unconfigured,
   countUnread: unconfigured,
   markAllRead: unconfigured,
+  markRead: unconfigured,
   getPreferences: unconfigured,
   savePreferences: unconfigured,
 }

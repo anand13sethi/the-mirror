@@ -3,6 +3,7 @@ import { addDays, istDay, istWeekStart } from '@/features/checkins'
 import type { BodyCheckin, DailyCheckin } from '@/features/checkins'
 import type { FeedPost, ReactionEmoji } from '@/features/feed'
 import type { LatestReport, ReportMember } from '@/features/weekly-report'
+import type { PokeTarget } from '@/features/membership'
 import type { Notification } from '@/features/notifications'
 
 export const ME = { id: 'me', email: 'aditi@example.test', displayName: 'Aditi Rao' }
@@ -206,6 +207,22 @@ export function notifications(): Notification[] {
       readAt: null,
     },
     {
+      id: 'n4',
+      kind: 'mention',
+      subjectId: 'p2',
+      actorName: 'Maya Iyer',
+      createdAt: hoursAgo(2),
+      readAt: null,
+    },
+    {
+      id: 'n5',
+      kind: 'poke',
+      subjectId: null,
+      actorName: 'Kabir Shah',
+      createdAt: hoursAgo(4),
+      readAt: null,
+    },
+    {
       id: 'n3',
       kind: 'weekly_report',
       subjectId: null,
@@ -213,5 +230,14 @@ export function notifications(): Notification[] {
       createdAt: hoursAgo(60),
       readAt: hoursAgo(50),
     },
+  ]
+}
+
+/** The other members as the circle sheet shows them: two have not checked in, one was already poked. */
+export function pokeTargets(): PokeTarget[] {
+  return [
+    { id: 'u-rohan', displayName: 'Rohan Mehta', checkedInToday: true, pokedToday: false },
+    { id: 'u-maya', displayName: 'Maya Iyer', checkedInToday: false, pokedToday: false },
+    { id: 'u-kabir', displayName: 'Kabir Shah', checkedInToday: false, pokedToday: true },
   ]
 }

@@ -6,6 +6,7 @@ import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAccess } from '@/features/access'
 import { useAuth } from '@/features/auth'
+import { offerPushPrompt } from '@/features/notifications'
 import { addDays, istDay, istWeekStart } from '../ist'
 import { savedSummary, weekdayName } from '../card-text'
 import { useDailyCheckins, useWorkoutPostDays } from '../hooks/use-checkins'
@@ -108,6 +109,7 @@ export function CheckinCard() {
             onSaved={() => {
               setOpen(false)
               toast(`Logged for ${weekdayName(today)}.`)
+              offerPushPrompt()
             }}
           />
         </SheetContent>

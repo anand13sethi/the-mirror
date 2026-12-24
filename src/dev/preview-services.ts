@@ -11,7 +11,15 @@ import type { NotificationService, PushService } from '@/features/notifications'
 import type { ProfileService } from '@/features/profile'
 import type { RatingsService } from '@/features/ratings'
 import type { ReportHistoryService, WeeklyReportService } from '@/features/weekly-report'
-import { bodyCheckins, dailyCheckins, feedPosts, ME, notifications, reports } from './preview-data'
+import {
+  bodyCheckins,
+  dailyCheckins,
+  feedPosts,
+  ME,
+  notifications,
+  pokeTargets,
+  reports,
+} from './preview-data'
 
 export type PreviewOptions = {
   /** Today's daily check-in is already saved. */
@@ -146,6 +154,8 @@ export function previewServices(options: PreviewOptions) {
           : [],
       ),
     listMembers: () => wait([]),
+    listPokeTargets: () => wait(pokeTargets()),
+    poke: () => wait(undefined),
     propose: () => wait(undefined),
     vote: () => wait('pending' as const),
     admit: () => wait(undefined),
@@ -200,11 +210,12 @@ export function previewServices(options: PreviewOptions) {
   const notification: NotificationService = {
     listNotifications: () =>
       wait(notifications().map((n) => (readAt && !n.readAt ? { ...n, readAt } : n))),
-    countUnread: () => wait(readAt ? 0 : 2),
+    countUnread: () => wait(readAt ? 0 : 4),
     markAllRead: () => {
       readAt = new Date().toISOString()
       return wait(undefined)
     },
+    markRead: () => wait(undefined),
     getPreferences: () => wait({ activity: true, nudges: true }),
     savePreferences: () => wait(undefined),
   }

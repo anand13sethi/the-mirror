@@ -35,9 +35,19 @@ export type MemberSummary = {
   displayName: string
 }
 
+/**
+ * Another member, with what the Poke button needs. A member sees this for everyone but themselves:
+ * whether they have saved today's (IST) check-in, and whether the viewer already poked them today.
+ */
+export type PokeTarget = MemberSummary & {
+  checkedInToday: boolean
+  pokedToday: boolean
+}
+
 /** One thing the person can do from the card. */
 export type MembershipAction =
   | { type: 'propose'; candidateId: string }
   | { type: 'vote'; proposalId: string; yes: boolean }
   | { type: 'admit'; userId: string }
   | { type: 'remove'; userId: string }
+  | { type: 'poke'; targetId: string }
