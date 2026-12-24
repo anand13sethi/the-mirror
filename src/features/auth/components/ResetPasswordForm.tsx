@@ -23,12 +23,13 @@ export const SUCCESS_DELAY_MS = 1500
 
 /**
  * The page a reset link opens. The link's code is exchanged for a session by the client on page
- * load, so a session here means the person came through a link opened in this browser. Without
- * one, the link has expired or was not valid, and the page says so. Signed-out visitors never see
- * the form.
+ * load, and that exchange reports `passwordRecovery`. The form shows only then: a signed-in person
+ * who just typed the address is told to use the "Forgot password" email instead, so a left-open
+ * session cannot change the password from here. Without a session, the link has expired or was not
+ * valid, and the page says so.
  */
 export function ResetPasswordForm() {
-  const { status, updatePassword } = useAuth()
+  const { status, passwordRecovery, updatePassword } = useAuth()
   const navigate = useNavigate()
   const [updated, setUpdated] = useState(false)
   const inFlight = useRef(false)
@@ -101,6 +102,29 @@ export function ResetPasswordForm() {
         <div className="mt-5">
           <Button asChild>
             <Link to="/forgot-password">Request a new link</Link>
+          </Button>
+        </div>
+      </Card>
+    )
+  }
+
+  if (!passwordRecovery) {
+    return (
+      <Card className="w-full p-6 text-center sm:p-8">
+        <span
+          aria-hidden="true"
+          className="mx-auto mb-3 grid size-12 place-items-center rounded-full bg-soft text-accent-foreground"
+        >
+          <KeyRound className="size-5" />
+        </span>
+        <h1>Use the reset email</h1>
+        <p className="subtitle">
+          To change your password here, ask for a reset email and open its link. Use &ldquo;Forgot
+          password&rdquo; and we will send one.
+        </p>
+        <div className="mt-5">
+          <Button asChild>
+            <Link to="/forgot-password">Forgot password</Link>
           </Button>
         </div>
       </Card>

@@ -14,6 +14,11 @@ export type AuthContextValue = {
   user: AuthUser | null
   /** False when Supabase is not configured: nobody can sign in. */
   isConfigured: boolean
+  /**
+   * True when this tab's session was created by a password-reset link and the password has not
+   * been changed since. Only then may the reset page show its form.
+   */
+  passwordRecovery: boolean
   signIn: (input: SignInInput) => Promise<void>
   signUp: (input: SignUpInput) => Promise<SignUpResult>
   signOut: () => Promise<void>

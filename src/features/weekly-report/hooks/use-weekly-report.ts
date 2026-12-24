@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { canEnter, useAccess } from '@/features/access'
+import { canEnter, useGroupAccess } from '@/features/access'
 import { useAuth } from '@/features/auth'
 import { toAppError } from '@/lib/errors'
 import { PAST_WEEKS_LIMIT } from '../components/past-weeks'
@@ -43,12 +43,10 @@ export type ReportView =
   | { status: 'ready'; report: LatestReport }
 
 export function useLatestReportView(): ReportView {
-  const { user, status, isConfigured } = useAuth()
-  const access = useAccess()
+  const { user } = useAuth()
+  const { access, role, allowed, isConfigured } = useGroupAccess()
   const service = useWeeklyReportService()
   const userId = user?.id ?? null
-  const role = access.data
-  const allowed = isConfigured && status === 'authenticated' && role !== undefined && canEnter(role)
 
   const latest = useQuery({
     queryKey: weeklyReportKeys.latest(userId),

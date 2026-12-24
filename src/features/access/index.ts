@@ -3,6 +3,6 @@
 export { RequireAccess } from './components/RequireAccess'
 export { RequireAdmin } from './components/RequireAdmin'
 export { AccessServiceContext } from './hooks/access-service-context'
-export { accessKeys, canEnter, useAccess } from './hooks/use-access'
+export { accessKeys, canEnter, useAccess, useGroupAccess } from './hooks/use-access'
 export type { AccessService } from './services'
 export type { Access } from './types'

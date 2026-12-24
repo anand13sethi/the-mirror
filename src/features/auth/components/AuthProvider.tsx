@@ -1,16 +1,22 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { isSupabaseConfigured } from '@/config/env'
 import { clearPersistedCache } from '@/lib/query/persist'
 import { clearSignedUrls } from '@/lib/signed-url-cache'
 import { AuthContext, type AuthContextValue } from '../hooks/auth-context'
 import { authService } from '../services'
+import { readRecoveryMarker, writeRecoveryMarker } from '../services/recovery-marker'
 import type { AuthService } from '../services/auth-service'
 import type { AuthStatus, AuthUser } from '../types'
 
-type AuthState = { status: AuthStatus; user: AuthUser | null }
+type AuthState = {
+  status: AuthStatus
+  user: AuthUser | null
+  /** The user whose session a password-reset link created, until they change the password. */
+  recoveryUserId: string | null
+}
 
-const INITIAL_STATE: AuthState = { status: 'loading', user: null }
+const INITIAL_STATE: AuthState = { status: 'loading', user: null, recoveryUserId: null }
 
 function sameUser(a: AuthUser | null, b: AuthUser | null): boolean {
   if (a === null || b === null) return a === b
@@ -36,7 +42,13 @@ export function AuthProvider({
   isConfigured = isSupabaseConfigured,
 }: AuthProviderProps) {
   const queryClient = useQueryClient()
-  const [state, setState] = useState<AuthState>(INITIAL_STATE)
+  // Mirrors `state.recoveryUserId` so the subscription and `updatePassword` can change it in step
+  // with the tab's stored marker without reading stale state.
+  const recovery = useRef<string | null>(null)
+  const [state, setState] = useState<AuthState>(() => {
+    recovery.current = readRecoveryMarker()
+    return { ...INITIAL_STATE, recoveryUserId: recovery.current }
+  })
 
   useEffect(() => {
     // Each (re)subscription starts clean, which keeps StrictMode's double mount harmless.
@@ -58,10 +70,24 @@ export function AuthProvider({
       currentUserId = user?.id ?? null
 
       const status: AuthStatus = user ? 'authenticated' : 'unauthenticated'
+      // A recovery marker belongs to the session the link created: a session for anyone else, or
+      // none, voids it.
+      let recoveryUserId = recovery.current
+      if (event === 'PASSWORD_RECOVERY') recoveryUserId = user?.id ?? null
+      else if (user === null || user.id !== recoveryUserId) recoveryUserId = null
+      if (recoveryUserId !== recovery.current) {
+        recovery.current = recoveryUserId
+        writeRecoveryMarker(recoveryUserId)
+      }
+
       // The provider is re-notified of the same user (for example on tab focus): keep the
       // existing state object so nothing re-renders.
       setState((previous) =>
-        previous.status === status && sameUser(previous.user, user) ? previous : { status, user },
+        previous.status === status &&
+        sameUser(previous.user, user) &&
+        previous.recoveryUserId === recoveryUserId
+          ? previous
+          : { status, user, recoveryUserId },
       )
     })
 
@@ -76,11 +102,18 @@ export function AuthProvider({
       status: state.status,
       user: state.user,
       isConfigured,
+      passwordRecovery: state.user !== null && state.user.id === state.recoveryUserId,
       signIn: (input) => service.signIn(input),
       signUp: (input) => service.signUp(input),
       signOut: () => service.signOut(),
       requestPasswordReset: (input) => service.requestPasswordReset(input),
-      updatePassword: (input) => service.updatePassword(input),
+      updatePassword: async (input) => {
+        await service.updatePassword(input)
+        // The link has done its job: the reset page is not a way to change the password again.
+        recovery.current = null
+        writeRecoveryMarker(null)
+        setState((previous) => ({ ...previous, recoveryUserId: null }))
+      },
     }),
     [state, isConfigured, service],
   )
