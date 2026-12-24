@@ -120,15 +120,15 @@ follows the diagram above.
 
 Home and Progress open at once from the last visit: the cache is written to `localStorage` under one
 key (`lib/query/persist.ts`) and read back at start, while the newest answers load. Only these are kept:
-the access answer, the feed's posts, this week's own daily check-ins and workout posts, and the latest
+the access answer, the first page of the feed's posts, this week's own daily check-ins and workout posts, and the latest
 published report. Body check-ins, the check-in history, notifications, ratings and their raters,
 comments, the circle, profiles and push subscriptions are never written to the device. A stored copy is
-dropped after 24 hours, and when the shape of what is stored changes the `buster` in that file is bumped.
+dropped after 24 hours, and when the shape of what is stored changes the `buster` in that file is bumped (it is `v2` since the feed moved to cursor paging and only its first page is stored). Filtered feeds and single posts are never stored.
 The copy is removed on sign-out, when nobody is signed in (including a session that expired while the app
 was closed), when a different person signs in on the same device, and when the database says a member may
 no longer enter. Those queries also keep their `gcTime` at the same 24 hours, so they stay in memory long
 enough to be written to the device after a visit to another page. Photo links inside the feed expire within
-the hour and are signed again when a photo fails.
+the hour and are signed again when a photo fails; the links themselves are also kept on the device, with their expiry, in their own key (`lib/signed-url-cache.ts`) and removed on sign-out.
 
 ## Auth and session flow
 
