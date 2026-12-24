@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { canEnter, useAccess } from '@/features/access'
+import { useGroupAccess } from '@/features/access'
 import { useAuth } from '@/features/auth'
 import { useHomeService } from './home-service-context'
 
@@ -16,12 +16,10 @@ export const homeKeys = {
  * that changes a count (a vote, a rating, a read) invalidates `homeKeys.all`.
  */
 export function useHomeCounts() {
-  const { user, status, isConfigured } = useAuth()
-  const access = useAccess()
+  const { user } = useAuth()
+  const { allowed } = useGroupAccess()
   const service = useHomeService()
   const userId = user?.id ?? null
-  const role = access.data
-  const allowed = isConfigured && status === 'authenticated' && role !== undefined && canEnter(role)
   return useQuery({
     queryKey: homeKeys.counts(userId),
     queryFn: () => service.counts(),

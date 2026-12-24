@@ -1,7 +1,6 @@
 import { Check } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
-import { useAccess } from '@/features/access'
-import { useAuth } from '@/features/auth'
+import { useGroupAccess } from '@/features/access'
 import { useCheckedInToday } from '../hooks/use-checkins'
 import { useIstToday } from '../hooks/use-ist-today'
 
@@ -12,13 +11,8 @@ import { useIstToday } from '../hooks/use-ist-today'
  * because it is a nicety and never worth an error on Home.
  */
 export function CheckedInToday({ className }: { className?: string }) {
-  const { isConfigured, user } = useAuth()
-  const access = useAccess()
+  const { allowed: enabled } = useGroupAccess()
   const today = useIstToday()
-  const enabled =
-    isConfigured &&
-    user !== null &&
-    (access.data?.isMember === true || access.data?.isAdmin === true)
   const members = useCheckedInToday(enabled, today)
 
   if (!enabled || !members.data || members.data.length === 0) return null
