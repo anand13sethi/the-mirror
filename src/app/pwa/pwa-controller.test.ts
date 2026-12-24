@@ -58,9 +58,9 @@ afterEach(() => {
 })
 
 describe('startPwa', () => {
-  it('registers immediately', () => {
+  it('registers without forcing it ahead of the window load event', () => {
     const { register } = setup()
-    expect(register).toHaveBeenCalledWith(expect.objectContaining({ immediate: true }))
+    expect(register).toHaveBeenCalledWith(expect.objectContaining({ immediate: false }))
   })
 
   it('shows the update prompt once, however many times a refresh is needed', () => {

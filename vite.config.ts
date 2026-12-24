@@ -29,7 +29,9 @@ function pwa(): Plugin[] {
     // `skipWaiting` / `clientsClaim` stay off.
     registerType: 'prompt',
     strategies: 'generateSW',
-    // We register ourselves through `virtual:pwa-register` (src/app/pwa), in production only.
+    // We register ourselves through `virtual:pwa-register` (src/app/pwa), in production only and
+    // after the window `load` event, so the worker's install and the offline precache (the
+    // `workbox` block below) start once the first screen is up.
     injectRegister: false,
     devOptions: { enabled: false },
     // The icon PNGs are precached by the glob patterns below; don't list them twice.
