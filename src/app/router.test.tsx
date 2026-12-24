@@ -150,15 +150,19 @@ describe('app shell routes', () => {
     ).toBeInTheDocument()
   })
 
-  it('/ghost renders the members and accounts console for an admin, inside the shell, but is in no nav', async () => {
+  it('/ghost renders the members and accounts console for an admin, inside the shell, as Members in the nav', async () => {
     renderAt('/ghost', { accessService: fakeAccessService(ADMIN) })
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Members and accounts' }),
     ).toBeInTheDocument()
     for (const nav of screen.getAllByRole('navigation')) {
       expect(within(nav).queryByRole('link', { name: /ghost/i })).not.toBeInTheDocument()
+      expect(within(nav).getByRole('link', { name: 'Members' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
     }
-    expect(currentLinks()).toHaveLength(0)
+    expect(currentLinks().map((link) => link.getAttribute('href'))).toEqual(['/ghost', '/ghost'])
   })
 
   it('/ghost shows nothing to a member who is not an admin, and does not name the page', async () => {

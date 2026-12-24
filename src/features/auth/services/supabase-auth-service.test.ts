@@ -49,8 +49,8 @@ describe('toAuthUser', () => {
     ['an empty name', { display_name: '' }],
     ['a blank name', { display_name: '   ' }],
     ['a non-string name', { display_name: 42 }],
-  ])('falls back to the email local part for %s', (_label, metadata) => {
-    expect(toAuthUser(fakeUser({ user_metadata: metadata }))?.displayName).toBe('test.user')
+  ])('falls back to "Member", never the email, for %s', (_label, metadata) => {
+    expect(toAuthUser(fakeUser({ user_metadata: metadata }))?.displayName).toBe('Member')
   })
 
   it('falls back to a neutral name when there is no email either', () => {
@@ -333,20 +333,21 @@ describe('onChange', () => {
     emit('INITIAL_SESSION', fakeUser())
     emit('SIGNED_IN', fakeUser())
     emit('USER_UPDATED', fakeUser())
+    emit('PASSWORD_RECOVERY', fakeUser())
     emit('SIGNED_OUT', null)
     expect(seen).toEqual([
       ['INITIAL', null],
       ['INITIAL', mapped],
       ['SIGNED_IN', mapped],
       ['USER_UPDATED', mapped],
+      ['PASSWORD_RECOVERY', mapped],
       ['SIGNED_OUT', null],
     ])
   })
 
-  it('ignores token refreshes and password recovery', () => {
+  it('ignores token refreshes', () => {
     const { emit, seen } = subscribe()
     emit('TOKEN_REFRESHED', fakeUser())
-    emit('PASSWORD_RECOVERY', fakeUser())
     expect(seen).toEqual([])
   })
 

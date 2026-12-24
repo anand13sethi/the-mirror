@@ -23,12 +23,33 @@ describe('registerPwa', () => {
     expect(registerSW).not.toHaveBeenCalled()
   })
 
-  it('registers the service worker in production builds', async () => {
+  it('registers the service worker in production builds, at once if the page has loaded', async () => {
     vi.stubEnv('PROD', true)
+    expect(document.readyState).toBe('complete')
     const { registerPwa } = await import('@/app/pwa/register-pwa')
     registerPwa()
     await flush()
-    expect(registerSW).toHaveBeenCalledWith(expect.objectContaining({ immediate: true }))
+    expect(registerSW).toHaveBeenCalledWith(expect.objectContaining({ immediate: false }))
+  })
+
+  it('waits for the window load event while the page is still loading', async () => {
+    vi.stubEnv('PROD', true)
+    const state = vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading')
+    try {
+      const { registerPwa } = await import('@/app/pwa/register-pwa')
+      registerPwa()
+      await flush()
+      expect(registerSW).not.toHaveBeenCalled()
+      window.dispatchEvent(new Event('load'))
+      await flush()
+      expect(registerSW).toHaveBeenCalledTimes(1)
+      // A second load event (it fires once per page) would not register twice.
+      window.dispatchEvent(new Event('load'))
+      await flush()
+      expect(registerSW).toHaveBeenCalledTimes(1)
+    } finally {
+      state.mockRestore()
+    }
   })
 })
 

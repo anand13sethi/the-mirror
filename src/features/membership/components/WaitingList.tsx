@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { ConfirmableAction } from '@/components/common/ConfirmableAction'
 import type { WaitingAccount } from '../types'
 import { ListHeading } from './ListHeading'
 
@@ -44,7 +44,7 @@ export function WaitingList({
       ) : (
         <ul className="divide-y divide-border">
           {accounts.map((account) => (
-            <li key={account.id} className="flex items-center justify-between gap-3 py-3">
+            <li key={account.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <span className="min-w-0">
                 <span className="block truncate text-[15px] font-semibold">
                   {account.displayName}
@@ -53,28 +53,27 @@ export function WaitingList({
                   Signed up {formatSignup(account.signedUpAt)}
                 </time>
               </span>
-              <span className="flex shrink-0 items-center gap-2">
+              <span className="flex min-w-0 flex-wrap items-center justify-end gap-2">
                 {account.hasPendingProposal && <Badge>Proposed</Badge>}
                 {canPropose && !account.hasPendingProposal && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={busy}
-                    aria-label={`Propose ${account.displayName}`}
-                    onClick={() => onPropose(account.id)}
-                  >
-                    Propose
-                  </Button>
+                  <ConfirmableAction
+                    label="Propose"
+                    name={account.displayName}
+                    prompt={`Propose ${account.displayName}? The members vote on whether to admit them.`}
+                    tone="neutral"
+                    busy={busy}
+                    onConfirm={() => onPropose(account.id)}
+                  />
                 )}
                 {canAdmit && (
-                  <Button
-                    size="sm"
-                    disabled={busy}
-                    aria-label={`Admit ${account.displayName}`}
-                    onClick={() => onAdmit(account.id)}
-                  >
-                    Admit
-                  </Button>
+                  <ConfirmableAction
+                    label="Admit"
+                    name={account.displayName}
+                    prompt={`Admit ${account.displayName}? They will see the group's posts and check-ins.`}
+                    tone="neutral"
+                    busy={busy}
+                    onConfirm={() => onAdmit(account.id)}
+                  />
                 )}
               </span>
             </li>

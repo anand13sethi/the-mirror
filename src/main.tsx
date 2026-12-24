@@ -1,5 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import '@/lib/zod-jitless'
 import App from '@/app/App'
 import { registerPwa } from '@/app/pwa/register-pwa'
 import { installPreloadErrorHandler } from '@/app/preload-error'

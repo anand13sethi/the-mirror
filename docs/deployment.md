@@ -218,10 +218,19 @@ missing from `dist/`. Do not switch the mode to `"404-page"`.
   another rule that sets `Cache-Control`, so values are never joined.
 - No default `Access-Control-Allow-Origin` is added by Workers static assets, so nothing needs to
   be detached.
-- **No Content-Security-Policy yet.** It is deferred until the Supabase (REST/Auth/Realtime)
-  origins and the Tailwind/PWA inline needs are final. The Supabase Auth redirect URL allow-list
-  is configured in the Supabase dashboard, not in this repository
-  ([environment-setup.md](environment-setup.md#5-auth-settings-to-configure)).
+- `/*` also sets a **Content-Security-Policy** (enforced, one line): `default-src 'self'`; scripts,
+  the service worker, the manifest and fonts from this origin only; `connect-src` adds
+  `https://*.supabase.co` and `wss://*.supabase.co`; `img-src` adds `blob:`, `data:` and
+  `https://*.supabase.co` (signed Storage photos); `style-src` keeps `'unsafe-inline'` because Radix
+  and Sonner set inline styles at runtime (scripts get no such allowance); `object-src 'none'`,
+  `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`. It was checked with
+  `npm run preview:cf` and Playwright: `/login` loads, the service worker registers, the console is
+  empty and no `securitypolicyviolation` fires; a request to another origin is blocked and one to a
+  `*.supabase.co` host is not. Zod's `new Function` probe would be reported as a blocked eval, so
+  `src/lib/zod-jitless.ts`, the first import of `src/main.tsx`, turns it off (`jitless`). If a custom Supabase domain is ever used, add it to
+  `connect-src` and `img-src`. `npm run dev` and `npm run preview` do not serve `_headers`.
+  The Supabase Auth redirect URL allow-list is configured in the Supabase dashboard, not in this
+  repository ([environment-setup.md](environment-setup.md#5-auth-settings-to-configure)).
 
 ## 9. Verify a deep-link refresh
 
@@ -306,6 +315,27 @@ Sources: [Workers Builds limits](https://developers.cloudflare.com/workers/ci-cd
 - **Stale chunk after a deploy ("Failed to fetch dynamically imported module", or JavaScript
   served as HTML):** see the known limitation below. A hard reload fixes it.
 
+## Owner checklist: Supabase Auth settings for the hosted project
+
+`supabase/config.jsonc` only configures the local stack. The hosted project is changed by hand in
+the dashboard (**Authentication**), and the app's access rules assume these three:
+
+1. **Confirm email: on** (**Sign In / Providers** > **Email**). The waiting list lists only accounts
+   whose email is confirmed, so an address nobody owns can never be proposed or admitted
+   ([auth.md](auth.md#the-waiting-list-needs-a-confirmed-email)).
+2. **Minimum password length: 8** (**Sign In / Providers** > **Email**, or **Password security**).
+   The forms already ask for 8; this makes the server agree.
+3. **Secure password change: on** (**Sign In / Providers** > **Email**). Changing a password then
+   needs a recent sign-in or a recovery link.
+
+Optional, once all four friends have joined: turn **Allow new users to sign up** off
+(**Sign In / Providers** > **User Signups**). Existing users still sign in; nobody else can register.
+Turn it on again only to add someone.
+
+Also check **URL Configuration**: the production origin and `<origin>/reset-password` are in the
+redirect list. These settings are not verified from the repository; confirm them after saving by
+registering a throwaway address and checking that it stays off the waiting list until confirmed.
+
 ## Known limitations
 
 - **Missing assets return the app shell.** With SPA fallback, a request for a file that no longer
@@ -321,8 +351,8 @@ Sources: [Workers Builds limits](https://developers.cloudflare.com/workers/ci-cd
   service worker and update prompt keep an installed app on one version at a time; see
   [pwa.md](pwa.md#deployed-behaviour-missing-assets-and-stale-chunks), which also records how the
   missing-asset behaviour was checked and the consequence for rollbacks.
-- No CSP yet, and the Supabase redirect URLs still have to be added in the Supabase dashboard
-  (they are not part of the repository).
+- The Supabase redirect URLs and Auth settings still have to be set in the Supabase dashboard (they
+  are not part of the repository; see the owner checklist above).
 
 ## Not verified
 

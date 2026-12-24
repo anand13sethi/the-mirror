@@ -32,7 +32,7 @@ Deno.serve(async (request: Request) => {
       { auth: { persistSession: false, autoRefreshToken: false } },
     )
     const result = await cleanupBatch(storeFor(admin), BATCH_SIZE)
-    return json({ removed: result.removed })
+    return json({ removed: result.removed, refused: result.refused })
   } catch (error) {
     // The detail stays in the function logs; the caller gets a fixed message.
     console.error('cleanup-photos failed', error)

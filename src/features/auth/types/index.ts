@@ -12,7 +12,13 @@ export type AuthUser = {
 export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated'
 
 /** What happened, as reported by `AuthService.onChange`. */
-export type AuthChangeEvent = 'INITIAL' | 'SIGNED_IN' | 'SIGNED_OUT' | 'USER_UPDATED'
+export type AuthChangeEvent =
+  | 'INITIAL'
+  | 'SIGNED_IN'
+  | 'SIGNED_OUT'
+  | 'USER_UPDATED'
+  /** The session was just created by a password-reset link. */
+  | 'PASSWORD_RECOVERY'
 
 export type SignInInput = { email: string; password: string }
 export type SignUpInput = { email: string; password: string; displayName: string }

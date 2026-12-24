@@ -11,6 +11,7 @@ import {
   createUser,
   makeAdmin,
   makeMember,
+  photoPath,
   resetData,
   rowsAs,
 } from './harness.mjs'
@@ -278,7 +279,7 @@ describe('new posts', () => {
       alice,
       `insert into public.posts (author_id, kind, showing_off_category, photo_path)
        values ($1, 'showing_off', 'hair', $2) returning id`,
-      [alice, `${alice}/photo.jpg`],
+      [alice, photoPath(alice)],
     )
     expect(await postInboxOf(bob)).toEqual([
       { kind: 'post', subject_id: post.rows[0].id, actor_id: alice, read_at: null },

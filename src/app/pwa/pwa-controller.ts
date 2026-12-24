@@ -60,7 +60,8 @@ export function startPwa({
   let stop = () => {}
 
   const updateSW = register({
-    immediate: true,
+    // Workbox itself waits for the window `load` event unless the page has already loaded.
+    immediate: false,
     onNeedRefresh() {
       if (promptShown) return
       promptShown = true

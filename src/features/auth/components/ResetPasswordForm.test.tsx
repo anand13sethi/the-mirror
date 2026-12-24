@@ -34,6 +34,9 @@ async function setup(service: FakeAuthService) {
   return { user, service }
 }
 
+/** A session that a reset link just created. */
+const recoveryService = () => new FakeAuthService(TEST_USER, true, true)
+
 const newPassword = () => screen.getByLabelText('New password')
 const confirm = () => screen.getByLabelText('Confirm password')
 const submit = () => screen.getByRole('button', { name: /save new password|saving/i })
@@ -67,9 +70,41 @@ describe('ResetPasswordForm with no recovery session', () => {
   })
 })
 
+describe('ResetPasswordForm with a session that did not come from a reset link', () => {
+  it('asks the person to use the Forgot password email, and shows no form', async () => {
+    await setup(new FakeAuthService(TEST_USER))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Use the reset email' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Forgot password' })).toHaveAttribute(
+      'href',
+      '/forgot-password',
+    )
+    expect(screen.queryByLabelText('New password')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /save new password/i })).not.toBeInTheDocument()
+  })
+
+  it('does not trust a marker left for someone else', async () => {
+    window.sessionStorage.setItem('mirror.recovery-user', 'someone-else')
+    await setup(new FakeAuthService(TEST_USER))
+    expect(await screen.findByText('Use the reset email')).toBeInTheDocument()
+    expect(window.sessionStorage.getItem('mirror.recovery-user')).toBeNull()
+  })
+
+  it('keeps the form through a reload of the same tab, and drops it on sign-out', async () => {
+    window.sessionStorage.setItem('mirror.recovery-user', TEST_USER.id)
+    const service = new FakeAuthService(TEST_USER)
+    await setup(service)
+    expect(await screen.findByRole('heading', { name: 'Set a new password' })).toBeInTheDocument()
+    act(() => service.emit('SIGNED_OUT', null))
+    expect(await screen.findByText('Link expired or invalid')).toBeInTheDocument()
+    expect(window.sessionStorage.getItem('mirror.recovery-user')).toBeNull()
+  })
+})
+
 describe('ResetPasswordForm with a recovery session', () => {
   it('shows the new password form with the same password rules as sign-up', async () => {
-    const { user } = await setup(new FakeAuthService(TEST_USER))
+    const { user } = await setup(recoveryService())
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Set a new password' }),
     ).toBeInTheDocument()
@@ -84,7 +119,7 @@ describe('ResetPasswordForm with a recovery session', () => {
   })
 
   it('shows an error and does not update when the confirmation does not match', async () => {
-    const service = new FakeAuthService(TEST_USER)
+    const service = recoveryService()
     const { user } = await setup(service)
     await user.type(await screen.findByLabelText('New password'), VALID_PASSWORD)
     await user.type(confirm(), 'something else entirely')
@@ -96,7 +131,7 @@ describe('ResetPasswordForm with a recovery session', () => {
   })
 
   it('updates the password, shows success, and then navigates to /home', async () => {
-    const service = new FakeAuthService(TEST_USER)
+    const service = recoveryService()
     const { user } = await setup(service)
     await user.type(await screen.findByLabelText('New password'), VALID_PASSWORD)
     await user.type(confirm(), VALID_PASSWORD)
@@ -104,6 +139,7 @@ describe('ResetPasswordForm with a recovery session', () => {
 
     expect(await screen.findByText('Password updated')).toBeInTheDocument()
     expect(service.updatePassword).toHaveBeenCalledExactlyOnceWith({ password: VALID_PASSWORD })
+    expect(window.sessionStorage.getItem('mirror.recovery-user')).toBeNull()
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/home'), {
       timeout: 3000,
     })
@@ -111,7 +147,7 @@ describe('ResetPasswordForm with a recovery session', () => {
   })
 
   it('shows the service error copy, never raw error text', async () => {
-    const service = new FakeAuthService(TEST_USER)
+    const service = recoveryService()
     service.updatePassword.mockRejectedValueOnce(
       new AppError('auth', { message: 'That reset link has expired. Request a new one.' }),
     )
@@ -127,7 +163,7 @@ describe('ResetPasswordForm with a recovery session', () => {
   })
 
   it('shows a generic message for an unexpected failure, without the raw text', async () => {
-    const service = new FakeAuthService(TEST_USER)
+    const service = recoveryService()
     service.updatePassword.mockRejectedValueOnce(new Error('relation "secret_table" leaked'))
     const { user } = await setup(service)
     await user.type(await screen.findByLabelText('New password'), VALID_PASSWORD)

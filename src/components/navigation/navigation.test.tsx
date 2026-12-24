@@ -1,9 +1,28 @@
-import { render, screen, within } from '@testing-library/react'
+import { QueryClient } from '@tanstack/react-query'
+import { render as renderUi, screen, within } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { BottomNav } from '@/components/navigation/BottomNav'
-import { NAV_ITEMS } from '@/components/navigation/nav-items'
+import { ADMIN_NAV_ITEMS, NAV_ITEMS } from '@/components/navigation/nav-items'
 import { Sidebar } from '@/components/navigation/Sidebar'
+import type { Access } from '@/features/access'
+import { ADMIN, fakeAccessService, MEMBER } from '@/test/fake-access-service'
+import { FakeAuthService, TEST_USER } from '@/test/fake-auth-service'
+import { TestProviders } from '@/test/TestProviders'
+
+/** Renders inside the providers the navigation reads the person's role from. */
+function render(ui: ReactElement, access: Access = MEMBER) {
+  return renderUi(
+    <TestProviders
+      service={new FakeAuthService(TEST_USER)}
+      queryClient={new QueryClient()}
+      accessService={fakeAccessService(access)}
+    >
+      {ui}
+    </TestProviders>,
+  )
+}
 
 describe('navigation', () => {
   it('renders every nav item in both Sidebar and BottomNav, from the same list', () => {
@@ -67,5 +86,39 @@ describe('navigation', () => {
       </MemoryRouter>,
     )
     expect(screen.queryByText(/inner circle/i)).not.toBeInTheDocument()
+  })
+
+  it('gives the Ghost Home, Members and Profile only, in both surfaces', async () => {
+    render(
+      <MemoryRouter>
+        <Sidebar />
+        <BottomNav />
+      </MemoryRouter>,
+      ADMIN,
+    )
+    expect(ADMIN_NAV_ITEMS.map(({ label }) => label)).toEqual(['Home', 'Members', 'Profile'])
+    for (const name of ['Primary', 'Primary (mobile)']) {
+      const nav = within(screen.getByRole('navigation', { name }))
+      expect(await nav.findByRole('link', { name: 'Members' })).toHaveAttribute('href', '/ghost')
+      expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+        '/home',
+        '/ghost',
+        '/profile',
+      ])
+      expect(nav.queryByRole('link', { name: /update|progress/i })).not.toBeInTheDocument()
+    }
+  })
+
+  it('marks Members as the current page on the Ghost console', async () => {
+    render(
+      <MemoryRouter initialEntries={['/ghost']}>
+        <BottomNav />
+      </MemoryRouter>,
+      ADMIN,
+    )
+    expect(await screen.findByRole('link', { name: 'Members' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
   })
 })

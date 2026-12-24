@@ -15,6 +15,8 @@ export const accessKeys = {
 // "Check again" press asks the database again.
 const ALLOWED_STALE_TIME_MS = 5 * 60_000
 const WAITING_STALE_TIME_MS = 10_000
+// While the waiting screen is open it asks again about once a minute (not in a hidden tab).
+const WAITING_REFETCH_INTERVAL_MS = 60_000
 
 /** Whether a known answer lets the person into the group's pages. The Ghost may enter too. */
 export function canEnter(access: Access): boolean {
@@ -40,5 +42,27 @@ export function useAccess() {
       query.state.data && canEnter(query.state.data)
         ? ALLOWED_STALE_TIME_MS
         : WAITING_STALE_TIME_MS,
+    refetchInterval: (query) =>
+      query.state.data && !canEnter(query.state.data) ? WAITING_REFETCH_INTERVAL_MS : false,
   })
+}
+
+/**
+ * Whether the group's data may be asked for, and in what role: the one place that answers "can this
+ * person see the group". `allowed` is a convenience that avoids requests the database would refuse;
+ * row level security is the real boundary. `role` is undefined until the database has answered.
+ */
+export function useGroupAccess() {
+  const { status, isConfigured } = useAuth()
+  const access = useAccess()
+  const role = access.data
+  const allowed = isConfigured && status === 'authenticated' && role !== undefined && canEnter(role)
+  return {
+    isConfigured,
+    access,
+    role,
+    allowed,
+    isAdmin: role?.isAdmin === true,
+    isMember: role?.isMember === true,
+  }
 }

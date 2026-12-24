@@ -53,16 +53,25 @@ export async function rowsAs(db, userId, sql, params) {
 
 let counter = 0
 
-/** Creates an auth user (the trigger creates the profile). Returns its id. */
-export async function createUser(db, { name, email, metadata } = {}) {
+/**
+ * Creates an auth user (the trigger creates the profile). Returns its id. The email counts as
+ * confirmed unless `confirmed` is false, which is how most accounts in the tests are meant to look.
+ */
+export async function createUser(db, { name, email, metadata, confirmed = true } = {}) {
   counter += 1
   const address = email ?? `user${counter}@example.com`
   const meta = metadata ?? (name === undefined ? {} : { display_name: name })
   const result = await db.query(
-    'insert into auth.users (email, raw_user_meta_data) values ($1, $2::jsonb) returning id',
-    [address, JSON.stringify(meta)],
+    `insert into auth.users (email, email_confirmed_at, raw_user_meta_data)
+     values ($1, case when $3::boolean then now() end, $2::jsonb) returning id`,
+    [address, JSON.stringify(meta), confirmed],
   )
   return result.rows[0].id
+}
+
+/** A photo path in the shape the database accepts: `<owner id>/<uuid>.<webp|jpg|png>`. */
+export function photoPath(ownerId, extension = 'jpg') {
+  return `${ownerId}/${crypto.randomUUID()}.${extension}`
 }
 
 /** Superuser shortcuts for seeding. */

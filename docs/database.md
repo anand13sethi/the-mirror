@@ -28,7 +28,7 @@ rule stops an account from being both.
 | `proposal_votes`       | one member's vote on one proposal         | Primary key `(proposal_id, voter_id)`, `vote` (true = yes), `updated_at`. Written only through `vote_on_proposal`. Secret: no client can read it.                                                                                                                                                                                                                         |
 | `posts`                | a feed item                               | `kind` is `update`, `showing_off` or `checkin`. Category, photo and text rules are table constraints. Never edited.                                                                                                                                                                                                                                                       |
 | `daily_checkins`       | one person's check-in for one IST day     | `sleep_hours`, `workout`, `steps_k` (steps in thousands), all nullable. Unique per person per day. A trigger posts it to the feed as a `checkin` post, whose body (what was logged, and the wins and losses) is written from the check-in ([D-42](decisions.md#d-42-the-check-in-post-says-what-was-logged-with-a-wins-and-losses-line)).                                 |
-| `body_checkins`        | a join baseline or a weekly body check-in | `weight_kg`, `waist_cm`, `body_fat_pct`, all nullable ("not logged"). `week_start` is the Monday of the IST week. One join entry per person, one per week.                                                                                                                                                                                                                |
+| `body_checkins`        | a join baseline or a weekly body check-in | `weight_kg`, `waist_cm`, `body_fat_pct`, all nullable ("not logged"). `week_start` is the Monday of the IST week. One join entry per person, one per week. **Private to its owner** ([D-44](decisions.md#d-44-body-metrics-are-readable-by-their-owner-only)).                                                                                                            |
 | `reactions`            | one emoji on one post by one person       | Primary key `(post_id, user_id, emoji)`. The emoji is one of six, below.                                                                                                                                                                                                                                                                                                  |
 | `comments`             | a comment on a post                       | 1 to 500 characters.                                                                                                                                                                                                                                                                                                                                                      |
 
@@ -45,8 +45,9 @@ Rules the database enforces, so the app cannot get them wrong:
   anyone. Body check-ins are the same for the current IST week. Blank fields are stored as `null`.
   What a blank counts as is a scoring question for a later migration; the tables only store it.
 - **A `checkin` post is created by a trigger**, never by a client.
-- **Photos belong to their author's folder.** A post's `photo_path` must start with
-  `<author id>/`, and the storage policies only let a member upload under their own id.
+- **Photos have one exact path.** A post's `photo_path` is `<author id>/<uuid>.<webp|jpg|png>` (lower-case
+  uuid, no folders, no `..`), checked by `is_photo_path()` in the posts constraint and the storage upload
+  policy ([D-48](decisions.md#d-48-one-strict-photo-path-everywhere)).
 - **An admin cannot be a member**, in either direction (two triggers).
 - **Posts, check-ins, comments and reactions have no update path.** Fix a mistake by deleting (where a
   delete is allowed) and posting again. A member cannot delete their own `checkin` post, because it
@@ -70,10 +71,11 @@ each one below is granted on purpose. "Member" means a row in `memberships`; "Ad
 | `proposal_votes`       | nothing          | nothing                                  | nothing: individual votes are secret; only counts and own vote, via `membership_proposal_list()`    | nothing: only counts, via `membership_proposal_list()`                                                                  |
 | `posts`                | nothing          | nothing                                  | read; insert own `update` / `showing_off`; delete own, except `checkin` posts                       | read; delete any (including `checkin` posts)                                                                            |
 | `daily_checkins`       | nothing          | nothing                                  | read; insert own, today only                                                                        | read                                                                                                                    |
-| `body_checkins`        | nothing          | nothing                                  | read; insert own, this week only                                                                    | read                                                                                                                    |
+| `body_checkins`        | nothing          | nothing                                  | read and insert own only, this week only                                                            | nothing (not even the Ghost reads body metrics)                                                                         |
 | `reactions`            | nothing          | nothing                                  | read; insert and delete own                                                                         | read                                                                                                                    |
 | `comments`             | nothing          | nothing                                  | read; insert own; delete own                                                                        | read; delete any                                                                                                        |
-| `post-photos`          | nothing          | nothing                                  | read all; upload under own folder; delete own                                                       | read all; delete any                                                                                                    |
+| `post-photos`          | nothing          | nothing                                  | read all; upload `<own id>/<uuid>.<ext>`; delete own                                                | read all; delete any                                                                                                    |
+| `admin_actions`        | nothing          | nothing                                  | nothing                                                                                             | read (written only by the admin functions)                                                                              |
 | Functions              | `keep_alive()`   | `is_member()`, `is_admin()`, the helpers | the same, plus `waiting_accounts`, `membership_proposal_list`, `propose_member`, `vote_on_proposal` | the same, except `propose_member` and `vote_on_proposal` (they raise), plus `admin_admit_member`, `admin_remove_member` |
 
 Details worth knowing:
@@ -102,10 +104,16 @@ Details worth knowing:
 | `is_member()`, `is_admin()`                    | signed in             | Whether the caller is a member or an admin. `security definer`, empty `search_path`.                                                                    |
 | `admin_admit_member(target uuid)`              | signed in, admin only | Adds `target` to `memberships` (harmless if they are already in). Raises for non-admins.                                                                |
 | `admin_remove_member(target uuid)`             | signed in, admin only | Removes `target` from `memberships`.                                                                                                                    |
-| `waiting_accounts()`                           | member or admin       | Waiting accounts (no membership, not an admin): `id`, `display_name`, `created_at`, `has_pending_proposal`. No emails.                                  |
+| `waiting_account_ids()`                        | no client             | **The one waiting-list rule:** accounts with a confirmed email, no membership and no admin row. Returns ids only. Every function below calls it.        |
+| `waiting_accounts()`                           | member or admin       | The waiting accounts by name: `id`, `display_name`, `created_at`, `has_pending_proposal`. Unconfirmed emails never appear. No emails.                   |
+| `ghost_member_overview()`                      | admin only            | Per member: last post, last check-in day, check-ins in the last 14 days, notifications on, phone push set up (booleans only). No body data.             |
+| `ghost_missed_report_weeks()`                  | admin only            | Mondays of finished weeks (up to 12 back, from the first check-in) that have no weekly report.                                                          |
+| `admin_publish_missed_report(week)`            | admin only            | Publishes one finished week through `publish_weekly_report` (idempotent) and logs it. Returns whether it was newly stored.                              |
+| `is_photo_path(path, owner)`                   | signed in             | Whether `path` is exactly `<owner>/<uuid>.<webp\|jpg\|png>`.                                                                                            |
+| `log_admin_action(action, target)`             | no client             | Writes one `admin_actions` line for the caller. Called by the admin functions only.                                                                     |
 | `propose_member(candidate uuid)`               | member only           | Opens a proposal for a waiting account and returns its id. Raises for the Ghost, for a member or admin as candidate, and for a second pending proposal. |
 | `vote_on_proposal(proposal uuid, yes boolean)` | member only           | Records or changes the caller's vote on a pending proposal, then decides it (rule below). Returns the status. Raises once the proposal is decided.      |
-| `membership_proposal_list()`                   | member or admin       | Pending proposals, then the last 10 decided: candidate and proposer names, status, yes and no counts, the caller's own vote. No emails.                 |
+| `membership_proposal_list()`                   | member or admin       | Pending proposals, then the last 10 decided: candidate and proposer names, status, yes and no counts, `yes_needed`, the caller's own vote. No emails.   |
 | `keep_alive()`                                 | everyone, no session  | Returns the current time. For the keep-alive workflow; exposes no data.                                                                                 |
 
 The other functions (`handle_new_user`, `prevent_admin_member`, `create_checkin_post`, `close_proposals_on_admission`) are trigger
@@ -146,7 +154,8 @@ A **private** bucket with a 5 MB file limit and the types `image/jpeg`, `image/p
 The app uploads a smaller copy: the browser resizes it to at most 1600 px on the longest side and
 re-encodes it as WebP (or JPEG), so the stored file is usually well under 5 MB. A picked photo of up to
 25 MB is accepted; if the shrunk copy is still over 5 MB, the upload is refused with a safe message.
-Objects are named `<user id>/<file name>`. Members read every object in it and upload under their own
+Objects are named `<user id>/<uuid>.<webp|jpg|png>` and nothing else (the upload policy refuses any
+other shape; see [D-48](decisions.md#d-48-one-strict-photo-path-everywhere)). Members read every object in it and upload under their own
 folder; the owner of a folder deletes their own objects and an admin deletes any. There is no update
 policy, so a photo cannot be replaced in place (upload a new one). The size and type limits are
 enforced by the Storage service, not by Postgres, so the tests below do not cover them. Photos are
@@ -299,7 +308,7 @@ category, photo and length constraints; no edits to posts, check-ins, comments o
 by author and admin only (a check-in post only by the admin); reactions and comments ownership and limits; admitting and removing members
 (admin only, idempotent, admin never a member); `anon` getting nothing but `keep_alive`; storage path,
 read and delete rules; RLS enabled on every public table; no email column in `public`; deny-by-default
-privileges for new tables; cascades from `auth.users`. Membership votes (`supabase/tests/membership.test.mjs`): who can read and call what, no direct writes, proposing rules, the decision rule with one, two and three members, changing a vote while pending, nothing after the decision, the Ghost unable to propose or vote, admitting closing a pending proposal, no emails in any result. Several tests were checked by deliberately
+privileges for new tables; cascades from `auth.users`. Membership votes (`supabase/tests/membership.test.mjs`): who can read and call what, no direct writes, proposing rules, the decision rule with one, two and three members, changing a vote while pending, nothing after the decision, the Ghost unable to propose or vote, admitting closing a pending proposal, no emails in any result. Access and security (`supabase/tests/access-security.test.mjs`, `ghost-dashboard.test.mjs`, `photo-path-guard.test.mjs`, and the body check-in cases in `rls.test.mjs`): body metrics readable by their owner only (not another member, not the Ghost, not someone who left); the waiting list, proposing and admitting all refusing an unconfirmed email, with no email in any result; the votes a proposal needs matching what admits the person; the exact photo path in the function, the posts constraint (which is `NOT VALID`) and the storage policy; the Ghost overview, the missed-report wrapper (finished weeks only, idempotent, admin only) and the admin log (what is recorded, what is not, who reads it, nobody writes it); the cleanup function refusing any queued path that is not a photo path. Several tests were checked by deliberately
 breaking the migration and seeing them fail.
 
 ### Not covered by the tests
@@ -331,6 +340,44 @@ functions to `PUBLIC` by default, and that is not controlled by the schema's def
 without the revoke a visitor could call the function. The test "holds execute on no function in
 public except keep_alive" fails if one is missed (it asks whether `anon` can execute each function,
 which includes `PUBLIC`).
+
+## Access and security migrations
+
+Five migrations from the "Access, Ghost and security" change, timestamps `20261226010000` to
+`20261226010400`. Nothing in them is applied to the hosted project until the owner runs them.
+
+| File                                    | Does                                                                                                                                                                                                                                           |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `20261226010000_body_checkins_own_only` | Replaces the `body_checkins` read policy with own rows only ([D-44](decisions.md#d-44-body-metrics-are-readable-by-their-owner-only)). Nothing else read other people's body rows.                                                             |
+| `20261226010100_confirmed_waiting_list` | `waiting_account_ids()` and the three functions that use it. Closes open proposals for accounts that are not waiting by this rule ([D-45](decisions.md#d-45-only-confirmed-emails-can-wait-or-be-admitted)).                                   |
+| `20261226010200_ghost_dashboard`        | `admin_actions`, `ghost_member_overview()`, `ghost_missed_report_weeks()`, `admin_publish_missed_report()` and the logging in the admin functions and a post-delete trigger ([D-46](decisions.md#d-46-the-ghost-dashboard-and-the-admin-log)). |
+| `20261226010300_strict_photo_path`      | `is_photo_path()`, the `NOT VALID` posts constraint and the storage upload policy ([D-48](decisions.md#d-48-one-strict-photo-path-everywhere)).                                                                                                |
+| `20261226010400_proposal_votes_needed`  | Adds `yes_needed` to `membership_proposal_list()` so the screen can say "3 needed" from the database rule ([D-47](decisions.md#d-47-confirm-before-propose-and-admit-and-show-the-votes-needed)).                                              |
+
+**The waiting-list rule lives in one place.** `public.waiting_account_ids()` returns the ids of accounts
+with `auth.users.email_confirmed_at is not null`, a profile, no membership and no admin row. It
+is `security definer`, returns ids only (never the email) and no client may call it. `waiting_accounts()`,
+`propose_member()` and `admin_admit_member()` all read it, and any other function that counts or lists
+waiting people must too, so the rules cannot drift apart. Accounts that existed before the migration
+and never confirmed (possible only if confirmation was off) drop off the list until they confirm.
+
+**The posts photo-path constraint is `NOT VALID`.** It is enforced for every new post but not checked
+against rows that already exist, because a hand-written early row might not match. Once the owner
+has confirmed there are none (`select id from public.posts where photo_path is not null and not
+public.is_photo_path(photo_path, author_id);` returns nothing), `alter table public.posts validate
+constraint posts_photo_path_check;` makes it complete. It is optional.
+
+**Admin log.** `admin_actions(actor_id, action, target, created_at)` records `admit`, `remove`,
+`delete_post` and `publish_report`. `target` is a display-name snapshot (or `post by <name>`, or
+`week of <date>`), so a line stays readable after the member or post is gone. Only the Ghost can read
+it; no client can write it. A deleted Ghost account leaves its lines with no actor. The one-year
+purge does not touch it (the log stays small: one line per admin action).
+
+**Ghost dashboard.** `ghost_member_overview()` is counts, dates and two booleans per member. The
+"notifications on" flag is `activity or nudges` from `notification_preferences` (a member with no row
+counts as on), and "phone push" is whether a `push_subscriptions` row exists; endpoints are never
+returned. A late report published by `admin_publish_missed_report()` is computed from today's members
+and notifies them like any other report.
 
 ## Membership by proposal and vote
 
@@ -384,7 +431,7 @@ posts are handled in two steps.
    purge removes it, or its author's account is deleted (the posts cascade). Nobody can read or write
    the table through the API; only the service role can.
 2. **Remove (Edge Function).** `supabase/functions/cleanup-photos` runs once a day. It removes the
-   queued files from the `post-photos` bucket, then forgets their queue rows. It works in batches of 500, removed in groups of 100, oldest first. A file that cannot be removed stays queued and is tried again the next day. A missing file is
+   queued files from the `post-photos` bucket, then forgets their queue rows. A queued path that is not `<uuid>/<uuid>.<webp|jpg|png>` (or contains `..`) is never sent to Storage: it is forgotten at once and counted as `refused` in the answer, never logged. It works in batches of 500, removed in groups of 100, oldest first. A file that cannot be removed stays queued and is tried again the next day. A missing file is
    not an error.
 
 **Schedule:** `.github/workflows/photo-cleanup.yml` calls the function every day at 03:47 UTC (09:17

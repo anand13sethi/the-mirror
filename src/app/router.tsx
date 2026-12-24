@@ -96,8 +96,9 @@ export const routes: RouteObject[] = [
                         ...title('Profile'),
                       },
                       {
-                        // For the Ghost only, and in no navigation. No title on purpose: the
-                        // breadcrumb would otherwise name the page to people who may not see it.
+                        // For the Ghost only; its navigation lists it as "Members". No title on
+                        // purpose: the tab title would otherwise name the page to people who may
+                        // not see it.
                         Component: RequireAdmin,
                         children: [{ path: '/ghost', lazy: () => import('@/routes/ghost') }],
                       },

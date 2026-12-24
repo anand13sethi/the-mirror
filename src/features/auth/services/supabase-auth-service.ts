@@ -10,7 +10,7 @@ import {
 } from './auth-errors'
 import { toAppError, type AppError } from '@/lib/errors'
 
-/** Maps a Supabase user to ours. The display name falls back to the email's local part. */
+/** Maps a Supabase user to ours. The display name falls back to "Member": an email never shows. */
 export function toAuthUser(user: User | null | undefined): AuthUser | null {
   if (!user) return null
   const email = user.email ?? ''
@@ -20,7 +20,7 @@ export function toAuthUser(user: User | null | undefined): AuthUser | null {
       ? (metadata as Record<string, unknown>).display_name
       : undefined
   const fromMetadata = typeof raw === 'string' ? raw.trim() : ''
-  const displayName = fromMetadata || email.split('@')[0] || 'Member'
+  const displayName = fromMetadata || 'Member'
   return { id: user.id, email, displayName }
 }
 
@@ -136,8 +136,11 @@ export const supabaseAuthService: AuthService = {
         case 'USER_UPDATED':
           callback('USER_UPDATED', toAuthUser(session?.user))
           break
+        case 'PASSWORD_RECOVERY':
+          callback('PASSWORD_RECOVERY', toAuthUser(session?.user))
+          break
         default:
-          // TOKEN_REFRESHED (same user), PASSWORD_RECOVERY and MFA events change nothing here.
+          // TOKEN_REFRESHED (same user) and MFA events change nothing here.
           break
       }
     })

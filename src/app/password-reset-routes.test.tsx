@@ -10,11 +10,14 @@ import { TestProviders } from '@/test/TestProviders'
 
 // The real route tree, rendered at a password-reset URL. Kept in its own file so the shared
 // router tests stay as they were.
-type RenderOptions = { user?: AuthUser | null; isConfigured?: boolean }
+type RenderOptions = { user?: AuthUser | null; isConfigured?: boolean; recovery?: boolean }
 
-function renderAt(path: string, { user, isConfigured = true }: RenderOptions = {}) {
+function renderAt(
+  path: string,
+  { user, isConfigured = true, recovery = false }: RenderOptions = {},
+) {
   // Signed in as the test user unless a test passes null for a signed-out visitor.
-  const service = new FakeAuthService(user === undefined ? TEST_USER : user)
+  const service = new FakeAuthService(user === undefined ? TEST_USER : user, true, recovery)
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   render(
     <TestProviders service={service} queryClient={new QueryClient()} isConfigured={isConfigured}>
@@ -28,12 +31,20 @@ describe('password reset routes', () => {
   it('/reset-password with a recovery session shows the form and does not bounce to /home', async () => {
     // The code exchange leaves the person signed in. PublicOnly would redirect them to /home
     // here, so this checks the reset route sits outside it.
-    const { router } = renderAt('/reset-password', { user: TEST_USER })
+    const { router } = renderAt('/reset-password', { user: TEST_USER, recovery: true })
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Set a new password' }),
     ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/reset-password')
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+  })
+
+  it('/reset-password for someone simply signed in points them to the Forgot password email', async () => {
+    renderAt('/reset-password', { user: TEST_USER })
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Use the reset email' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByLabelText('New password')).not.toBeInTheDocument()
   })
 
   it('/reset-password with no session says the link is invalid', async () => {

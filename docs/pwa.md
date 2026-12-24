@@ -26,6 +26,14 @@ The service worker is **production only**. `registerPwa()` does nothing unless
 registers a worker and there is no manifest link in dev. Use `npm run preview` or
 `npm run preview:cf` to test it.
 
+**When it registers.** After the window `load` event (at once if the page has already loaded):
+`registerPwa()` waits for `load` before it even imports `virtual:pwa-register`, and the controller
+passes `immediate: false`, which makes Workbox wait for `load` too. The worker's install, and with
+it the whole offline precache download, therefore starts once the first screen is up and never
+competes with the page's own scripts, fonts and first Supabase requests. The update toast is
+unaffected: it only needs the worker to exist, and the hourly and on-focus update checks start from
+`onRegisteredSW`, which now runs a little later.
+
 ## What is precached
 
 Everything the shell needs, listed at build time (27 entries, about 960 KiB):

@@ -23,7 +23,19 @@ export type CleanupStore = {
   forgetQueued(paths: string[]): Promise<void>
 }
 
-export type CleanupResult = { removed: number }
+export type CleanupResult = { removed: number; refused: number }
+
+/**
+ * The only path shape the app ever uploads: `<owner uuid>/<uuid>.<webp|jpg|png>`. Mirrors
+ * public.is_photo_path in the database, for any owner, and keeps `..`, folders and other buckets'
+ * layouts out of a Storage call made with the service role.
+ */
+const PHOTO_PATH =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(webp|jpg|png)$/
+
+export function isValidPhotoPath(path: unknown): path is string {
+  return typeof path === 'string' && !path.includes('..') && PHOTO_PATH.test(path)
+}
 
 /**
  * Removes one batch of queued photos, a group of CHUNK_SIZE at a time. The record of a path is
@@ -31,13 +43,19 @@ export type CleanupResult = { removed: number }
  * day, and the groups before it stay done. An empty queue is a success.
  *
  * `removed` counts the paths handled, not the files deleted: Storage does not report a file that was
- * already gone, and that is not an error.
+ * already gone, and that is not an error. A queued path that is not a valid photo path is never sent to
+ * Storage: it is forgotten at once (retrying could never help) and counted in `refused`, not logged.
  */
 export async function cleanupBatch(
   store: CleanupStore,
   limit = BATCH_SIZE,
 ): Promise<CleanupResult> {
-  const paths = await store.queuedPaths(limit)
+  const queued = await store.queuedPaths(limit)
+  const paths = queued.filter(isValidPhotoPath)
+  const refusedPaths = queued.filter((path) => !isValidPhotoPath(path))
+  for (let start = 0; start < refusedPaths.length; start += CHUNK_SIZE) {
+    await store.forgetQueued(refusedPaths.slice(start, start + CHUNK_SIZE))
+  }
   let removed = 0
   for (let start = 0; start < paths.length; start += CHUNK_SIZE) {
     const group = paths.slice(start, start + CHUNK_SIZE)
@@ -45,7 +63,7 @@ export async function cleanupBatch(
     await store.forgetQueued(group)
     removed += group.length
   }
-  return { removed }
+  return { removed, refused: refusedPaths.length }
 }
 
 export { secretMatches } from '../_shared/secret.ts'
