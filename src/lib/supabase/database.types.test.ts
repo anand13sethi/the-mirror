@@ -37,12 +37,14 @@ describe('database types', () => {
       id: string
     }>()
     expectTypeOf<TablesInsert<'daily_checkins'>['user_id']>().toEqualTypeOf<string>()
-    expectTypeOf<Enums<'post_kind'>>().toEqualTypeOf<'update' | 'showing_off' | 'checkin'>()
+    expectTypeOf<Enums<'post_kind'>>().toEqualTypeOf<
+      'update' | 'showing_off' | 'checkin' | 'poll' | 'recap'
+    >()
   })
 
   it('exposes the enum values at runtime', () => {
     expectTypeOf(Constants.public.Enums.post_kind).toEqualTypeOf<
-      readonly ['update', 'showing_off', 'checkin']
+      readonly ['update', 'showing_off', 'checkin', 'poll', 'recap']
     >()
   })
 })

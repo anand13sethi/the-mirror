@@ -72,6 +72,7 @@ export type Database = {
           body: string
           created_at: string
           id: string
+          mention_ids: string[]
           post_id: string
         }
         ComputedFields: never
@@ -80,6 +81,7 @@ export type Database = {
           body: string
           created_at?: string
           id?: string
+          mention_ids?: string[]
           post_id: string
         }
         Update: {
@@ -87,6 +89,7 @@ export type Database = {
           body?: string
           created_at?: string
           id?: string
+          mention_ids?: string[]
           post_id?: string
         }
         Relationships: [
@@ -317,6 +320,73 @@ export type Database = {
         }
         Relationships: []
       }
+      poll_options: {
+        Row: {
+          id: string
+          label: string
+          post_id: string
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          label: string
+          post_id: string
+          sort_order: number
+        }
+        Update: {
+          id?: string
+          label?: string
+          post_id?: string
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'poll_options_post_id_fkey'
+            columns: ['post_id']
+            isOneToOne: false
+            referencedRelation: 'posts'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      poll_votes: {
+        Row: {
+          created_at: string
+          option_id: string
+          post_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          option_id: string
+          post_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          option_id?: string
+          post_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'poll_votes_option_fkey'
+            columns: ['option_id', 'post_id']
+            isOneToOne: false
+            referencedRelation: 'poll_options'
+            referencedColumns: ['id', 'post_id']
+          },
+          {
+            foreignKeyName: 'poll_votes_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       post_ratings: {
         Row: {
           created_at: string
@@ -365,36 +435,45 @@ export type Database = {
       }
       posts: {
         Row: {
-          author_id: string
+          author_id: string | null
           body: string
           checkin_id: string | null
           created_at: string
+          edited_at: string | null
           id: string
           kind: Database['public']['Enums']['post_kind']
           photo_path: string | null
+          recap_awards: Json | null
+          recap_week: string | null
           showing_off_category: Database['public']['Enums']['showing_off_category'] | null
           update_category: Database['public']['Enums']['update_category'] | null
         }
         ComputedFields: never
         Insert: {
-          author_id: string
+          author_id?: string | null
           body?: string
           checkin_id?: string | null
           created_at?: string
+          edited_at?: string | null
           id?: string
           kind: Database['public']['Enums']['post_kind']
           photo_path?: string | null
+          recap_awards?: Json | null
+          recap_week?: string | null
           showing_off_category?: Database['public']['Enums']['showing_off_category'] | null
           update_category?: Database['public']['Enums']['update_category'] | null
         }
         Update: {
-          author_id?: string
+          author_id?: string | null
           body?: string
           checkin_id?: string | null
           created_at?: string
+          edited_at?: string | null
           id?: string
           kind?: Database['public']['Enums']['post_kind']
           photo_path?: string | null
+          recap_awards?: Json | null
+          recap_week?: string | null
           showing_off_category?: Database['public']['Enums']['showing_off_category'] | null
           update_category?: Database['public']['Enums']['update_category'] | null
         }
@@ -571,6 +650,7 @@ export type Database = {
       admin_admit_member: { Args: { target: string }; Returns: undefined }
       admin_remove_member: { Args: { target: string }; Returns: undefined }
       clean_text: { Args: { t: string }; Returns: string }
+      create_poll: { Args: { p_options: string[]; p_question: string }; Returns: string }
       current_report_week: { Args: Record<PropertyKey, never>; Returns: string }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_member: { Args: Record<PropertyKey, never>; Returns: boolean }
@@ -660,6 +740,7 @@ export type Database = {
         Returns: number
       }
       streak_for: { Args: { p_user: string; p_week: string }; Returns: number }
+      vote_in_poll: { Args: { p_option: string }; Returns: undefined }
       vote_on_proposal: {
         Args: { proposal: string; yes: boolean }
         Returns: string
@@ -678,6 +759,7 @@ export type Database = {
         Returns: boolean
       }
       week_start: { Args: { d: string }; Returns: string }
+      weekly_awards: { Args: { p_payload: Json; p_week: string }; Returns: Json }
       weekly_body_for: {
         Args: { p_week: string }
         Returns: {
@@ -730,7 +812,7 @@ export type Database = {
       }
     }
     Enums: {
-      post_kind: 'update' | 'showing_off' | 'checkin'
+      post_kind: 'update' | 'showing_off' | 'checkin' | 'poll' | 'recap'
       showing_off_category: 'face_skin' | 'hair' | 'lifestyle_presentation' | 'outfit' | 'grooming'
       update_category: 'general' | 'workout' | 'walking' | 'meal' | 'personal_best'
     }
@@ -854,7 +936,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      post_kind: ['update', 'showing_off', 'checkin'],
+      post_kind: ['update', 'showing_off', 'checkin', 'poll', 'recap'],
       showing_off_category: ['face_skin', 'hair', 'lifestyle_presentation', 'outfit', 'grooming'],
       update_category: ['general', 'workout', 'walking', 'meal', 'personal_best'],
     },
