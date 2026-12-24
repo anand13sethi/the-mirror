@@ -72,6 +72,7 @@ export type Database = {
           body: string
           created_at: string
           id: string
+          mention_ids: string[]
           post_id: string
         }
         ComputedFields: never
@@ -80,6 +81,7 @@ export type Database = {
           body: string
           created_at?: string
           id?: string
+          mention_ids?: string[]
           post_id: string
         }
         Update: {
@@ -87,6 +89,7 @@ export type Database = {
           body?: string
           created_at?: string
           id?: string
+          mention_ids?: string[]
           post_id?: string
         }
         Relationships: [
@@ -363,6 +366,43 @@ export type Database = {
           },
         ]
       }
+      pokes: {
+        Row: {
+          created_at: string
+          day: string
+          poker_id: string
+          target_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          day?: string
+          poker_id: string
+          target_id: string
+        }
+        Update: {
+          created_at?: string
+          day?: string
+          poker_id?: string
+          target_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'pokes_poker_id_fkey'
+            columns: ['poker_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'pokes_target_id_fkey'
+            columns: ['target_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       posts: {
         Row: {
           author_id: string
@@ -607,12 +647,31 @@ export type Database = {
           subject_id: string
         }[]
       }
+      notify_comment_event: {
+        Args: {
+          p_actor: string
+          p_kind: string
+          p_post: string
+          p_recipient: string
+        }
+        Returns: undefined
+      }
       pending_ratings: {
         Args: { p_limit?: number }
         Returns: {
           author_name: string
           created_at: string
           post_id: string
+        }[]
+      }
+      poke: { Args: { target: string }; Returns: undefined }
+      poke_targets: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          checked_in_today: boolean
+          display_name: string
+          id: string
+          poked_today: boolean
         }[]
       }
       post_ratings_for: {
@@ -655,6 +714,8 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      send_comeback_nudges: { Args: { p_today?: string }; Returns: number }
+      send_streak_risk_nudges: { Args: { p_today?: string }; Returns: number }
       send_weigh_in_reminders: {
         Args: Record<PropertyKey, never>
         Returns: number
