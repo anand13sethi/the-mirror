@@ -280,6 +280,22 @@ describe('missed weekly reports', () => {
     expect(listed).not.toContain(week)
   })
 
+  it('gives a late report for the week that just ended a recap post, and an older one none', async () => {
+    await checkin(alice, 30)
+    const recaps = async () =>
+      (await db.query(`select recap_week::text as week from public.posts where kind = 'recap'`))
+        .rows
+    const lastWeek = await monday(1)
+    await rowsAs(db, ghost, 'select public.admin_publish_missed_report($1::date)', [lastWeek])
+    expect(await recaps()).toEqual([{ week: lastWeek }])
+    const older = await monday(3)
+    await rowsAs(db, ghost, 'select public.admin_publish_missed_report($1::date)', [older])
+    expect(
+      (await db.query('select 1 from public.weekly_reports where week_start = $1', [older])).rows,
+    ).toHaveLength(1)
+    expect(await recaps()).toEqual([{ week: lastWeek }])
+  })
+
   it('refuses the current week, a future week, a day that is not a Monday and a missing week', async () => {
     const publish = (week) =>
       asUser(db, ghost, 'select public.admin_publish_missed_report($1::date)', [week])
