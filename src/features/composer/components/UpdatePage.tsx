@@ -12,10 +12,11 @@ import { parseMode, type UpdateMode } from '../modes'
 import { Composer } from './Composer'
 import { MetricsMode } from './MetricsMode'
 import { ModeTabs } from './ModeTabs'
+import { PollComposer } from './PollComposer'
 
 /**
  * The body of /update: the mode switch and what each mode shows. The mode is in the URL
- * (`?mode=update|showing-off|metrics`), so Progress can link straight to Metrics, and switching
+ * (`?mode=update|showing-off|poll|metrics`), so Progress can link straight to Metrics, and switching
  * replaces the history entry instead of adding one per tap.
  */
 export function UpdatePage() {
@@ -89,6 +90,8 @@ export function UpdatePage() {
       <div role="tabpanel" id={panelId} aria-labelledby={`${ids}-tab-${mode}`}>
         {mode === 'metrics' ? (
           <MetricsMode />
+        ) : mode === 'poll' ? (
+          <PollComposer />
         ) : (
           <Composer kind={mode === 'showing-off' ? 'showing_off' : 'update'} />
         )}

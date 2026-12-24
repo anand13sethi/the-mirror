@@ -22,6 +22,9 @@ function choosePhoto(file: File) {
 const form = () => screen.getByRole('form', { name: /^Share/ })
 const body = () => screen.findByLabelText('What happened?')
 const share = () => screen.getByRole('button', { name: 'Share update' })
+/** Taps one of the update category chips. */
+const chooseCategory = async (label: string) =>
+  userEvent.click(await screen.findByRole('radio', { name: label }))
 
 describe('Composer: Update mode', () => {
   let urls: ReturnType<typeof stubObjectUrls>
@@ -34,7 +37,7 @@ describe('Composer: Update mode', () => {
   it('has the fields in order: what happened, category, optional photo, audience, share', async () => {
     renderUpdatePage()
     const text = await body()
-    const category = screen.getByLabelText('Category')
+    const category = screen.getByRole('radiogroup', { name: 'Category' })
     const photo = screen.getByLabelText('Photo (optional)')
     const audience = within(form()).getByText('Visible to the circle', { exact: false })
     const button = share()
@@ -61,28 +64,65 @@ describe('Composer: Update mode', () => {
     await body()
     expect(within(form()).getByText('Visible to the circle', { exact: false })).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: /audience/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /audience/i })).not.toBeInTheDocument()
   })
 
-  it('lists only the update categories, and no group challenge', async () => {
+  it('shows the five categories as one-tap chips, General update chosen, and no group challenge', async () => {
     renderUpdatePage()
-    const options = within(await screen.findByLabelText('Category'))
-      .getAllByRole('option')
-      .map((option) => option.textContent)
-    expect(options).toEqual([
-      'Choose a category',
-      'General update',
-      'Workout',
-      'Walking / steps',
-      'Meal / nutrition',
-      'Personal best',
-    ])
+    const group = await screen.findByRole('radiogroup', { name: 'Category' })
+    expect(
+      within(group)
+        .getAllByRole('radio')
+        .map((chip) => chip.closest('label')?.textContent),
+    ).toEqual(['General update', 'Workout', 'Walking / steps', 'Meal / nutrition', 'Personal best'])
+    expect(screen.getByRole('radio', { name: 'General update' })).toBeChecked()
+    expect(screen.queryByRole('combobox', { name: 'Category' })).not.toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(/challenge/i)
+  })
+
+  it('says what Workout does, under the chips, once it is chosen', async () => {
+    renderUpdatePage()
+    await screen.findByRole('radiogroup', { name: 'Category' })
+    expect(screen.queryByText("Marks today's check-in as a workout day.")).not.toBeInTheDocument()
+    await chooseCategory('Workout')
+    const hint = screen.getByText("Marks today's check-in as a workout day.")
+    expect(screen.getByRole('radio', { name: 'Workout' })).toHaveAccessibleDescription(
+      "Marks today's check-in as a workout day.",
+    )
+    expect(hint).toBeInTheDocument()
+    await chooseCategory('Meal / nutrition')
+    expect(screen.queryByText("Marks today's check-in as a workout day.")).not.toBeInTheDocument()
+  })
+
+  it('posts a quick update as General update without a category tap', async () => {
+    const { service } = renderUpdatePage()
+    await userEvent.type(await body(), 'Quick one')
+    await userEvent.click(share())
+    await waitFor(() =>
+      expect(service.createPost).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: 'update', updateCategory: 'general', body: 'Quick one' }),
+      ),
+    )
+  })
+
+  it('pauses the post button while offline, and says why', async () => {
+    const online = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      const { service } = renderUpdatePage()
+      await userEvent.type(await body(), 'Hello')
+      expect(share()).toBeDisabled()
+      expect(
+        screen.getByText("You're offline, so posting is paused until you're back."),
+      ).toBeInTheDocument()
+      expect(service.createPost).not.toHaveBeenCalled()
+    } finally {
+      online.mockRestore()
+    }
   })
 
   it('posts text only: a photo is not needed', async () => {
     const { service } = renderUpdatePage()
-    await userEvent.selectOptions(await screen.findByLabelText('Category'), 'workout')
+    await chooseCategory('Workout')
     await userEvent.type(await body(), 'Ran 5 km')
     await userEvent.click(share())
     await waitFor(() =>
@@ -98,7 +138,7 @@ describe('Composer: Update mode', () => {
 
   it('also allows a photo with no text', async () => {
     const { service } = renderUpdatePage()
-    await userEvent.selectOptions(await screen.findByLabelText('Category'), 'meal')
+    await chooseCategory('Meal / nutrition')
     choosePhoto(jpeg())
     await userEvent.click(share())
     await waitFor(() => expect(service.createPost).toHaveBeenCalledTimes(1))
@@ -107,17 +147,9 @@ describe('Composer: Update mode', () => {
 
   it('asks for text or a photo before an Update can be shared', async () => {
     const { service } = renderUpdatePage()
-    await userEvent.selectOptions(await screen.findByLabelText('Category'), 'workout')
+    await chooseCategory('Workout')
     await userEvent.click(share())
     expect(await screen.findByText('Add some text or a photo.')).toBeInTheDocument()
-    expect(service.createPost).not.toHaveBeenCalled()
-  })
-
-  it('asks for a category before sharing', async () => {
-    const { service } = renderUpdatePage()
-    await userEvent.type(await body(), 'Walked')
-    await userEvent.click(share())
-    expect(await screen.findByText('Choose a category.')).toBeInTheDocument()
     expect(service.createPost).not.toHaveBeenCalled()
   })
 
@@ -130,7 +162,7 @@ describe('Composer: Update mode', () => {
     // A rejected photo is reported, never previewed.
     expect(urls.create).not.toHaveBeenCalled()
     await userEvent.type(screen.getByLabelText('What happened?'), 'Walked')
-    await userEvent.selectOptions(screen.getByLabelText('Category'), 'walking')
+    await chooseCategory('Walking / steps')
     await userEvent.click(share())
     expect(service.createPost).not.toHaveBeenCalled()
   })
@@ -193,7 +225,7 @@ describe('Composer: Update mode', () => {
 
   it('on success: toasts, announces, links to the feed, and resets the form', async () => {
     renderUpdatePage()
-    await userEvent.selectOptions(await screen.findByLabelText('Category'), 'workout')
+    await chooseCategory('Workout')
     await userEvent.type(await body(), 'Ran 5 km')
     choosePhoto(jpeg())
     await userEvent.click(share())
@@ -205,7 +237,7 @@ describe('Composer: Update mode', () => {
       '/home',
     )
     expect(screen.getByLabelText('What happened?')).toHaveValue('')
-    expect(screen.getByLabelText('Category')).toHaveValue('')
+    expect(screen.getByRole('radio', { name: 'General update' })).toBeChecked()
     expect(screen.queryByAltText('Your chosen photo')).not.toBeInTheDocument()
     expect(urls.revoke).toHaveBeenCalled()
   })
@@ -215,7 +247,7 @@ describe('Composer: Update mode', () => {
     let release: () => void = () => undefined
     service.createPost.mockImplementation(() => new Promise<void>((resolve) => (release = resolve)))
     renderUpdatePage({ service })
-    await userEvent.selectOptions(await screen.findByLabelText('Category'), 'general')
+    await chooseCategory('General update')
     await userEvent.type(await body(), 'Hi')
     await userEvent.dblClick(share())
     expect(service.createPost).toHaveBeenCalledTimes(1)
@@ -229,7 +261,7 @@ describe('Composer: Update mode', () => {
       new AppError('network', { cause: new Error('socket hang up at 10.0.0.1') }),
     )
     renderUpdatePage({ service })
-    await userEvent.selectOptions(await screen.findByLabelText('Category'), 'general')
+    await chooseCategory('General update')
     await userEvent.type(await body(), 'Hi')
     await userEvent.click(share())
     const alert = await screen.findByRole('alert')

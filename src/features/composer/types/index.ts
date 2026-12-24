@@ -22,3 +22,10 @@ export type NewPost =
       /** Required for Showing Off. */
       photo: File
     }
+
+/** What the poll form hands to the service: trimmed, with no blank options. */
+export type NewPoll = {
+  question: string
+  /** Two to four, each different from the others ignoring case. */
+  options: string[]
+}

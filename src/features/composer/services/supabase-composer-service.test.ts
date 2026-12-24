@@ -10,9 +10,11 @@ const upload = vi.hoisted(() => vi.fn())
 const remove = vi.hoisted(() => vi.fn())
 const insert = vi.hoisted(() => vi.fn())
 const from = vi.hoisted(() => vi.fn())
+const rpc = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/supabase/client', () => ({
   getSupabase: () => ({
     from,
+    rpc,
     storage: { from: () => ({ upload, remove }) },
   }),
 }))
@@ -70,7 +72,12 @@ describe('supabaseComposerService.createPost', () => {
     const [path, file, options] = upload.mock.calls[0] as [string, File, Record<string, unknown>]
     expect(path).toMatch(/^user-1\/[0-9a-f-]{36}\.webp$/)
     expect(file.type).toBe('image/webp')
-    expect(options).toEqual({ contentType: 'image/webp', upsert: false })
+    // A stored photo never changes, so the browser may keep it for a year.
+    expect(options).toEqual({
+      contentType: 'image/webp',
+      upsert: false,
+      cacheControl: '31536000',
+    })
   })
 
   it('writes an update row with its category and no Showing Off category', async () => {
@@ -190,5 +197,28 @@ describe('supabaseComposerService.createPost', () => {
         photo: photo(),
       }),
     ).rejects.toBeInstanceOf(AppError)
+  })
+})
+
+describe('supabaseComposerService.createPoll', () => {
+  it('makes the poll through the database function, which checks the limits again', async () => {
+    rpc.mockResolvedValue({ data: 'poll-1', error: null })
+    await supabaseComposerService.createPoll({ question: 'When?', options: ['AM', 'PM'] })
+    expect(rpc).toHaveBeenCalledWith('create_poll', {
+      p_question: 'When?',
+      p_options: ['AM', 'PM'],
+    })
+    // No photo, so nothing is uploaded and no row is inserted from here.
+    expect(upload).not.toHaveBeenCalled()
+    expect(from).not.toHaveBeenCalled()
+  })
+
+  it('throws a safe AppError when the database refuses', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'raw detail' } })
+    const failure = await supabaseComposerService
+      .createPoll({ question: 'When?', options: ['AM', 'PM'] })
+      .catch((error: unknown) => error)
+    expect((failure as Error).message).not.toContain('raw detail')
+    expect((failure as { code: string }).code).toBe('forbidden')
   })
 })

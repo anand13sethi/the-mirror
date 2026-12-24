@@ -12,7 +12,7 @@ type ModeTabsProps = {
 }
 
 /**
- * A quiet segmented control for the three modes. It is a real tablist: the selected tab is the only
+ * A quiet segmented control for the modes. It is a real tablist: the selected tab is the only
  * one in the tab order, and the arrow keys (plus Home and End) move between tabs and select them,
  * since switching is instant and cheap.
  */

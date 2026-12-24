@@ -1,4 +1,4 @@
-import type { NewPost } from '../types'
+import type { NewPoll, NewPost } from '../types'
 
 /**
  * The seam between the composer and the database. Implementations throw `AppError` with user-safe
@@ -10,4 +10,6 @@ export type ComposerService = {
    * uploaded photo is removed again.
    */
   createPost(post: NewPost): Promise<void>
+  /** Makes a poll: a question and two to four options. Members only; the database checks the limits. */
+  createPoll(poll: NewPoll): Promise<void>
 }

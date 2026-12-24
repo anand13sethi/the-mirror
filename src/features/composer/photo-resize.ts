@@ -42,9 +42,10 @@ export async function resizePhoto(file: File): Promise<File> {
   } catch (cause) {
     throw new AppError('validation', { message: UNREADABLE, cause })
   }
+  let canvas: HTMLCanvasElement | null = null
   try {
     const { width, height } = fitWithin(bitmap.width, bitmap.height)
-    const canvas = document.createElement('canvas')
+    canvas = document.createElement('canvas')
     canvas.width = width
     canvas.height = height
     const context = canvas.getContext('2d')
@@ -61,5 +62,11 @@ export async function resizePhoto(file: File): Promise<File> {
     return new File([blob], `photo.${extension}`, { type: blob.type })
   } finally {
     bitmap.close()
+    // A canvas keeps its pixel buffer until it is collected. Shrinking it frees that memory now,
+    // which matters on a phone after a 12-megapixel photo.
+    if (canvas) {
+      canvas.width = 0
+      canvas.height = 0
+    }
   }
 }
