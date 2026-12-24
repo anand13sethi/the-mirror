@@ -500,6 +500,11 @@ A `401` in `net._http_response` means the `push_secret` in Vault and the functio
 A failed push is logged in the function's logs as `push rejected` with its status code. A device that was
 reset or removed is counted as `removed` and forgotten, which is expected.
 
+Every run also logs one line in the function's logs: `send-push {"sent":1,"removed":0,"failed":0,"ms":1234}`
+(counts and time only). A run with no such line did not reach the function. A `net._http_response` row with
+`timed_out` true and no status means the trigger stopped waiting. The trigger now waits 30 seconds
+(migration `20261225000000_push_timeout.sql`, [D-43](decisions.md#d-43-phone-push-waits-30-seconds-and-every-run-is-logged)).
+
 **Tests:** `supabase/tests/web-push-db.test.mjs` (the table, the functions, the trigger's guards, PGlite),
 `web-push-crypto.test.mjs` (the encryption and the VAPID token, checked with WebCrypto in Node), and
 `web-push-message.test.mjs` (the kinds match the database, the app and the phone messages).

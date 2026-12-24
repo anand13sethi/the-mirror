@@ -764,6 +764,22 @@ Each item lists options and a recommendation. Nothing here has been changed in t
 - **Reference.** `supabase/migrations/20261216160000_checkin_post_summary.sql`,
   `supabase/tests/checkin-post.test.mjs`, `src/features/feed/checkin-body.ts`, and [features/feed.md](features/feed.md).
 
+### D-43 Phone push waits 30 seconds, and every run is logged
+
+- **Context.** Phone pushes were not arriving. The trigger gave the `send-push` function 5 seconds. A cold
+  start takes about 2.5 seconds and the push services add more, so the wait ran out. `pg_net` then records
+  only a timeout, nothing retries it, and the function's logs show nothing, because it logged nothing on a
+  successful run either.
+- **Decision.**
+  - **The trigger waits 30 seconds** (`supabase/migrations/20261225000000_push_timeout.sql`). The body,
+    the secret and the failure rule (a push that cannot be queued never stops the notification) are
+    unchanged.
+  - **Every run logs one line**: the counts and the time taken, as `send-push {...}`. No notification,
+    device or endpoint detail, so the endpoint stays a secret.
+- **Judgement calls.** The function still answers after the sends, rather than answering at once and
+  finishing in the background. That is simpler, and 30 seconds covers the cold start and the sends.
+- **Reference.** `supabase/functions/send-push/index.ts`, [database.md](database.md#web-push-phone-notifications).
+
 ### O-01 Supabase email delivery (SMTP)
 
 The built-in sender delivers only to members of your Supabase organization and allows roughly two
