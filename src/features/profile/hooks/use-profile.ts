@@ -24,6 +24,16 @@ export function useProfile() {
   })
 }
 
+/**
+ * The name to show for the signed-in person: the profile's, so a rename shows at once, and the
+ * name they signed up with until the profile has loaded.
+ */
+export function useDisplayName(): string | undefined {
+  const { user } = useAuth()
+  const profile = useProfile()
+  return profile.data?.displayName ?? user?.displayName
+}
+
 /** Saves the display name, then reads the profile again. */
 export function useUpdateDisplayName() {
   const { user } = useAuth()

@@ -301,6 +301,12 @@ describe('Feed', () => {
     expect(screen.queryByRole('button', { name: 'Review' })).not.toBeInTheDocument()
   })
 
+  it('gives the Ghost See ratings instead of Review, and members no read-only note', async () => {
+    renderFeed(fakeFeedService({ pages: [[SHOWING_OFF_POST]] }), { access: ADMIN })
+    expect(await screen.findByRole('button', { name: 'See ratings' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Review' })).not.toBeInTheDocument()
+  })
+
   it('reads the ratings of every Showing Off post on the page in one request', async () => {
     const SECOND_SHOWING_OFF: FeedPost = {
       ...SHOWING_OFF_POST,
@@ -470,6 +476,7 @@ describe('Feed', () => {
     })
     await userEvent.click(await screen.findByRole('button', { name: /Reactions, 2 so far/ }))
     expect(await screen.findByRole('button', { name: 'Fire reaction, 2' })).toBeDisabled()
+    expect(screen.getByText('Read-only: only members can react.')).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     await userEvent.click(screen.getByRole('button', { name: 'Comments, 1' }))
     expect(await screen.findByText('Great work')).toBeInTheDocument()

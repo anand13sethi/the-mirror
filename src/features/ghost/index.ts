@@ -4,4 +4,12 @@ export { GhostConsole } from './components/GhostConsole'
 export { GhostServiceContext } from './hooks/ghost-service-context'
 export { ghostKeys } from './hooks/use-ghost'
 export type { GhostService } from './services'
-export type { GhostAction, GhostMember, GhostWaitingAccount, PostKind, RecentPost } from './types'
+export type {
+  AdminActionEntry,
+  GhostAction,
+  GhostMember,
+  GhostWaitingAccount,
+  MemberActivity,
+  PostKind,
+  RecentPost,
+} from './types'

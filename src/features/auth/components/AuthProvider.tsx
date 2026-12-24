@@ -44,10 +44,11 @@ export function AuthProvider({
   const queryClient = useQueryClient()
   // Mirrors `state.recoveryUserId` so the subscription and `updatePassword` can change it in step
   // with the tab's stored marker without reading stale state.
-  const recovery = useRef<string | null>(null)
-  const [state, setState] = useState<AuthState>(() => {
-    recovery.current = readRecoveryMarker()
-    return { ...INITIAL_STATE, recoveryUserId: recovery.current }
+  const [storedRecovery] = useState(readRecoveryMarker)
+  const recovery = useRef<string | null>(storedRecovery)
+  const [state, setState] = useState<AuthState>({
+    ...INITIAL_STATE,
+    recoveryUserId: storedRecovery,
   })
 
   useEffect(() => {

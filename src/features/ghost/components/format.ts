@@ -16,3 +16,10 @@ export function formatDate(iso: string): string {
 export function formatDateTime(iso: string): string {
   return format(iso, DATE_TIME) ?? 'at an unknown time'
 }
+
+/** An IST calendar day (YYYY-MM-DD) as a date, without letting the time zone move it, e.g. "15 Dec 2026". */
+export function formatDay(day: string): string {
+  const [year, month, date] = day.split('-').map(Number)
+  if (!year || !month || !date) return 'an unknown date'
+  return new Date(year, month - 1, date).toLocaleDateString(undefined, DATE)
+}

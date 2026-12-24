@@ -85,9 +85,147 @@ describe('supabaseGhostService reads', () => {
       }),
     )
     expect(await supabaseGhostService.listRecentPosts()).toEqual([
-      { id: 'p1', authorName: 'Bob', kind: 'checkin', createdAt: '2026-12-15T08:00:00Z' },
-      { id: 'p2', authorName: 'Member', kind: 'update', createdAt: '2026-12-15T07:00:00Z' },
+      {
+        id: 'p1',
+        authorName: 'Bob',
+        kind: 'checkin',
+        createdAt: '2026-12-15T08:00:00Z',
+        body: '',
+        photoUrl: null,
+      },
+      {
+        id: 'p2',
+        authorName: 'Member',
+        kind: 'update',
+        createdAt: '2026-12-15T07:00:00Z',
+        body: '',
+        photoUrl: null,
+      },
     ])
+  })
+
+  it('gives a photo post a signed thumbnail in one request, and keeps going if signing fails', async () => {
+    const query = queryFor({
+      data: [
+        {
+          id: 'p1',
+          kind: 'showing_off',
+          created_at: '2026-12-15T08:00:00Z',
+          body: 'New haircut',
+          photo_path: 'u1/a.webp',
+          author: { display_name: 'Bob' },
+        },
+        {
+          id: 'p2',
+          kind: 'update',
+          created_at: '2026-12-15T07:00:00Z',
+          body: 'Ran',
+          photo_path: null,
+          author: { display_name: 'Cara' },
+        },
+      ],
+      error: null,
+    })
+    from.mockReturnValue(query)
+    const createSignedUrls = vi.fn(() =>
+      Promise.resolve({
+        data: [{ path: 'u1/a.webp', signedUrl: 'https://files.example.test/a', error: null }],
+        error: null,
+      }),
+    )
+    storage.from.mockReturnValue({ createSignedUrls })
+    const posts = await supabaseGhostService.listRecentPosts()
+    expect(createSignedUrls).toHaveBeenCalledExactlyOnceWith(['u1/a.webp'], 3600)
+    expect(posts.map((post) => [post.body, post.photoUrl])).toEqual([
+      ['New haircut', 'https://files.example.test/a'],
+      ['Ran', null],
+    ])
+    expect(query.select).toHaveBeenCalledWith(expect.stringContaining('photo_path'))
+
+    createSignedUrls.mockRejectedValueOnce(new Error('storage down'))
+    const again = await supabaseGhostService.listRecentPosts()
+    expect(again.map((post) => post.photoUrl)).toEqual([null, null])
+  })
+
+  it('maps the member overview from the admin function, with counts and dates only', async () => {
+    rpc.mockResolvedValue({
+      data: [
+        {
+          user_id: 'm1',
+          display_name: 'Hana',
+          last_post_at: '2026-12-14T08:00:00Z',
+          last_checkin_day: '2026-12-14',
+          checkin_days_14: 9,
+          notifications_on: true,
+          push_enabled: false,
+        },
+      ],
+      error: null,
+    })
+    expect(await supabaseGhostService.listOverview()).toEqual([
+      {
+        userId: 'm1',
+        displayName: 'Hana',
+        lastPostAt: '2026-12-14T08:00:00Z',
+        lastCheckinDay: '2026-12-14',
+        checkinDays14: 9,
+        notificationsOn: true,
+        pushEnabled: false,
+      },
+    ])
+    expect(rpc).toHaveBeenCalledWith('ghost_member_overview')
+  })
+
+  it('lists missed weeks and the admin log, dropping log lines of an unknown kind', async () => {
+    rpc.mockResolvedValue({ data: ['2026-11-09', '2026-11-02'], error: null })
+    expect(await supabaseGhostService.listMissedWeeks()).toEqual(['2026-11-09', '2026-11-02'])
+    expect(rpc).toHaveBeenCalledWith('ghost_missed_report_weeks')
+
+    const query = queryFor({
+      data: [
+        {
+          id: 'a1',
+          action: 'admit',
+          target: 'Dana',
+          created_at: '2026-12-15T09:30:00Z',
+          actor: { display_name: 'Ghost' },
+        },
+        {
+          id: 'a2',
+          action: 'mystery',
+          target: 'x',
+          created_at: '2026-12-15T09:00:00Z',
+          actor: null,
+        },
+        {
+          id: 'a3',
+          action: 'delete_post',
+          target: 'post by Erin',
+          created_at: '2026-12-15T08:00:00Z',
+          actor: null,
+        },
+      ],
+      error: null,
+    })
+    from.mockReturnValue(query)
+    expect(await supabaseGhostService.listActions()).toEqual([
+      {
+        id: 'a1',
+        action: 'admit',
+        target: 'Dana',
+        createdAt: '2026-12-15T09:30:00Z',
+        actorName: 'Ghost',
+      },
+      {
+        id: 'a3',
+        action: 'delete_post',
+        target: 'post by Erin',
+        createdAt: '2026-12-15T08:00:00Z',
+        actorName: null,
+      },
+    ])
+    expect(from).toHaveBeenCalledWith('admin_actions')
+    expect(query.limit).toHaveBeenCalledWith(30)
   })
 })
 
@@ -100,6 +238,26 @@ describe('supabaseGhostService changes', () => {
       ['admin_admit_member', { target: 'u1' }],
       ['admin_remove_member', { target: 'u2' }],
     ])
+  })
+
+  it('publishes a missed week through the admin wrapper, and says whether it was new', async () => {
+    rpc.mockResolvedValueOnce({ data: true, error: null })
+    expect(await supabaseGhostService.publishMissedReport('2026-11-02')).toBe(true)
+    expect(rpc).toHaveBeenCalledWith('admin_publish_missed_report', { p_week: '2026-11-02' })
+    rpc.mockResolvedValueOnce({ data: false, error: null })
+    expect(await supabaseGhostService.publishMissedReport('2026-11-02')).toBe(false)
+  })
+
+  it('shows safe copy when publishing is refused', async () => {
+    rpc.mockResolvedValueOnce({
+      data: null,
+      error: { message: 'only a finished week can be published', code: 'P0001' },
+    })
+    const failure = await supabaseGhostService
+      .publishMissedReport('2026-12-28')
+      .catch((e: unknown) => e)
+    expect(failure).toBeInstanceOf(AppError)
+    expect((failure as AppError).message).not.toContain('finished week')
   })
 
   it('deletes a post by id and removes its photo from storage', async () => {

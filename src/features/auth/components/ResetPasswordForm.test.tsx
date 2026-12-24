@@ -96,7 +96,7 @@ describe('ResetPasswordForm with a session that did not come from a reset link',
     const service = new FakeAuthService(TEST_USER)
     await setup(service)
     expect(await screen.findByRole('heading', { name: 'Set a new password' })).toBeInTheDocument()
-    await act(async () => service.emit('SIGNED_OUT', null))
+    act(() => service.emit('SIGNED_OUT', null))
     expect(await screen.findByText('Link expired or invalid')).toBeInTheDocument()
     expect(window.sessionStorage.getItem('mirror.recovery-user')).toBeNull()
   })

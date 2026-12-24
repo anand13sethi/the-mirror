@@ -8,6 +8,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_actions: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          id: string
+          target: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          target: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          target?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'admin_actions_actor_id_fkey'
+            columns: ['actor_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       app_admins: {
         Row: {
           created_at: string
@@ -569,13 +602,29 @@ export type Database = {
     }
     Functions: {
       admin_admit_member: { Args: { target: string }; Returns: undefined }
+      admin_publish_missed_report: { Args: { p_week: string }; Returns: boolean }
       admin_remove_member: { Args: { target: string }; Returns: undefined }
       clean_text: { Args: { t: string }; Returns: string }
       current_report_week: { Args: Record<PropertyKey, never>; Returns: string }
+      ghost_member_overview: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          checkin_days_14: number
+          display_name: string
+          last_checkin_day: string
+          last_post_at: string
+          notifications_on: boolean
+          push_enabled: boolean
+          user_id: string
+        }[]
+      }
+      ghost_missed_report_weeks: { Args: Record<PropertyKey, never>; Returns: string[] }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_member: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_photo_path: { Args: { p_owner: string; p_path: string }; Returns: boolean }
       ist_today: { Args: Record<PropertyKey, never>; Returns: string }
       keep_alive: { Args: Record<PropertyKey, never>; Returns: string }
+      log_admin_action: { Args: { p_action: string; p_target: string }; Returns: undefined }
       mark_notifications_read: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -593,6 +642,7 @@ export type Database = {
           proposer_name: string
           status: string
           yes_count: number
+          yes_needed: number
         }[]
       }
       notification_list: {
@@ -664,6 +714,7 @@ export type Database = {
         Args: { proposal: string; yes: boolean }
         Returns: string
       }
+      waiting_account_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
       waiting_accounts: {
         Args: Record<PropertyKey, never>
         Returns: {

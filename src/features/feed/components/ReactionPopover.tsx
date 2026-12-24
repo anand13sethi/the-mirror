@@ -86,6 +86,11 @@ export function ReactionPopover({ reactions, canReact, onToggle }: ReactionPopov
             </button>
           ))}
         </div>
+        {!canReact && (
+          <p className="px-1.5 pt-2 pb-0.5 text-[12px]/[1.35] text-muted-foreground">
+            Read-only: only members can react.
+          </p>
+        )}
       </PopoverContent>
     </Popover>
   )
