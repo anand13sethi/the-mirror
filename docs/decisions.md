@@ -1050,8 +1050,8 @@ Each item lists options and a recommendation. Nothing here has been changed in t
 - **Judgement calls.** The newest recap is shown at the top of the unfiltered feed for three days
   (`RECAP_PIN_MS`), then falls into its place by date. The pin is in the app, so no query changes.
   "See the week in full" is an in-page anchor to the leaderboard heading on Home
-  (`#leaderboard-heading`), which the Home layout must keep. The award titles and one-liners are copy
-  waiting for the owner's approval ([feed.md](features/feed.md#the-weekly-recap)).
+  (`#leaderboard-heading`), which the Home layout must keep. The award titles and one-liners were
+  approved by the owner on 25 Dec 2026 ([feed.md](features/feed.md#the-weekly-recap)).
 - **Reference.** [weekly-report.md](features/weekly-report.md), [database.md](database.md#weekly-recap-posts).
 
 ### D-60 The feed reads one page in one request, pages by cursor, and can be filtered

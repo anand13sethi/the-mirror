@@ -3,7 +3,8 @@
 // and nothing mentions an email. The only name used is the display name the database already gives
 // (the actor's). Each kind has eleven lines, and one is picked at random for each notification.
 // The pick is random across notifications but fixed for one notification, so it does not change
-// every time the bell re-renders. The owner approved this copy on 16 Dec 2026.
+// every time the bell re-renders. The owner approved this copy on 16 Dec 2026, and the 11 PM reminder
+// lines and the reply, mention, nudge and poke kinds on 25 Dec 2026.
 
 import type { NotificationKind } from './types'
 
@@ -133,7 +134,6 @@ const LINES: Record<NotificationKind, readonly string[]> = {
     `${WHO} rated your post. Your presentation just got a grade. Check Home.`,
     `${WHO} rated your showing off. Don't read the average out loud.`,
   ],
-  // The kinds below are new (replies, mentions, nudges and pokes). Pending the owner's approval.
   thread_reply: [
     `${WHO} replied in a thread you commented on. Go finish what you started.`,
     `${WHO} added to a conversation you're in. Your last comment is looking lonely.`,

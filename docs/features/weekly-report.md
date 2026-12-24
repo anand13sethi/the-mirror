@@ -75,7 +75,7 @@ Ties, minimums and copy are in [feed.md](feed.md#the-weekly-recap).
 - No group history page. The check-in history and the week-by-week strip on Progress show only the signed-in member's own line for each of the last 52 published weeks, read with `own_report_weeks`, which returns only that line; other members' past weeks are not shown anywhere.
 - The week in progress shows only as ranks and day counts on the leaderboard, never as a report; the live counts come from the database function `weekly_live_standings()`, which reuses `weekly_metrics_for`.
 - No recalculation of a report after it is published. Publishing is one-shot by design.
-- No retry of a missed cron run. If the job does not run on a Sunday, the owner can publish that week by hand in SQL once it is past 23:55 IST; the function refuses anything earlier.
+- No retry of a missed cron run. If the job does not run on a Sunday, the Ghost can publish that week from the Ghost console (**Publish missed report**, [D-46](../decisions.md#d-46-the-ghost-dashboard-and-the-admin-log)) once it is past 23:55 IST; the function refuses anything earlier.
 - The pg_cron job is created only where the extension exists. Confirm it on the hosted project after the owner applies the migration; this repository does not apply migrations.
 
 ## Tests
