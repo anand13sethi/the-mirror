@@ -3,7 +3,15 @@
 // the rating notification, the weekly report notification and the one-year retention purge. Run
 // against PGlite with the same harness as the other database tests. All names and addresses are fake.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { asUser, createDatabase, createUser, makeMember, resetData, rowsAs } from './harness.mjs'
+import {
+  asUser,
+  createDatabase,
+  createUser,
+  makeMember,
+  photoPath,
+  resetData,
+  rowsAs,
+} from './harness.mjs'
 
 const PERMISSION = /permission denied/
 const CHECK = /violates check constraint/
@@ -48,7 +56,7 @@ async function showingOff(author) {
     author,
     `insert into public.posts (author_id, kind, showing_off_category, photo_path)
      values ($1, 'showing_off', 'hair', $2) returning id`,
-    [author, `${author}/photo.jpg`],
+    [author, photoPath(author)],
   )
   return result.rows[0].id
 }

@@ -11,6 +11,7 @@ import {
   makeAdmin,
   makeMember,
   migrationFiles,
+  photoPath,
   resetData,
   rowsAs,
 } from './harness.mjs'
@@ -291,7 +292,7 @@ describe('a signed-in non-member', () => {
 })
 
 describe('members and the group', () => {
-  it('lets a member read what other members posted and logged', async () => {
+  it('lets a member read what other members posted and logged, but not their body metrics', async () => {
     await asUser(
       db,
       bob,
@@ -320,7 +321,8 @@ describe('members and the group', () => {
 
     expect(await count(alice, 'public.posts')).toBe(2) // the update and the check-in post
     expect(await count(alice, 'public.daily_checkins')).toBe(1)
-    expect(await count(alice, 'public.body_checkins')).toBe(1)
+    expect(await count(alice, 'public.body_checkins')).toBe(0)
+    expect(await count(bob, 'public.body_checkins')).toBe(1)
     expect(await count(alice, 'public.comments')).toBe(1)
     expect(await count(alice, 'public.reactions')).toBe(1)
     expect(await count(alice, 'public.memberships')).toBe(2)
@@ -397,7 +399,7 @@ describe('members and the group', () => {
 describe('posts', () => {
   it('accepts an update with a category and text, or a photo alone', async () => {
     await addPost(alice, { body: 'ran 5k', update_category: 'workout' })
-    await addPost(alice, { body: '', photo_path: `${alice}/a.jpg` })
+    await addPost(alice, { body: '', photo_path: photoPath(alice) })
     expect(await count(alice, 'public.posts')).toBe(2)
   })
 
@@ -411,7 +413,7 @@ describe('posts', () => {
   })
 
   it('requires a category and a photo for a showing_off post', async () => {
-    const photo = `${alice}/face.jpg`
+    const photo = photoPath(alice)
     await addPost(alice, {
       kind: 'showing_off',
       update_category: null,
@@ -661,6 +663,45 @@ describe('body check-ins', () => {
       [alice],
     )
     expect(await count(alice, 'public.body_checkins')).toBe(2)
+  })
+
+  it('is readable only by its owner: no other member, no one outside the group, not the Ghost', async () => {
+    await asUser(
+      db,
+      alice,
+      'insert into public.body_checkins (user_id, is_join, weight_kg, waist_cm, body_fat_pct) values ($1, true, 80.5, 90.5, 20.5)',
+      [alice],
+    )
+    await asUser(
+      db,
+      alice,
+      'insert into public.body_checkins (user_id, weight_kg) values ($1, 80)',
+      [alice],
+    )
+    expect(await count(alice, 'public.body_checkins')).toBe(2)
+    expect(await count(bob, 'public.body_checkins')).toBe(0)
+    expect(await count(carol, 'public.body_checkins')).toBe(0)
+    expect(await count(ghost, 'public.body_checkins')).toBe(0)
+    // Asking for the person's rows by name changes nothing: the policy filters them out.
+    for (const reader of [bob, carol, ghost]) {
+      expect(
+        await rowsAs(db, reader, 'select weight_kg from public.body_checkins where user_id = $1', [
+          alice,
+        ]),
+      ).toEqual([])
+    }
+  })
+
+  it('stays with its owner after they leave the group', async () => {
+    await asUser(
+      db,
+      alice,
+      'insert into public.body_checkins (user_id, is_join, weight_kg) values ($1, true, 80)',
+      [alice],
+    )
+    await asUser(db, ghost, 'select public.admin_remove_member($1)', [alice])
+    expect(await count(alice, 'public.body_checkins')).toBe(1)
+    expect(await count(bob, 'public.body_checkins')).toBe(0)
   })
 
   it('stores blanks as null ("not logged")', async () => {
@@ -1011,22 +1052,23 @@ describe('storage: the post-photos bucket', () => {
   })
 
   it('lets a member upload only under their own folder', async () => {
-    await upload(alice, `${alice}/one.jpg`)
-    await upload(alice, `${alice}/nested/two.png`)
-    await expect(upload(alice, `${bob}/one.jpg`)).rejects.toThrow(RLS)
+    await upload(alice, photoPath(alice))
+    await upload(alice, photoPath(alice, 'png'))
+    await upload(alice, photoPath(alice, 'webp'))
+    await expect(upload(alice, photoPath(bob))).rejects.toThrow(RLS)
     await expect(upload(alice, 'one.jpg')).rejects.toThrow(RLS)
-    await expect(upload(alice, `x/${alice}/one.jpg`)).rejects.toThrow(RLS)
+    await expect(upload(alice, `x/${photoPath(alice)}`)).rejects.toThrow(RLS)
   })
 
   it('refuses uploads from non-members, from the admin, and into other buckets', async () => {
-    await expect(upload(carol, `${carol}/one.jpg`)).rejects.toThrow(RLS)
-    await expect(upload(ghost, `${ghost}/one.jpg`)).rejects.toThrow(RLS)
+    await expect(upload(carol, photoPath(carol))).rejects.toThrow(RLS)
+    await expect(upload(ghost, photoPath(ghost))).rejects.toThrow(RLS)
     await db.exec(`insert into storage.buckets (id, name) values ('other', 'other')`)
-    await expect(upload(alice, `${alice}/one.jpg`, 'other')).rejects.toThrow(RLS)
+    await expect(upload(alice, photoPath(alice), 'other')).rejects.toThrow(RLS)
   })
 
   it('lets members and the admin read every photo, and non-members none', async () => {
-    await upload(alice, `${alice}/one.jpg`)
+    await upload(alice, photoPath(alice))
     const read = (userId) =>
       rowsAs(db, userId, `select name from storage.objects where bucket_id = 'post-photos'`)
     expect(await read(bob)).toHaveLength(1)
@@ -1036,29 +1078,24 @@ describe('storage: the post-photos bucket', () => {
   })
 
   it('lets the owner delete their photo and the admin delete any, not another member', async () => {
-    await upload(alice, `${alice}/one.jpg`)
-    await upload(alice, `${alice}/two.jpg`)
-    expect(
-      (await asUser(db, bob, `delete from storage.objects where name = '${alice}/one.jpg'`))
-        .affectedRows,
-    ).toBe(0)
-    expect(
-      (await asUser(db, alice, `delete from storage.objects where name = '${alice}/one.jpg'`))
-        .affectedRows,
-    ).toBe(1)
-    expect(
-      (await asUser(db, ghost, `delete from storage.objects where name = '${alice}/two.jpg'`))
-        .affectedRows,
-    ).toBe(1)
+    const one = photoPath(alice)
+    const two = photoPath(alice)
+    await upload(alice, one)
+    await upload(alice, two)
+    const remove = (userId, name) =>
+      asUser(db, userId, 'delete from storage.objects where name = $1', [name])
+    expect((await remove(bob, one)).affectedRows).toBe(0)
+    expect((await remove(alice, one)).affectedRows).toBe(1)
+    expect((await remove(ghost, two)).affectedRows).toBe(1)
   })
 
   it('has no update policy, so a photo cannot be replaced in place', async () => {
-    await upload(alice, `${alice}/one.jpg`)
-    const result = await asUser(
-      db,
-      alice,
-      `update storage.objects set name = '${alice}/renamed.jpg' where name = '${alice}/one.jpg'`,
-    )
+    const name = photoPath(alice)
+    await upload(alice, name)
+    const result = await asUser(db, alice, 'update storage.objects set name = $2 where name = $1', [
+      name,
+      photoPath(alice),
+    ])
     expect(result.affectedRows).toBe(0)
   })
 })
