@@ -7,8 +7,8 @@ are described in [feed.md](feed.md).
 
 ## What exists
 
-- **Rating panel** (`src/features/ratings/components/RatingPanel.tsx`), shown below each Showing Off
-  post in the feed. Only Showing Off posts have one; Update and check-in posts do not.
+- **Rating panel** (`src/features/ratings/components/RatingPanel.tsx`), shown in the post sheet of each Showing Off
+  post (and so on `/post/:id`). Only Showing Off posts have one; Update and check-in posts do not.
   - Three categories, **Face & Skin**, **Hair** and **Presentation**. Each is scored from 1 to 5 with
     five buttons (each at least 44 pixels). A **Save rating** button saves all three together, and
     stays off until all three are chosen.
@@ -69,13 +69,13 @@ These were not decided by the owner. Change them if they are wrong.
 
 ## Not built yet
 
-- **Batched reads.** Each Showing Off post on the page makes its own read of its ratings. Batching
-  them into one read for the page is open (the database function already takes a list of posts).
+- **Ratings are read when a sheet opens**, not for the whole page: the feed no longer reads the ratings
+  of every Showing Off post on it. The batched read (`useRatingSummaries`) still exists but the feed does not use it.
 
 ## The waiting list and the notification
 
-- The waiting list links to each post: "Go to post" jumps to the post in the feed on the page. A post
-  that is not among the newest on the page is not on the page, so its link does nothing until it is.
+- The waiting list links to each post: "Go to post" opens the post page, `/post/:id`
+  ([feed.md](feed.md)), whether or not the post is among the newest on the feed's page.
 - The author is told when a post is rated (kind `rating`, see [notifications.md](notifications.md)).
 
 ## Failure and privacy

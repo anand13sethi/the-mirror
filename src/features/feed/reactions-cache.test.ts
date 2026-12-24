@@ -6,7 +6,7 @@ import type { FeedPage, FeedPost, ReactionSummary } from './types'
 function reactions(counts: Partial<Record<string, [number, boolean]>> = {}): ReactionSummary[] {
   return ['🔥', '💪', '👏', '😂', '💀', '🙌'].map((emoji) => {
     const [count, mine] = counts[emoji] ?? [0, false]
-    return { emoji, count, mine } as ReactionSummary
+    return { emoji, count, mine, names: [] } as ReactionSummary
   })
 }
 
@@ -24,6 +24,9 @@ function post(id: string, list: ReactionSummary[]): FeedPost {
     photoPath: null,
     reactions: list,
     commentCount: 0,
+    editedAt: null,
+    poll: null,
+    recap: null,
   }
 }
 
@@ -39,6 +42,7 @@ describe('applyReaction', () => {
       emoji: '🔥',
       count: 3,
       mine: true,
+      names: [],
     })
     // The other post is the same object, so nothing else re-renders.
     expect(next?.pages[0]?.posts[1]).toBe(data.pages[0]?.posts[1])
@@ -51,6 +55,7 @@ describe('applyReaction', () => {
       emoji: '👏',
       count: 0,
       mine: false,
+      names: [],
     })
   })
 

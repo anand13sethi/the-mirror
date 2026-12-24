@@ -78,7 +78,7 @@ describe('the stored copy', () => {
   it('keeps the newest data for at most a day, and tags it with a build buster', () => {
     const options = persistOptions(window.localStorage)
     expect(options?.maxAge).toBe(24 * 60 * 60_000)
-    expect(options?.buster).toBe('v1')
+    expect(options?.buster).toBe('v2')
   })
 
   it('saves only the allowed queries when a full client is saved', () => {
@@ -104,6 +104,33 @@ describe('the stored copy', () => {
     const saved = dehydrate(client, persistOptions(window.localStorage)?.dehydrateOptions)
     const savedKeys = saved.queries.map((query) => JSON.stringify(query.queryKey)).sort()
     expect(savedKeys).toEqual(kept.map((key) => JSON.stringify(key)).sort())
+  })
+})
+
+describe('the feed on the device', () => {
+  it('keeps only the first page of the feed, with the cursor it was read with', () => {
+    const client = new QueryClient()
+    client.setQueryData(['feed', 'user-1', 'posts'], {
+      pages: [{ posts: ['a'] }, { posts: ['b'] }, { posts: ['c'] }],
+      pageParams: [null, { id: 'a' }, { id: 'b' }],
+    })
+    client.setQueryData(['access', 'me', 'user-1'], { isMember: true })
+
+    const saved = dehydrate(client, persistOptions(window.localStorage)?.dehydrateOptions)
+    const feed = saved.queries.find((query) => query.queryKey[0] === 'feed')
+    expect(feed?.state.data).toEqual({ pages: [{ posts: ['a'] }], pageParams: [null] })
+    // Every other answer is written whole.
+    const access = saved.queries.find((query) => query.queryKey[0] === 'access')
+    expect(access?.state.data).toEqual({ isMember: true })
+  })
+
+  it('does not keep a filtered or searched feed, or one post', () => {
+    for (const key of [
+      ['feed', 'user-1', 'filtered', 'q=run'],
+      ['feed', 'user-1', 'post', 'post-1'],
+    ]) {
+      expect(shouldPersistQuery(queryWith(key)), JSON.stringify(key)).toBe(false)
+    }
   })
 })
 

@@ -26,13 +26,15 @@ rule stops an account from being both.
 | `memberships`          | a member of the single group              | `joined_at`, and `admitted_by` (the member who proposed the candidate, or the admin who admitted them directly; empty if the proposer was deleted before the vote passed, or if the owner added them with SQL). Written only through the admission functions below (the admin functions and the vote that passes).                                                        |
 | `membership_proposals` | a proposal to admit one waiting account   | `candidate_id`, `proposed_by`, `status` (`pending`, `approved`, `rejected`), `decided_at`, `admitted_directly` (true when an admin admitted the person directly, or the owner added them with SQL, which closed the proposal; the card says "Admitted by an admin"). One pending proposal per candidate (partial unique index). Written only through the functions below. |
 | `proposal_votes`       | one member's vote on one proposal         | Primary key `(proposal_id, voter_id)`, `vote` (true = yes), `updated_at`. Written only through `vote_on_proposal`. Secret: no client can read it.                                                                                                                                                                                                                         |
-| `posts`                | a feed item                               | `kind` is `update`, `showing_off` or `checkin`. Category, photo and text rules are table constraints. Never edited.                                                                                                                                                                                                                                                       |
+| `posts`                | a feed item                               | `kind` is `update`, `showing_off`, `checkin`, `poll` or `recap`. Category, photo and text rules are table constraints (see [Posts](#posts)). Text can be edited for 10 minutes ([D-57](decisions.md#d-57-post-text-can-be-edited-for-10-minutes-reverses-d-34-for-posts-only)); nothing else is.                                                                          |
 | `daily_checkins`       | one person's check-in for one IST day     | `sleep_hours`, `workout`, `steps_k` (steps in thousands), all nullable. Unique per person per day. A trigger posts it to the feed as a `checkin` post, whose body (what was logged, and the wins and losses) is written from the check-in ([D-42](decisions.md#d-42-the-check-in-post-says-what-was-logged-with-a-wins-and-losses-line)).                                 |
 | `body_checkins`        | a join baseline or a weekly body check-in | `weight_kg`, `waist_cm`, `body_fat_pct`, all nullable ("not logged"). `week_start` is the Monday of the IST week. One join entry per person, one per week. **Private to its owner** ([D-44](decisions.md#d-44-body-metrics-are-readable-by-their-owner-only)).                                                                                                            |
+| `poll_options`         | one option of a poll                      | `post_id`, `sort_order` (1 to 4), `label` (1 to 60 characters). Written only by `create_poll`. See [Polls](#polls).                                                                                                                                                                                                                                                       |
+| `poll_votes`           | one member's vote in one poll             | Primary key `(post_id, user_id)`, `option_id`. Written only by `vote_in_poll`. Members and the Ghost can read it: votes show names.                                                                                                                                                                                                                                       |
 | `reactions`            | one emoji on one post by one person       | Primary key `(post_id, user_id, emoji)`. The emoji is one of six, below.                                                                                                                                                                                                                                                                                                  |
 | `comments`             | a comment on a post                       | 1 to 500 characters.                                                                                                                                                                                                                                                                                                                                                      |
 
-Enums: `post_kind` (`update`, `showing_off`, `checkin`); `update_category` (`general`, `workout`,
+Enums: `post_kind` (`update`, `showing_off`, `checkin`, `poll`, `recap`); `update_category` (`general`, `workout`,
 `walking`, `meal`, `personal_best`, the wireframe's Update categories; there is no group challenge for now, and adding an enum value later is a small migration);
 `showing_off_category` (`face_skin`, `hair`, `lifestyle_presentation`, `outfit`, `grooming`).
 
@@ -49,7 +51,7 @@ Rules the database enforces, so the app cannot get them wrong:
   uuid, no folders, no `..`), checked by `is_photo_path()` in the posts constraint and the storage upload
   policy ([D-48](decisions.md#d-48-one-strict-photo-path-everywhere)).
 - **An admin cannot be a member**, in either direction (two triggers).
-- **Posts, check-ins, comments and reactions have no update path.** Fix a mistake by deleting (where a
+- **Check-ins, comments and reactions have no update path, and a post has one only for its text, for 10 minutes** ([Posts](#posts)). Fix any other mistake by deleting (where a
   delete is allowed) and posting again. A member cannot delete their own `checkin` post, because it
   is the record of a check-in that cannot be undone; only the admin can.
 - **Blank means blank in any whitespace.** Text is trimmed with `clean_text()`, which removes tabs,
@@ -62,21 +64,22 @@ Row level security is on for every table, and `anon` and `authenticated` start w
 each one below is granted on purpose. "Member" means a row in `memberships`; "Admin" means a row in
 `app_admins`.
 
-| Table / object         | Visitor (`anon`) | Signed in, not a member                  | Member                                                                                              | Admin (Ghost)                                                                                                           |
-| ---------------------- | ---------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `profiles`             | nothing          | read own; edit own name                  | read members' profiles; edit own name                                                               | read all; edit own name                                                                                                 |
-| `app_admins`           | nothing          | nothing                                  | nothing                                                                                             | nothing (call `is_admin()`)                                                                                             |
-| `memberships`          | nothing          | nothing (no row)                         | read                                                                                                | read                                                                                                                    |
-| `membership_proposals` | nothing          | nothing                                  | read (no direct writes)                                                                             | read (no direct writes)                                                                                                 |
-| `proposal_votes`       | nothing          | nothing                                  | nothing: individual votes are secret; only counts and own vote, via `membership_proposal_list()`    | nothing: only counts, via `membership_proposal_list()`                                                                  |
-| `posts`                | nothing          | nothing                                  | read; insert own `update` / `showing_off`; delete own, except `checkin` posts                       | read; delete any (including `checkin` posts)                                                                            |
-| `daily_checkins`       | nothing          | nothing                                  | read; insert own, today only                                                                        | read                                                                                                                    |
-| `body_checkins`        | nothing          | nothing                                  | read and insert own only, this week only                                                            | nothing (not even the Ghost reads body metrics)                                                                         |
-| `reactions`            | nothing          | nothing                                  | read; insert and delete own                                                                         | read                                                                                                                    |
-| `comments`             | nothing          | nothing                                  | read; insert own; delete own                                                                        | read; delete any                                                                                                        |
-| `post-photos`          | nothing          | nothing                                  | read all; upload `<own id>/<uuid>.<ext>`; delete own                                                | read all; delete any                                                                                                    |
-| `admin_actions`        | nothing          | nothing                                  | nothing                                                                                             | read (written only by the admin functions)                                                                              |
-| Functions              | `keep_alive()`   | `is_member()`, `is_admin()`, the helpers | the same, plus `waiting_accounts`, `membership_proposal_list`, `propose_member`, `vote_on_proposal` | the same, except `propose_member` and `vote_on_proposal` (they raise), plus `admin_admit_member`, `admin_remove_member` |
+| Table / object               | Visitor (`anon`) | Signed in, not a member                  | Member                                                                                                                             | Admin (Ghost)                                                                                                           |
+| ---------------------------- | ---------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `profiles`                   | nothing          | read own; edit own name                  | read members' profiles; edit own name                                                                                              | read all; edit own name                                                                                                 |
+| `app_admins`                 | nothing          | nothing                                  | nothing                                                                                                                            | nothing (call `is_admin()`)                                                                                             |
+| `memberships`                | nothing          | nothing (no row)                         | read                                                                                                                               | read                                                                                                                    |
+| `membership_proposals`       | nothing          | nothing                                  | read (no direct writes)                                                                                                            | read (no direct writes)                                                                                                 |
+| `proposal_votes`             | nothing          | nothing                                  | nothing: individual votes are secret; only counts and own vote, via `membership_proposal_list()`                                   | nothing: only counts, via `membership_proposal_list()`                                                                  |
+| `posts`                      | nothing          | nothing                                  | read; insert own `update` / `showing_off`; change own text for 10 minutes; delete own, except `checkin` posts                      | read; delete any (including `checkin` and `recap` posts)                                                                |
+| `daily_checkins`             | nothing          | nothing                                  | read; insert own, today only                                                                                                       | read                                                                                                                    |
+| `body_checkins`              | nothing          | nothing                                  | read and insert own only, this week only                                                                                           | nothing (not even the Ghost reads body metrics)                                                                         |
+| `poll_options`, `poll_votes` | nothing          | nothing                                  | read (writes only through `create_poll` and `vote_in_poll`)                                                                        | read                                                                                                                    |
+| `reactions`                  | nothing          | nothing                                  | read; insert and delete own                                                                                                        | read                                                                                                                    |
+| `comments`                   | nothing          | nothing                                  | read; insert own; delete own                                                                                                       | read; delete any                                                                                                        |
+| `post-photos`                | nothing          | nothing                                  | read all; upload `<own id>/<uuid>.<ext>`; delete own                                                                               | read all; delete any                                                                                                    |
+| `admin_actions`              | nothing          | nothing                                  | nothing                                                                                                                            | read (written only by the admin functions)                                                                              |
+| Functions                    | `keep_alive()`   | `is_member()`, `is_admin()`, the helpers | the same, plus `waiting_accounts`, `membership_proposal_list`, `propose_member`, `vote_on_proposal`, `create_poll`, `vote_in_poll` | the same, except `propose_member` and `vote_on_proposal` (they raise), plus `admin_admit_member`, `admin_remove_member` |
 
 Details worth knowing:
 
@@ -135,6 +138,51 @@ This differs on purpose from `toAuthUser` in `src/features/auth/services/supabas
 which falls back to the email's local part. That in-memory fallback is shown only to the signed-in
 user themselves, while a profile is visible to every member, so the database never puts any part of
 an email in it.
+
+## Posts
+
+Posts have five kinds. Clients insert only `update` and `showing_off` directly; `checkin` posts come from the
+check-in trigger, `poll` posts from `create_poll()` and `recap` posts from the weekly trigger, so none of
+those can be forged.
+
+- **`posts_kind_fields_check`** (last redefined in `20261226121000_post_kind_rules.sql`) says what each
+  kind must hold: an `update` has a category and text or a photo; `showing_off` has a category and a photo;
+  a `checkin` has a check-in and a non-empty body ([D-42](decisions.md#d-42-the-check-in-post-says-what-was-logged-with-a-wins-and-losses-line));
+  a `poll` has text (the question) and no photo; a `recap` has a week and awards and no author.
+- **`author_id` is empty for a recap only.** It belongs to the group, so nobody is credited and nobody is notified of their own post.
+- **The edit window** (`20261226122000_post_edit_window.sql`, [D-57](decisions.md#d-57-post-text-can-be-edited-for-10-minutes-reverses-d-34-for-posts-only)).
+  Clients have an update privilege on `body` only. Policy `posts_update_own` lets the author, a current
+  member, change an `update`, `showing_off` or `poll` post that is under 10 minutes old. Trigger
+  `guard_post_edit` refuses any other column, checks the window again, and sets `edited_at`; the owner and
+  the service role, working in SQL, are not held to it. The Ghost has no update policy.
+- **Paging** (`20261226125000_feed_paging_and_indexes.sql`, [D-60](decisions.md#d-60-the-feed-reads-one-page-in-one-request-pages-by-cursor-and-can-be-filtered)).
+  `posts_feed_idx (created_at desc, id desc)` serves "older than the last post seen" and replaces the single-column
+  index. The same migration adds `notifications_recipient_unread_idx` (the unread count, mark all read) and an
+  index on the notification actor.
+- **Photo removal** is queued by the `posts_queue_photo_removal` trigger ([Photo cleanup](#photo-cleanup)); the app does not remove files itself.
+
+## Polls
+
+Migration `20261226123000_polls.sql` ([D-58](decisions.md#d-58-polls)). A poll is a post of kind `poll`
+whose text is the question, with `poll_options` and `poll_votes`. Clients can read both tables but write
+neither.
+
+- **`create_poll(p_question, p_options)`:** member only. Question 1 to 200 characters; two to four options of
+  1 to 60 characters, no two the same ignoring case. Makes the post and its options in one call.
+- **`vote_in_poll(p_option)`:** member only. One vote per member per poll (the primary key), changed by
+  voting again. The vote names both its option and its poll, so an option can only be voted on in its own poll.
+- Votes show names; there is no secret ballot. The Ghost can read them and cannot vote.
+
+## Weekly recap posts
+
+Migration `20261226124000_weekly_recap.sql` ([D-59](decisions.md#d-59-the-weekly-recap-card)). A trigger on
+`weekly_reports` calls `create_weekly_recap()`, which writes one `recap` post per week (a unique partial index on
+`recap_week`) with the awards from `weekly_awards()`. `publish_weekly_report()` and its schedule are untouched.
+Awards: Most consistent, Streak keeper, Most-hyped post, Sleep champion and the roast, Couch MVP. They use
+check-in days, the stored streak, sleep nights, reactions and steps days, never body metrics or appearance
+ratings. Everyone on the best value shares an award; an award is left out when its best value is below the
+minimum (1, or 2 weeks for the streak) or when the winners would be every member. Winners are stored by display name.
+`recap_week` is a plain date, not a foreign key, so the one-year purge of old reports does not depend on it.
 
 ## Peer ratings (`post_ratings`)
 
@@ -304,12 +352,14 @@ with `set local role authenticated` plus `request.jwt.claims`, the way PostgREST
 **Covered:** the profile trigger and its fallbacks (including the "Member" fallback and Unicode trimming); the profile backfill for accounts that existed before the migration (`supabase/tests/backfill.test.mjs`: seeds `auth.users` first, then runs the migration file cut at the backfill statement; name used, "Member" fallback, existing profile untouched, no email, second run changes nothing); blank text made of tabs, no-break spaces or zero-width characters; a non-member seeing only their own profile; member
 and admin reads; inserting as someone else; check-ins for today only, once a day, never edited, with a
 matching post; body check-ins (join and weekly uniqueness, current week only, ranges); post kind,
-category, photo and length constraints; no edits to posts, check-ins, comments or reactions; deletes
+category, photo and length constraints; no edits to check-ins, comments or reactions, and none to a post beyond its text in the 10-minute window; deletes
 by author and admin only (a check-in post only by the admin); reactions and comments ownership and limits; admitting and removing members
 (admin only, idempotent, admin never a member); `anon` getting nothing but `keep_alive`; storage path,
 read and delete rules; RLS enabled on every public table; no email column in `public`; deny-by-default
 privileges for new tables; cascades from `auth.users`. Membership votes (`supabase/tests/membership.test.mjs`): who can read and call what, no direct writes, proposing rules, the decision rule with one, two and three members, changing a vote while pending, nothing after the decision, the Ghost unable to propose or vote, admitting closing a pending proposal, no emails in any result. Access and security (`supabase/tests/access-security.test.mjs`, `ghost-dashboard.test.mjs`, `photo-path-guard.test.mjs`, and the body check-in cases in `rls.test.mjs`): body metrics readable by their owner only (not another member, not the Ghost, not someone who left); the waiting list, proposing and admitting all refusing an unconfirmed email, with no email in any result; the votes a proposal needs matching what admits the person; the exact photo path in the function, the posts constraint (which is `NOT VALID`) and the storage policy; the Ghost overview, the missed-report wrapper (finished weeks only, idempotent, admin only) and the admin log (what is recorded, what is not, who reads it, nobody writes it); the cleanup function refusing any queued path that is not a photo path. Several tests were checked by deliberately
 breaking the migration and seeing them fail.
+
+Feed work has its own files: `post-edit.test.mjs` (the window, who, which kinds, which columns, `edited_at`), `polls.test.mjs` (making and voting, limits, the Ghost, names, cascades), `weekly-recap.test.mjs` (awards, ties, minimums, no author, no notification, one per week, body metrics never used) and `feed-paging.test.mjs` (the cursor order and the notification indexes).
 
 ### Not covered by the tests
 

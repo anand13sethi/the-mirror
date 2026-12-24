@@ -1,9 +1,10 @@
-/** The three things the Update page does. The URL carries the mode: `/update?mode=metrics`. */
-export type UpdateMode = 'update' | 'showing-off' | 'metrics'
+/** The four things the Update page does. The URL carries the mode: `/update?mode=metrics`. */
+export type UpdateMode = 'update' | 'showing-off' | 'poll' | 'metrics'
 
 export const UPDATE_MODES: { value: UpdateMode; label: string }[] = [
   { value: 'update', label: 'Update' },
   { value: 'showing-off', label: 'Showing Off' },
+  { value: 'poll', label: 'Poll' },
   { value: 'metrics', label: 'Metrics' },
 ]
 

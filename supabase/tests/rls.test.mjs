@@ -465,14 +465,30 @@ describe('posts', () => {
     ).rejects.toThrow(DENIED)
   })
 
-  it('cannot be edited by anyone', async () => {
+  // D-34 said posts are never edited. Since D-57 the author can change the text for 10 minutes; the
+  // rest of that rule is in post-edit.test.mjs. Nothing else about a post can be changed.
+  it('can change only its text, and only for its author', async () => {
     const post = await addPost(alice)
     await expect(
-      asUser(db, alice, `update public.posts set body = 'changed' where id = $1`, [post]),
+      asUser(db, alice, `update public.posts set photo_path = null where id = $1`, [post]),
     ).rejects.toThrow(DENIED)
     await expect(
-      asUser(db, ghost, `update public.posts set body = 'changed' where id = $1`, [post]),
+      asUser(db, alice, `update public.posts set kind = 'showing_off' where id = $1`, [post]),
     ).rejects.toThrow(DENIED)
+    const bobEdit = await asUser(
+      db,
+      bob,
+      `update public.posts set body = 'changed' where id = $1`,
+      [post],
+    )
+    expect(bobEdit.affectedRows).toBe(0)
+    const ghostEdit = await asUser(
+      db,
+      ghost,
+      `update public.posts set body = 'changed' where id = $1`,
+      [post],
+    )
+    expect(ghostEdit.affectedRows).toBe(0)
   })
 
   it('can be deleted by its author and by the admin, not by another member', async () => {

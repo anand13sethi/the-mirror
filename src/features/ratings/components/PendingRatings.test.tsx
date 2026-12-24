@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { AppError } from '@/lib/errors'
 import { FakeAuthService, TEST_USER } from '@/test/fake-auth-service'
@@ -29,7 +30,9 @@ function renderPending(service = fakeRatingsService({ pending: [NEWER, OLDER] })
       queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       ratingsService={service}
     >
-      <PendingRatings enabled={enabled} />
+      <MemoryRouter>
+        <PendingRatings enabled={enabled} />
+      </MemoryRouter>
     </TestProviders>,
   )
   return { service, container }
@@ -46,6 +49,13 @@ describe('PendingRatings', () => {
     expect(alice.compareDocumentPosition(bob) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getAllByText('shared a Showing Off post,', { exact: false })).toHaveLength(2)
     expect(service.listPending).toHaveBeenCalledWith({ limit: PENDING_LIMIT })
+  })
+
+  it('opens each post on its own page, so it works however far down the feed it is', async () => {
+    renderPending()
+    await screen.findByRole('heading', { name: 'Waiting for your rating' })
+    const links = screen.getAllByRole('link', { name: 'Go to post' })
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/post/post-2', '/post/post-1'])
   })
 
   it('asks for at most five posts', () => {

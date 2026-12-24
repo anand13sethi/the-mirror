@@ -8,9 +8,10 @@ import { clearSignedUrls } from '../signed-url-cache'
  * The query cache can be kept on the device between visits, so Home and Progress show what the
  * person saw last time at once while the newest answer loads. It is deliberately small:
  *
- * - Stored: who may see the group (access), the feed's posts, this week's own daily check-ins and
- *   workout posts, and the latest published weekly report. Each is what the person may already see
- *   on their own screen.
+ * - Stored: who may see the group (access), the first page of the feed's posts, this week's own daily
+ *   check-ins and workout posts, and the latest published weekly report. Each is what the person may
+ *   already see on their own screen. A filtered or searched feed, a single post, and the pages after
+ *   the first are not stored: the first screen is all a restart needs.
  * - Never stored: body check-ins and their trends, the check-in history, notifications, ratings and
  *   their raters, comments, the circle (membership), profiles and push subscriptions.
  *
@@ -27,8 +28,16 @@ import { clearSignedUrls } from '../signed-url-cache'
  */
 
 export const PERSIST_STORAGE_KEY = 'the-mirror-query-cache'
-export const PERSIST_BUSTER = 'v1'
+export const PERSIST_BUSTER = 'v2'
 export const PERSIST_MAX_AGE_MS = 24 * 60 * 60_000
+
+/** Keeps the first page of an infinite query (the feed) and leaves every other answer as it is. */
+function firstPageOnly(data: unknown): unknown {
+  if (typeof data !== 'object' || data === null) return data
+  const { pages, pageParams } = data as { pages?: unknown; pageParams?: unknown }
+  if (!Array.isArray(pages) || !Array.isArray(pageParams)) return data
+  return { pages: pages.slice(0, 1), pageParams: pageParams.slice(0, 1) }
+}
 
 /** Whether a query may be written to the device. Keys follow each feature's `*Keys` factory. */
 export function shouldPersistQuery(query: Pick<Query, 'queryKey'>): boolean {
@@ -68,9 +77,11 @@ export function persistOptions(
     maxAge: PERSIST_MAX_AGE_MS,
     buster: PERSIST_BUSTER,
     dehydrateOptions: {
+      serializeData: firstPageOnly,
       shouldDehydrateQuery: (query) =>
         query.state.status === 'success' && shouldPersistQuery(query),
-      // A reaction made offline is not saved: it cannot be sent again after a reload.
+      // A reaction made offline is not saved: it cannot be sent again after a reload. (The feed also
+      // refuses to send one while offline, so there is nothing to lose.)
       shouldDehydrateMutation: () => false,
     },
   }

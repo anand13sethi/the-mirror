@@ -1,17 +1,21 @@
-import { Inbox, Loader2 } from 'lucide-react'
-import { useRef } from 'react'
+import { Inbox, Loader2, SearchX } from 'lucide-react'
+import { useCallback, useState } from 'react'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
-import { FormAlert } from '@/components/common/FormAlert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { canEnter, useGroupAccess } from '@/features/access'
 import { useAuth } from '@/features/auth'
-import { PendingRatings, useRatingSummaries } from '@/features/ratings'
+import { useMembers } from '@/features/membership'
+import { PendingRatings } from '@/features/ratings'
 import { toAppError } from '@/lib/errors'
-import { forgetSignedUrl } from '@/lib/signed-url-cache'
+import { useOnline } from '@/lib/use-online'
+import { cn } from '@/lib/utils'
+import { pinRecap, uniquePosts } from '../feed-list'
+import { isFiltered } from '../filters'
 import { useFeedActions, useFeedPosts } from '../hooks/use-feed'
-import type { FeedPage, FeedPost } from '../types'
+import { NO_FILTERS, type FeedFilters } from '../types'
+import { FeedFilterBar } from './FeedFilterBar'
 import { PostCard } from './PostCard'
 
 type FeedProps = {
@@ -22,27 +26,25 @@ const TITLE = 'From the circle'
 const PLACEHOLDER_TEXT = 'Updates from the group will show here.'
 
 /**
- * The group's posts on Home, newest first, 20 at a time. Reactions and comments are for members;
- * the Ghost reads. Nothing here shows an email or a rating. The buttons are a convenience: the
- * database checks who may do what.
+ * The group's posts on Home, newest first, 20 at a time, narrowed by search, category or member
+ * when asked. Reactions, comments and votes are for members; the Ghost reads. Nothing here shows an
+ * email or a rating. The buttons are a convenience: the database checks who may do what.
  */
 export function Feed({ className }: FeedProps) {
   const { user } = useAuth()
   const { access, role, allowed, isConfigured } = useGroupAccess()
-  const posts = useFeedPosts(allowed)
-  // Every Showing Off post on the pages loaded so far, read in one request (before any early return,
-  // so the hooks run in the same order every time).
-  const showingOffIds = (posts.data?.pages ?? [])
-    .flatMap((page) => page.posts)
-    .filter((post) => post.kind === 'showing_off')
-    .map((post) => post.id)
-  const ratingsBatch = useRatingSummaries(showingOffIds, allowed && showingOffIds.length > 0)
-  // Settled means the batch is not being read any more: it has answered, failed, or was not needed.
-  // Until then the rating panels wait, so they are not asked one by one.
-  const ratingsReady = ratingsBatch.fetchStatus === 'idle'
-  const { react, remove, toggleReaction } = useFeedActions()
-  const photoRetries = useRef(new Set<string>())
+  const [filters, setFilters] = useState<FeedFilters>(NO_FILTERS)
+  const posts = useFeedPosts(allowed, filters)
+  const members = useMembers(allowed)
+  const { toggleReaction, removePost, resignPhoto } = useFeedActions()
+  const online = useOnline()
   const userId = user?.id ?? null
+  // One function for every card, so a memoised card re-renders only when its own post changes.
+  const onDelete = useCallback((postId: string) => void removePost(postId), [removePost])
+  const onPhotoError = useCallback(
+    (postId: string, photoPath: string | null) => void resignPhoto(postId, photoPath),
+    [resignPhoto],
+  )
 
   // Without a backend there is nothing to read: show the empty state and call nothing.
   if (!isConfigured) return <EmptyFeed className={className} />
@@ -65,35 +67,10 @@ export function Feed({ className }: FeedProps) {
   }
   if (!canEnter(role)) return <EmptyFeed className={className} />
 
-  if (!posts.data) {
-    if (posts.isError) {
-      return (
-        <Card variant="soft" className={className}>
-          <ErrorState
-            as="h2"
-            title={TITLE}
-            message={toAppError(posts.error).message}
-            onRetry={() => void posts.refetch()}
-          />
-        </Card>
-      )
-    }
-    return <LoadingFeed className={className} />
-  }
-
-  const list = uniquePosts(posts.data.pages)
-  const actionError = react.error ?? remove.error ?? (posts.isError ? posts.error : null)
-  // Only a delete holds the other controls: a reaction shows at once and never blocks the feed.
-  const busy = remove.isPending
-
-  // A signed link can expire while the page is open, or a request can fail. When a photo fails, its
-  // cached link is forgotten and the feed is read again, once per post, so the next link is new.
-  function retryPhoto(post: FeedPost) {
-    if (!post.photoPath || photoRetries.current.has(post.id)) return
-    photoRetries.current.add(post.id)
-    if (userId) forgetSignedUrl(userId, post.photoPath)
-    void posts.refetch()
-  }
+  const filtered = isFiltered(filters)
+  const list = posts.data ? uniquePosts(posts.data.pages) : []
+  // "Now" is when the feed was last read, which is as fresh as the list itself.
+  const shown = filtered ? list : pinRecap(list, posts.dataUpdatedAt)
 
   return (
     <section aria-labelledby="feed-heading" className={className}>
@@ -104,39 +81,61 @@ export function Feed({ className }: FeedProps) {
         <span className="eyebrow">Newest first</span>
       </div>
       <div className="grid gap-5">
-        <PendingRatings
-          enabled={role.isMember}
-          loadedPostIds={new Set(list.map((post) => post.id))}
-        />
-        {actionError && <FormAlert message={toAppError(actionError).message} />}
-        {list.length === 0 ? (
+        <FeedFilterBar filters={filters} onChange={setFilters} members={members.data ?? []} />
+        {!filtered && <PendingRatings enabled={role.isMember} />}
+        {!posts.data ? (
+          posts.isError ? (
+            <Card variant="soft">
+              <ErrorState
+                as="h3"
+                title="The feed"
+                message={toAppError(posts.error).message}
+                onRetry={() => void posts.refetch()}
+              />
+            </Card>
+          ) : (
+            <LoadingCards />
+          )
+        ) : shown.length === 0 ? (
           <Card variant="soft">
-            <EmptyState
-              as="h3"
-              icon={Inbox}
-              title="No posts yet"
-              description="Share an update and it will show up here."
-            />
+            {filtered ? (
+              <EmptyState
+                as="h3"
+                icon={SearchX}
+                title="Nothing matches"
+                description="Try other words, or clear the filters."
+                action={
+                  <Button type="button" variant="secondary" onClick={() => setFilters(NO_FILTERS)}>
+                    Clear filters
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState
+                as="h3"
+                icon={Inbox}
+                title="No posts yet"
+                description="Share an update and it will show up here."
+              />
+            )}
           </Card>
         ) : (
           <ul className="grid gap-5 sm:grid-cols-2 sm:gap-6">
-            {list.map((post) => (
-              <li key={post.id} id={`post-${post.id}`} className="scroll-mt-20">
+            {shown.map((post) => (
+              <li
+                key={post.id}
+                id={`post-${post.id}`}
+                className={cn('scroll-mt-20', post.kind === 'recap' && 'sm:col-span-2')}
+              >
                 <PostCard
                   post={post}
                   userId={userId}
                   canInteract={role.isMember}
-                  ratingsReady={ratingsReady}
-                  busy={busy}
-                  onReact={(emoji, on) => {
-                    remove.reset()
-                    toggleReaction(post.id, emoji, on)
-                  }}
-                  onDelete={() => {
-                    react.reset()
-                    remove.mutate(post)
-                  }}
-                  onPhotoError={() => retryPhoto(post)}
+                  isAdmin={role.isAdmin}
+                  online={online}
+                  onReact={toggleReaction}
+                  onDelete={onDelete}
+                  onPhotoError={onPhotoError}
                 />
               </li>
             ))}
@@ -167,20 +166,6 @@ export function Feed({ className }: FeedProps) {
   )
 }
 
-/** Pages can overlap when a new post arrives between two loads, so each post appears once. */
-function uniquePosts(pages: FeedPage[]): FeedPost[] {
-  const seen = new Set<string>()
-  const list: FeedPost[] = []
-  for (const page of pages) {
-    for (const post of page.posts) {
-      if (seen.has(post.id)) continue
-      seen.add(post.id)
-      list.push(post)
-    }
-  }
-  return list
-}
-
 function EmptyFeed({ className }: { className?: string }) {
   return (
     <Card variant="soft" className={className}>
@@ -189,17 +174,27 @@ function EmptyFeed({ className }: { className?: string }) {
   )
 }
 
-/** Three still placeholder cards of the real size, so the page does not jump when the posts arrive. */
+/** Still placeholder cards of the size of a text card, the most common, so the page does not jump. */
+function LoadingCards() {
+  return (
+    <div role="status" className="grid gap-5 sm:grid-cols-2 sm:gap-6">
+      <span className="sr-only">Loading the feed…</span>
+      {[0, 1, 2, 3].map((key) => (
+        <div
+          key={key}
+          aria-hidden="true"
+          className={cn('h-[236px] surface-soft sm:h-[240px]', key > 1 && 'hidden sm:block')}
+        />
+      ))}
+    </div>
+  )
+}
+
 function LoadingFeed({ className }: { className?: string }) {
   return (
     <section aria-labelledby="feed-heading" className={className}>
       <h2 id="feed-heading">{TITLE}</h2>
-      <div role="status" className="grid gap-5 sm:grid-cols-2 sm:gap-6">
-        <span className="sr-only">Loading the feed…</span>
-        {[0, 1].map((key) => (
-          <div key={key} aria-hidden="true" className="h-[468px] surface-soft sm:h-[480px]" />
-        ))}
-      </div>
+      <LoadingCards />
     </section>
   )
 }

@@ -4,7 +4,7 @@
 export { MembershipNotice } from './components/MembershipNotice'
 export { MembershipSheet } from './components/MembershipSheet'
 export { MembershipServiceContext } from './hooks/membership-service-context'
-export { membershipKeys } from './hooks/use-membership'
+export { membershipKeys, useMembers } from './hooks/use-membership'
 export type { MembershipService } from './services'
 export type {
   MemberSummary,

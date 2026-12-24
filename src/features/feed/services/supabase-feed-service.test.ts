@@ -1,13 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppError } from '@/lib/errors'
 import { clearSignedUrls } from '@/lib/signed-url-cache'
+import { NO_FILTERS } from '../types'
 import { FEED_PAGE_SIZE, PHOTO_URL_SECONDS, supabaseFeedService } from './supabase-feed-service'
 
 const from = vi.hoisted(() => vi.fn())
+const rpc = vi.hoisted(() => vi.fn())
 const createSignedUrls = vi.hoisted(() => vi.fn())
-const remove = vi.hoisted(() => vi.fn())
+const createSignedUrl = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/supabase/client', () => ({
-  getSupabase: () => ({ from, storage: { from: () => ({ createSignedUrls, remove }) } }),
+  getSupabase: () => ({
+    from,
+    rpc,
+    storage: { from: () => ({ createSignedUrls, createSignedUrl }) },
+  }),
 }))
 
 /** A signed link per path, as the storage API answers a batch request. */
@@ -30,9 +36,27 @@ function builder(result: Result) {
     then: (onOk: (value: Result) => unknown, onFail: (reason: unknown) => unknown) =>
       Promise.resolve(result).then(onOk, onFail),
   }
-  for (const method of ['select', 'order', 'range', 'in', 'eq', 'insert', 'delete', 'match']) {
+  for (const method of [
+    'select',
+    'order',
+    'limit',
+    'in',
+    'eq',
+    'ilike',
+    'or',
+    'insert',
+    'update',
+    'delete',
+    'match',
+  ]) {
     api[method] = vi.fn(() => api)
   }
+  api.maybeSingle = vi.fn(() =>
+    Promise.resolve({
+      ...result,
+      data: Array.isArray(result.data) ? ((result.data[0] as unknown) ?? null) : result.data,
+    }),
+  )
   return api
 }
 
@@ -50,6 +74,8 @@ const fail = (code: string, message: string): Result => ({
   error: { code, message },
 })
 
+const NO_REACTIONS: unknown[] = []
+
 const POST_ROW = {
   id: 'post-1',
   author_id: 'user-1',
@@ -58,8 +84,14 @@ const POST_ROW = {
   showing_off_category: null,
   body: 'Ran 5 km',
   photo_path: 'user-1/photo.jpg',
-  created_at: '2026-12-15T10:00:00Z',
+  created_at: '2026-12-15T10:00:00.123456+00:00',
+  edited_at: null,
+  recap_week: null,
+  recap_awards: null,
   author: { display_name: 'Alice' },
+  reactions: NO_REACTIONS,
+  comments: [{ count: 0 }],
+  poll_options: [],
 }
 
 beforeEach(() => {
@@ -68,58 +100,235 @@ beforeEach(() => {
   createSignedUrls.mockImplementation((paths: string[]) =>
     Promise.resolve({ data: paths.map((path) => signedItem(path)), error: null }),
   )
-  remove.mockResolvedValue({ data: [], error: null })
+})
+
+const first = (input: { userId?: string } = {}) => ({
+  userId: input.userId ?? 'user-1',
+  filters: NO_FILTERS,
+  cursor: null,
 })
 
 describe('supabaseFeedService.listPosts', () => {
-  it('maps posts with names, categories, photo links, reactions and comment counts', async () => {
+  it('maps a post with its name, categories, photo link, reactions, names and comment count', async () => {
     useTables({
-      posts: builder(ok([POST_ROW])),
-      reactions: builder(
+      posts: builder(
         ok([
-          { post_id: 'post-1', user_id: 'user-1', emoji: '🔥' },
-          { post_id: 'post-1', user_id: 'user-2', emoji: '🔥' },
-          { post_id: 'post-1', user_id: 'user-2', emoji: '💀' },
+          {
+            ...POST_ROW,
+            edited_at: '2026-12-15T10:05:00+00:00',
+            comments: [{ count: 2 }],
+            reactions: [
+              { user_id: 'user-1', emoji: '🔥', reactor: { display_name: 'Alice' } },
+              { user_id: 'user-2', emoji: '🔥', reactor: { display_name: 'Bob' } },
+              { user_id: 'user-2', emoji: '💀', reactor: { display_name: 'Bob' } },
+              { user_id: 'user-3', emoji: '💀', reactor: null },
+            ],
+          },
         ]),
       ),
-      comments: builder(ok([{ post_id: 'post-1' }, { post_id: 'post-1' }])),
     })
 
-    const page = await supabaseFeedService.listPosts({ userId: 'user-1', offset: 0 })
+    const page = await supabaseFeedService.listPosts(first())
 
     expect(page.hasMore).toBe(false)
     expect(page.posts).toHaveLength(1)
-    const [post] = page.posts
-    expect(post).toEqual({
+    expect(page.posts[0]).toEqual({
       id: 'post-1',
       kind: 'update',
       authorId: 'user-1',
       authorName: 'Alice',
-      createdAt: '2026-12-15T10:00:00Z',
+      createdAt: '2026-12-15T10:00:00.123456+00:00',
+      editedAt: '2026-12-15T10:05:00+00:00',
       updateCategory: 'workout',
       showingOffCategory: null,
       body: 'Ran 5 km',
       photoUrl: 'https://signed.example.test/user-1/photo.jpg',
       photoPath: 'user-1/photo.jpg',
       reactions: [
-        { emoji: '🔥', count: 2, mine: true },
-        { emoji: '💪', count: 0, mine: false },
-        { emoji: '👏', count: 0, mine: false },
-        { emoji: '😂', count: 0, mine: false },
-        { emoji: '💀', count: 1, mine: false },
-        { emoji: '🙌', count: 0, mine: false },
+        // The signed-in person is counted but not named: the screen says "You".
+        { emoji: '🔥', count: 2, mine: true, names: ['Bob'] },
+        { emoji: '💪', count: 0, mine: false, names: [] },
+        { emoji: '👏', count: 0, mine: false, names: [] },
+        { emoji: '😂', count: 0, mine: false, names: [] },
+        // A reactor whose profile cannot be read still counts, without a name.
+        { emoji: '💀', count: 2, mine: false, names: ['Bob'] },
+        { emoji: '🙌', count: 0, mine: false, names: [] },
       ],
       commentCount: 2,
+      poll: null,
+      recap: null,
     })
   })
 
-  it('signs every photo on the page in one request, for an hour', async () => {
+  it('reads a page in one request for the posts, with everything embedded', async () => {
+    const posts = builder(ok([{ ...POST_ROW, photo_path: null }]))
+    useTables({ posts })
+    await supabaseFeedService.listPosts(first())
+    expect(from).toHaveBeenCalledTimes(1)
+    expect(from).toHaveBeenCalledWith('posts')
+    const columns = (posts.select as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as string
+    for (const embedded of ['reactions(', 'comments(count)', 'poll_options(', 'poll_votes(']) {
+      expect(columns).toContain(embedded)
+    }
+    expect(columns).toContain('display_name')
+    expect(columns).not.toMatch(/email/)
+  })
+
+  it('maps a poll with its options in order and each voter by name', async () => {
+    useTables({
+      posts: builder(
+        ok([
+          {
+            ...POST_ROW,
+            kind: 'poll',
+            update_category: null,
+            photo_path: null,
+            body: 'Walk when?',
+            poll_options: [
+              { id: 'o2', sort_order: 2, label: 'Evening', poll_votes: [] },
+              {
+                id: 'o1',
+                sort_order: 1,
+                label: 'Morning',
+                poll_votes: [
+                  { user_id: 'user-2', voter: { display_name: 'Bob' } },
+                  { user_id: 'user-3', voter: null },
+                ],
+              },
+            ],
+          },
+        ]),
+      ),
+    })
+    const { posts } = await supabaseFeedService.listPosts(first())
+    expect(posts[0]?.poll).toEqual([
+      {
+        id: 'o1',
+        label: 'Morning',
+        voters: [
+          { userId: 'user-2', name: 'Bob' },
+          { userId: 'user-3', name: null },
+        ],
+      },
+      { id: 'o2', label: 'Evening', voters: [] },
+    ])
+  })
+
+  it('maps a recap with its awards and drops anything it does not recognise', async () => {
+    useTables({
+      posts: builder(
+        ok([
+          {
+            ...POST_ROW,
+            kind: 'recap',
+            author_id: null,
+            author: null,
+            update_category: null,
+            photo_path: null,
+            body: '',
+            recap_week: '2026-12-21',
+            recap_awards: [
+              { award: 'most_hyped', value: 7, winners: [{ name: 'Bob', post_id: 'post-9' }] },
+              { award: 'couch_mvp', value: 0, winners: [{ name: 'Alice' }, { name: 'Bob' }] },
+              { award: 'a_future_award', value: 1, winners: [{ name: 'Bob' }] },
+              { award: 'sleep_champion', value: 'many', winners: [] },
+            ],
+          },
+        ]),
+      ),
+    })
+    const { posts } = await supabaseFeedService.listPosts(first())
+    expect(posts[0]).toMatchObject({ kind: 'recap', authorId: null, authorName: null })
+    expect(posts[0]?.recap).toEqual({
+      week: '2026-12-21',
+      awards: [
+        { award: 'most_hyped', value: 7, winners: [{ name: 'Bob', postId: 'post-9' }] },
+        {
+          award: 'couch_mvp',
+          value: 0,
+          winners: [
+            { name: 'Alice', postId: null },
+            { name: 'Bob', postId: null },
+          ],
+        },
+      ],
+    })
+  })
+
+  it('pages by "older than the last post seen", on created_at and id', async () => {
+    const posts = builder(ok([]))
+    useTables({ posts })
+    await supabaseFeedService.listPosts({
+      ...first(),
+      cursor: { createdAt: '2026-12-15T10:00:00.123456+00:00', id: 'post-9' },
+    })
+    expect(posts.or).toHaveBeenCalledWith(
+      'created_at.lt.2026-12-15T10:00:00.123456+00:00,and(created_at.eq.2026-12-15T10:00:00.123456+00:00,id.lt.post-9)',
+    )
+    expect(posts.order).toHaveBeenNthCalledWith(1, 'created_at', { ascending: false })
+    expect(posts.order).toHaveBeenNthCalledWith(2, 'id', { ascending: false })
+  })
+
+  it('reads the first page with no cursor condition', async () => {
+    const posts = builder(ok([]))
+    useTables({ posts })
+    await supabaseFeedService.listPosts(first())
+    expect(posts.or).not.toHaveBeenCalled()
+  })
+
+  it('reads 20 with one extra row, and reports when there is more', async () => {
+    const rows = Array.from({ length: FEED_PAGE_SIZE + 1 }, (_, index) => ({
+      ...POST_ROW,
+      id: `post-${index}`,
+      photo_path: null,
+    }))
+    const posts = builder(ok(rows))
+    useTables({ posts })
+
+    const page = await supabaseFeedService.listPosts(first())
+
+    expect(posts.limit).toHaveBeenCalledWith(FEED_PAGE_SIZE + 1)
+    expect(page.hasMore).toBe(true)
+    expect(page.posts).toHaveLength(FEED_PAGE_SIZE)
+    expect(createSignedUrls).not.toHaveBeenCalled()
+  })
+
+  it('narrows by category, member and text on the server', async () => {
+    const posts = builder(ok([]))
+    useTables({ posts })
+    await supabaseFeedService.listPosts({
+      ...first(),
+      filters: {
+        category: { type: 'update', category: 'personal_best' },
+        authorId: 'user-2',
+        search: '  50% done_  ',
+      },
+    })
+    expect(posts.eq).toHaveBeenCalledWith('update_category', 'personal_best')
+    expect(posts.eq).toHaveBeenCalledWith('author_id', 'user-2')
+    // The search is trimmed and its wildcard characters are escaped.
+    expect(posts.ilike).toHaveBeenCalledWith('body', '%50\\% done\\_%')
+  })
+
+  it.each([
+    [{ type: 'showing_off', category: 'hair' }, 'showing_off_category', 'hair'],
+    [{ type: 'poll' }, 'kind', 'poll'],
+    [{ type: 'checkin' }, 'kind', 'checkin'],
+  ] as const)('filters %j by %s', async (category, column, value) => {
+    const posts = builder(ok([]))
+    useTables({ posts })
+    await supabaseFeedService.listPosts({
+      ...first(),
+      filters: { ...NO_FILTERS, category },
+    })
+    expect(posts.eq).toHaveBeenCalledWith(column, value)
+  })
+
+  it('signs every photo on the page in one request, for one hour', async () => {
     useTables({
       posts: builder(ok([POST_ROW, { ...POST_ROW, id: 'post-2', photo_path: 'user-2/two.jpg' }])),
-      reactions: builder(ok([])),
-      comments: builder(ok([])),
     })
-    await supabaseFeedService.listPosts({ userId: 'user-1', offset: 0 })
+    await supabaseFeedService.listPosts(first())
     expect(createSignedUrls).toHaveBeenCalledTimes(1)
     expect(createSignedUrls).toHaveBeenCalledWith(
       ['user-1/photo.jpg', 'user-2/two.jpg'],
@@ -129,29 +338,21 @@ describe('supabaseFeedService.listPosts', () => {
   })
 
   it('reuses a fresh link on the next read, so the same photo is not signed again', async () => {
-    useTables({
-      posts: builder(ok([POST_ROW])),
-      reactions: builder(ok([])),
-      comments: builder(ok([])),
-    })
-    const first = await supabaseFeedService.listPosts({ userId: 'user-1', offset: 0 })
-    const second = await supabaseFeedService.listPosts({ userId: 'user-1', offset: 0 })
+    useTables({ posts: builder(ok([POST_ROW])) })
+    const firstPage = await supabaseFeedService.listPosts(first())
+    const second = await supabaseFeedService.listPosts(first())
     expect(createSignedUrls).toHaveBeenCalledTimes(1)
-    expect(second.posts[0]?.photoUrl).toBe(first.posts[0]?.photoUrl)
+    expect(second.posts[0]?.photoUrl).toBe(firstPage.posts[0]?.photoUrl)
   })
 
   it('signs again once a cached link is close to expiring', async () => {
-    useTables({
-      posts: builder(ok([POST_ROW])),
-      reactions: builder(ok([])),
-      comments: builder(ok([])),
-    })
-    await supabaseFeedService.listPosts({ userId: 'user-1', offset: 0 })
+    useTables({ posts: builder(ok([POST_ROW])) })
+    await supabaseFeedService.listPosts(first())
     // Move the clock past the last ten minutes of the hour.
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(Date.now() + PHOTO_URL_SECONDS * 1000 - 5 * 60_000)
     try {
-      await supabaseFeedService.listPosts({ userId: 'user-1', offset: 0 })
+      await supabaseFeedService.listPosts(first())
     } finally {
       vi.useRealTimers()
     }
@@ -159,13 +360,9 @@ describe('supabaseFeedService.listPosts', () => {
   })
 
   it('never reuses one person’s link for another person', async () => {
-    useTables({
-      posts: builder(ok([POST_ROW])),
-      reactions: builder(ok([])),
-      comments: builder(ok([])),
-    })
-    await supabaseFeedService.listPosts({ userId: 'user-1', offset: 0 })
-    await supabaseFeedService.listPosts({ userId: 'user-2', offset: 0 })
+    useTables({ posts: builder(ok([POST_ROW])) })
+    await supabaseFeedService.listPosts(first())
+    await supabaseFeedService.listPosts(first({ userId: 'user-2' }))
     expect(createSignedUrls).toHaveBeenCalledTimes(2)
   })
 
@@ -173,46 +370,20 @@ describe('supabaseFeedService.listPosts', () => {
     createSignedUrls
       .mockRejectedValueOnce(new Error('network blip'))
       .mockResolvedValueOnce({ data: [signedItem('user-1/photo.jpg')], error: null })
-    useTables({
-      posts: builder(ok([POST_ROW])),
-      reactions: builder(ok([])),
-      comments: builder(ok([])),
-    })
-    const page = await supabaseFeedService.listPosts({ userId: 'user-1', offset: 0 })
+    useTables({ posts: builder(ok([POST_ROW])) })
+    const page = await supabaseFeedService.listPosts(first())
     expect(createSignedUrls).toHaveBeenCalledTimes(2)
     expect(page.posts[0]?.photoUrl).toBe('https://signed.example.test/user-1/photo.jpg')
 
     clearSignedUrls()
     createSignedUrls.mockRejectedValue(new Error('storage is down'))
-    const fallback = await supabaseFeedService.listPosts({ userId: 'user-1', offset: 0 })
+    const fallback = await supabaseFeedService.listPosts(first())
     expect(fallback.posts[0]).toMatchObject({ photoUrl: null, photoPath: 'user-1/photo.jpg' })
   })
 
-  it('reads one page of 20 with one extra row, and reports when there is more', async () => {
-    const rows = Array.from({ length: FEED_PAGE_SIZE + 1 }, (_, index) => ({
-      ...POST_ROW,
-      id: `post-${index}`,
-      photo_path: null,
-    }))
-    const posts = builder(ok(rows))
-    useTables({ posts, reactions: builder(ok([])), comments: builder(ok([])) })
-
-    const page = await supabaseFeedService.listPosts({ userId: 'user-1', offset: 20 })
-
-    expect(posts.range).toHaveBeenCalledWith(20, 20 + FEED_PAGE_SIZE)
-    expect(posts.order).toHaveBeenCalledWith('created_at', { ascending: false })
-    expect(page.hasMore).toBe(true)
-    expect(page.posts).toHaveLength(FEED_PAGE_SIZE)
-    expect(createSignedUrls).not.toHaveBeenCalled()
-  })
-
   it('shows no name for a post whose author cannot be read, and no photo when there is none', async () => {
-    useTables({
-      posts: builder(ok([{ ...POST_ROW, author: null, photo_path: null }])),
-      reactions: builder(ok([])),
-      comments: builder(ok([])),
-    })
-    const page = await supabaseFeedService.listPosts({ userId: 'user-1', offset: 0 })
+    useTables({ posts: builder(ok([{ ...POST_ROW, author: null, photo_path: null }])) })
+    const page = await supabaseFeedService.listPosts(first())
     expect(page.posts[0]).toMatchObject({ authorName: null, photoUrl: null, photoPath: null })
   })
 
@@ -234,10 +405,8 @@ describe('supabaseFeedService.listPosts', () => {
           { ...POST_ROW, id: 'post-2', photo_path: 'user-1/ok.jpg' },
         ]),
       ),
-      reactions: builder(ok([])),
-      comments: builder(ok([])),
     })
-    const page = await supabaseFeedService.listPosts({ userId: 'user-1', offset: 0 })
+    const page = await supabaseFeedService.listPosts(first())
     expect(page.posts.map((post) => [post.id, post.photoUrl])).toEqual([
       ['post-1', null],
       ['post-2', 'https://signed.example.test/user-1/ok.jpg'],
@@ -245,23 +414,57 @@ describe('supabaseFeedService.listPosts', () => {
     expect(page.posts[0]?.photoPath).toBe('user-1/broken.jpg')
   })
 
-  it('reads only the columns the feed needs: no email', async () => {
-    const posts = builder(ok([]))
-    useTables({ posts, reactions: builder(ok([])), comments: builder(ok([])) })
-    await supabaseFeedService.listPosts({ userId: 'user-1', offset: 0 })
-    const columns = (posts.select as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as string
-    expect(columns).toContain('display_name')
-    expect(columns).not.toMatch(/email/)
-  })
-
   it('throws a safe AppError, never the server text', async () => {
     useTables({ posts: builder(fail('42501', 'secret row detail')) })
-    const failure = await supabaseFeedService
-      .listPosts({ userId: 'user-1', offset: 0 })
-      .catch((error: unknown) => error)
+    const failure = await supabaseFeedService.listPosts(first()).catch((error: unknown) => error)
     expect(failure).toBeInstanceOf(AppError)
     expect((failure as AppError).code).toBe('forbidden')
     expect((failure as AppError).message).not.toContain('secret')
+  })
+})
+
+describe('supabaseFeedService.getPost', () => {
+  it('reads one post by id, in the same shape as a page', async () => {
+    const posts = builder(ok([{ ...POST_ROW, comments: [{ count: 3 }] }]))
+    useTables({ posts })
+    const post = await supabaseFeedService.getPost({ userId: 'user-1', postId: 'post-1' })
+    expect(posts.eq).toHaveBeenCalledWith('id', 'post-1')
+    expect(post).toMatchObject({ id: 'post-1', commentCount: 3, authorName: 'Alice' })
+  })
+
+  it('says not found for a post that is gone or hidden', async () => {
+    useTables({ posts: builder(ok([])) })
+    const failure = await supabaseFeedService
+      .getPost({ userId: 'user-1', postId: 'post-1' })
+      .catch((error: unknown) => error)
+    expect((failure as AppError).code).toBe('not_found')
+  })
+})
+
+describe('supabaseFeedService.listReactions', () => {
+  it('reads only the reactions of the posts asked for, with names', async () => {
+    const reactions = builder(
+      ok([{ post_id: 'post-1', user_id: 'user-2', emoji: '👏', reactor: { display_name: 'Bob' } }]),
+    )
+    useTables({ reactions })
+    const result = await supabaseFeedService.listReactions({
+      userId: 'user-1',
+      postIds: ['post-1', 'post-2'],
+    })
+    expect(reactions.in).toHaveBeenCalledWith('post_id', ['post-1', 'post-2'])
+    expect(result['post-1']?.find((reaction) => reaction.emoji === '👏')).toEqual({
+      emoji: '👏',
+      count: 1,
+      mine: false,
+      names: ['Bob'],
+    })
+    // A post with none still has all six.
+    expect(result['post-2']).toHaveLength(6)
+  })
+
+  it('asks for nothing when there are no posts', async () => {
+    expect(await supabaseFeedService.listReactions({ userId: 'user-1', postIds: [] })).toEqual({})
+    expect(from).not.toHaveBeenCalled()
   })
 })
 
@@ -348,42 +551,124 @@ describe('supabaseFeedService comments', () => {
     ])
   })
 
-  it('inserts a comment as the signed-in person', async () => {
+  it('inserts a comment as the signed-in person, with no mention column when nobody is named', async () => {
     const comments = builder(ok(null))
     useTables({ comments })
-    await supabaseFeedService.addComment({ userId: 'user-1', postId: 'post-1', body: 'Well done' })
+    await supabaseFeedService.addComment({
+      userId: 'user-1',
+      postId: 'post-1',
+      body: 'Well done',
+      mentionIds: [],
+    })
     expect(comments.insert).toHaveBeenCalledWith({
       post_id: 'post-1',
       author_id: 'user-1',
       body: 'Well done',
     })
   })
+
+  it('stores the ids of the members named with @', async () => {
+    const comments = builder(ok(null))
+    useTables({ comments })
+    await supabaseFeedService.addComment({
+      userId: 'user-1',
+      postId: 'post-1',
+      body: '@Bob well done',
+      mentionIds: ['user-2'],
+    })
+    expect(comments.insert).toHaveBeenCalledWith({
+      post_id: 'post-1',
+      author_id: 'user-1',
+      body: '@Bob well done',
+      mention_ids: ['user-2'],
+    })
+  })
+
+  it('deletes a comment by id, and says not found when no row was deleted', async () => {
+    const comments = builder(ok([{ id: 'c1' }]))
+    useTables({ comments })
+    await supabaseFeedService.deleteComment({ commentId: 'c1' })
+    expect(comments.eq).toHaveBeenCalledWith('id', 'c1')
+
+    useTables({ comments: builder(ok([])) })
+    const failure = await supabaseFeedService
+      .deleteComment({ commentId: 'c1' })
+      .catch((error: unknown) => error)
+    expect((failure as AppError).code).toBe('not_found')
+  })
 })
 
 describe('supabaseFeedService.deletePost', () => {
-  it('deletes the row, then removes its photo', async () => {
+  it('deletes the row and nothing else: the photo is removed by the database queue', async () => {
     const posts = builder(ok([{ id: 'post-1' }]))
     useTables({ posts })
-    await supabaseFeedService.deletePost({ postId: 'post-1', photoPath: 'user-1/photo.jpg' })
+    await supabaseFeedService.deletePost({ postId: 'post-1' })
     expect(posts.delete).toHaveBeenCalled()
     expect(posts.eq).toHaveBeenCalledWith('id', 'post-1')
-    expect(remove).toHaveBeenCalledWith(['user-1/photo.jpg'])
+    expect(createSignedUrls).not.toHaveBeenCalled()
   })
 
-  it('reports not found, and removes no photo, when no row was deleted', async () => {
+  it('reports not found when no row was deleted', async () => {
     useTables({ posts: builder(ok([])) })
     const failure = await supabaseFeedService
-      .deletePost({ postId: 'post-1', photoPath: 'user-1/photo.jpg' })
+      .deletePost({ postId: 'post-1' })
       .catch((error: unknown) => error)
     expect((failure as AppError).code).toBe('not_found')
-    expect(remove).not.toHaveBeenCalled()
+  })
+})
+
+describe('supabaseFeedService.editPost', () => {
+  it('changes only the text and returns what the database stored', async () => {
+    const posts = builder(ok([{ body: 'New text', edited_at: '2026-12-15T10:05:00+00:00' }]))
+    useTables({ posts })
+    const result = await supabaseFeedService.editPost({ postId: 'post-1', body: 'New text' })
+    expect(posts.update).toHaveBeenCalledWith({ body: 'New text' })
+    expect(posts.eq).toHaveBeenCalledWith('id', 'post-1')
+    expect(result).toEqual({ body: 'New text', editedAt: '2026-12-15T10:05:00+00:00' })
   })
 
-  it('still counts the delete as done when the photo cannot be removed', async () => {
-    useTables({ posts: builder(ok([{ id: 'post-1' }])) })
-    remove.mockRejectedValue(new Error('storage is down'))
-    await expect(
-      supabaseFeedService.deletePost({ postId: 'post-1', photoPath: 'user-1/photo.jpg' }),
-    ).resolves.toBeUndefined()
+  it('says the window is over when the database changes no row', async () => {
+    useTables({ posts: builder(ok([])) })
+    const failure = await supabaseFeedService
+      .editPost({ postId: 'post-1', body: 'Late' })
+      .catch((error: unknown) => error)
+    expect((failure as AppError).code).toBe('forbidden')
+    expect((failure as AppError).message).toBe('The 10 minutes to edit this post are over.')
+  })
+})
+
+describe('supabaseFeedService.votePoll', () => {
+  it('votes through the database function, which allows one vote per member', async () => {
+    rpc.mockResolvedValue({ data: null, error: null })
+    await supabaseFeedService.votePoll({ optionId: 'o1' })
+    expect(rpc).toHaveBeenCalledWith('vote_in_poll', { p_option: 'o1' })
+  })
+
+  it('throws a safe AppError when the vote is refused', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'raw detail' } })
+    const failure = await supabaseFeedService
+      .votePoll({ optionId: 'o1' })
+      .catch((error: unknown) => error)
+    expect((failure as AppError).code).toBe('forbidden')
+    expect((failure as AppError).message).not.toContain('raw detail')
+  })
+})
+
+describe('supabaseFeedService.signPhoto', () => {
+  it('signs one photo for an hour and remembers the link', async () => {
+    createSignedUrl.mockResolvedValue({
+      data: { signedUrl: 'https://signed.example.test/a' },
+      error: null,
+    })
+    const url = await supabaseFeedService.signPhoto({ userId: 'user-1', path: 'user-1/a.jpg' })
+    expect(url).toBe('https://signed.example.test/a')
+    expect(createSignedUrl).toHaveBeenCalledWith('user-1/a.jpg', PHOTO_URL_SECONDS)
+  })
+
+  it('gives null, not an error, when the photo cannot be signed', async () => {
+    createSignedUrl.mockResolvedValue({ data: null, error: { message: 'not found' } })
+    expect(await supabaseFeedService.signPhoto({ userId: 'user-1', path: 'x.jpg' })).toBeNull()
+    createSignedUrl.mockRejectedValue(new Error('offline'))
+    expect(await supabaseFeedService.signPhoto({ userId: 'user-1', path: 'x.jpg' })).toBeNull()
   })
 })
