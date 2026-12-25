@@ -7,6 +7,7 @@ import {
   REACTION_EMOJIS,
   type FeedPost,
 } from '@/features/feed'
+import { useDisplayName } from '@/features/profile'
 import type { ComposerKind } from '../types'
 
 type PreviewPanelProps = {
@@ -37,6 +38,7 @@ export function PreviewPanel({
   photoUrl,
 }: PreviewPanelProps) {
   const { user } = useAuth()
+  const name = useDisplayName()
   const headingId = useId()
   // One timestamp for the life of the panel, so the preview does not re-render on its own.
   const [createdAt] = useState(() => new Date().toISOString())
@@ -49,7 +51,7 @@ export function PreviewPanel({
       id: 'preview',
       kind,
       authorId: user?.id ?? 'preview-author',
-      authorName: user?.displayName ?? 'You',
+      authorName: name ?? 'You',
       createdAt,
       updateCategory: kind === 'update' && isUpdateCategory(update) ? update : null,
       showingOffCategory:
@@ -60,7 +62,7 @@ export function PreviewPanel({
       reactions: REACTION_EMOJIS.map((emoji) => ({ emoji, count: 0, mine: false })),
       commentCount: 0,
     }
-  }, [kind, rawBody, updateCategory, showingOffCategory, photoUrl, user, createdAt])
+  }, [kind, rawBody, updateCategory, showingOffCategory, photoUrl, user, name, createdAt])
 
   return (
     <section

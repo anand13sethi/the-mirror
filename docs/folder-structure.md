@@ -51,10 +51,10 @@ wireframe, icon PNGs and `package-lock.json` left out for readability), then ann
 │   │   │   ├── forms.ts           second public entry (lazy): LoginForm, RegisterForm
 │   │   │   ├── components/        AuthProvider, RequireAuth, PublicOnly, LoginForm, ...
 │   │   │   ├── hooks/             auth-context.ts, use-auth.ts
-│   │   │   ├── services/          the ONLY code here that may import Supabase
+│   │   │   ├── services/          the ONLY code here that may import Supabase; recovery-marker.ts keeps the reset-link marker in sessionStorage
 │   │   │   └── types/             AuthUser, AuthStatus, AuthChangeEvent, ...
 │   │   ├── access/                who may see the group (membership gate, admin check)
-│   │   │   ├── index.ts           PUBLIC ENTRY: RequireAccess, RequireAdmin, useAccess, types
+│   │   │   ├── index.ts           PUBLIC ENTRY: RequireAccess, RequireAdmin, useAccess, useGroupAccess (the one "may this person read the group" check), types
 │   │   │   ├── components/        RequireAccess, RequireAdmin, WaitingForApproval
 │   │   │   ├── hooks/             use-access.ts (TanStack Query), access-service-context.ts
 │   │   │   ├── services/          calls the is_member() and is_admin() functions
@@ -67,9 +67,9 @@ wireframe, icon PNGs and `package-lock.json` left out for readability), then ann
 │   │       └── types/             WaitingAccount, Proposal, MembershipAction
 │   ├── components/                shared UI, no business logic
 │   │   ├── ui/                    shadcn-style primitives (button, card, input, sheet, popover, ...), use-return-focus.ts and the Toaster
-│   │   ├── common/                states (loading, empty, error), FormField, OfflineBanner, ...
+│   │   ├── common/                states (loading, empty, error), FormField, OfflineBanner, ConfirmableAction (ask, then Confirm), ...
 │   │   ├── layout/                AppShell, AuthLayout, CenteredPage, Topbar, PageHeader, BrandMark
-│   │   └── navigation/            Sidebar, BottomNav (the floating pill), nav-items.ts (the one list of destinations)
+│   │   └── navigation/            Sidebar, BottomNav (the floating pill), nav-items.ts (the lists of destinations: members and the Ghost), use-nav-items.ts (picks the list for the role)
 │   ├── hooks/                     app-wide hooks (use-online-status.ts)
 │   ├── lib/                       shared helpers, none tied to a feature or to React components
 │   │   ├── errors.ts              AppError and error mapping

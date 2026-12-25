@@ -36,14 +36,18 @@ export class FakeAuthService implements AuthService {
 
   private initialUser: AuthUser | null
   private autoInitial: boolean
+  private recovery: boolean
 
   constructor(
     initialUser: AuthUser | null = null,
     /** Set false to stay in `loading` until `emit('INITIAL', ...)` is called. */
     autoInitial = true,
+    /** True when the session came from a password-reset link: PASSWORD_RECOVERY precedes INITIAL. */
+    recovery = false,
   ) {
     this.initialUser = initialUser
     this.autoInitial = autoInitial
+    this.recovery = recovery
   }
 
   onChange(callback: Listener) {
@@ -51,7 +55,9 @@ export class FakeAuthService implements AuthService {
     this.listeners.add(callback)
     if (this.autoInitial) {
       queueMicrotask(() => {
-        if (this.listeners.has(callback)) callback('INITIAL', this.initialUser)
+        if (!this.listeners.has(callback)) return
+        if (this.recovery && this.initialUser) callback('PASSWORD_RECOVERY', this.initialUser)
+        callback('INITIAL', this.initialUser)
       })
     }
     return () => {

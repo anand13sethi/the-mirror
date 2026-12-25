@@ -22,6 +22,7 @@ const proposal = (id: string, over: Partial<Proposal> = {}): Proposal => ({
   status: 'pending',
   yesCount: 0,
   noCount: 0,
+  yesNeeded: 2,
   myVote: null,
   admittedDirectly: false,
   ...over,

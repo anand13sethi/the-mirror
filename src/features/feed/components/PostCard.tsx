@@ -253,7 +253,7 @@ export function PostCard({
                   className="ml-auto"
                   onClick={() => setSheetOpen(true)}
                 >
-                  {isOwn ? 'See reviews' : 'Review'}
+                  {isOwn ? 'See reviews' : canInteract ? 'Review' : 'See ratings'}
                 </Button>
               )}
             </>

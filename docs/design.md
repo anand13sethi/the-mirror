@@ -100,7 +100,7 @@ In `src/components/ui/` (shadcn-style, hand-restyled):
 
 In `src/components/common/`: `LoadingState`, `EmptyState`, `ErrorState` (`role="alert"`, optional retry), `FormField`, `FormAlert`, `SubmitButton`, `FullPageLoading`, `OfflineBanner`.
 
-Shell (`src/components/layout/`, `src/components/navigation/`): `AppShell` (skip link, `<main id="main">`, focus moves to the new page's heading after navigation), `Topbar` (logo and wordmark on the left, the bell and the profile avatar on the right; on desktop the sidebar carries the brand), `Sidebar`, `BottomNav` (the floating pill), `PageHeader`, `PageContainer`, `CenteredPage`, `BrandMark`. Navigation lives only in `nav-items.ts`: Home, Progress, Update, Profile, **all equal**: Update is an ordinary item, not a call to action. The active item is marked by colour, a tiny dot and `aria-current="page"`; every icon has an accessible name; every target is at least 44px.
+Shell (`src/components/layout/`, `src/components/navigation/`): `AppShell` (skip link, `<main id="main">`, focus moves to the new page's heading after navigation), `Topbar` (logo and wordmark on the left, the bell and the profile avatar on the right; on desktop the sidebar carries the brand), `Sidebar`, `BottomNav` (the floating pill), `PageHeader`, `PageContainer`, `CenteredPage`, `BrandMark`. Navigation lives only in `nav-items.ts`: Home, Progress, Update, Profile, **all equal**: Update is an ordinary item, not a call to action. The Ghost sees Home, Members (its console) and Profile. The active item is marked by colour, a tiny dot and `aria-current="page"`; every icon has an accessible name; every target is at least 44px.
 
 `src/routes/design.tsx` is a preview of the primitives at `/design`, registered only when `import.meta.env.DEV` is true.
 
@@ -145,4 +145,4 @@ After adding, check: it did not overwrite `globals.css` tokens or existing compo
 
 ## Deferred
 
-- A future Content-Security-Policy needs `style-src` allowances for the inline styles that sonner and Radix inject.
+- The Content-Security-Policy keeps `style-src 'unsafe-inline'` for the inline styles that sonner and Radix inject. Dropping it needs nonces, which a static host cannot issue.

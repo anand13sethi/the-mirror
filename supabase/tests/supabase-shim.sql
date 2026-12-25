@@ -15,16 +15,19 @@ create schema auth;
 create table auth.users (
   id uuid primary key default gen_random_uuid(),
   email text,
+  -- Null until the person follows the confirmation link, as in GoTrue.
+  email_confirmed_at timestamptz,
   raw_user_meta_data jsonb,
   created_at timestamptz not null default now()
 );
 
--- Same bodies as the real functions: the claims come from PostgREST's per-request settings.
+-- Same bodies as the real functions: the claims come from PostgREST's per-request settings. A claims
+-- setting that was set and then reset reads as an empty string, which counts as no claims.
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(
     coalesce(
       current_setting('request.jwt.claim.sub', true),
-      (current_setting('request.jwt.claims', true)::jsonb ->> 'sub')
+      (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')
     ),
     ''
   )::uuid
@@ -34,7 +37,7 @@ create function auth.role() returns text language sql stable as $$
   select nullif(
     coalesce(
       current_setting('request.jwt.claim.role', true),
-      (current_setting('request.jwt.claims', true)::jsonb ->> 'role')
+      (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role')
     ),
     ''
   )::text

@@ -10,8 +10,13 @@
 # Permissions-Policy deliberately omits `camera`: the browser default is `self`, and the
 # photo-capture work decides later whether a stricter or explicit value is needed
 # (<input type="file" capture> does not depend on it; getUserMedia would need camera=(self)).
-# Content-Security-Policy is intentionally NOT set yet. It is deferred until the Supabase
-# (REST/Auth/Realtime) origins and the Tailwind/PWA inline needs are final.
+# Content-Security-Policy: scripts, the service worker, the manifest and fonts come from this origin
+# only. Supabase (REST, Auth, Storage, Realtime) is https://*.supabase.co and wss://*.supabase.co;
+# photos are signed Storage URLs (img-src) shown from blob:/data: while composing. style-src keeps
+# 'unsafe-inline' because Radix and Sonner set inline styles at runtime; scripts get no such allowance.
+# No form posts anywhere but here, nothing may frame the app, and plugins are off. Keep it on ONE line:
+# a header value is one line in this file. Local development against http://127.0.0.1:54321 is not
+# served by this file, so it is not listed.
 # Cloudflare adds X-Robots-Tag: noindex on workers.dev preview URLs itself; the value here
 # covers production and any custom domain.
 /*
@@ -19,6 +24,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
   Permissions-Policy: microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://*.supabase.co; font-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   X-Robots-Tag: noindex, nofollow
 
 # The SPA shell must always revalidate so a new deploy is picked up immediately.

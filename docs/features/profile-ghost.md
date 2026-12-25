@@ -36,10 +36,20 @@ Not built:
 
 ## The Ghost console (`/ghost`)
 
-The Ghost is an admin account, not a separate space. There is no navigation entry for it. The route
-sits behind `RequireAdmin`, which shows everyone else an empty page. The console also renders nothing
-for anyone who is not the Ghost. The page is titled **Members and accounts** and has three lists:
+The Ghost is an admin account. Its navigation is **Home · Members · Profile** (Members is this console;
+Progress and Update are for members and are not listed for the Ghost). The route sits behind
+`RequireAdmin`, which shows everyone else an empty page, and has no tab title for the same reason.
+The console also renders nothing for anyone who is not the Ghost. The page is titled **Members and
+accounts** and has these cards, in this order:
 
+- **How everyone is doing.** Per member (`ghost_member_overview()`): last post, last check-in day,
+  check-in days in the last 14 (`9/14`), whether notifications are on, and whether phone push is set
+  up. Counts, dates and two flags only: never body metrics, an endpoint or an email.
+- **Missed weekly reports.** Finished weeks with no report (`ghost_missed_report_weeks()`), each with
+  **Publish missed report**, which asks first ("Members are notified"), then calls
+  `admin_publish_missed_report(week)`. Publishing a week that already has a report does nothing.
+- **What the Ghost has done** (last card). The admin log: admitted, removed, deleted a post,
+  published a report, with who and when.
 - **Members.** Each member's display name, the date they joined (`memberships.joined_at`), and who
   admitted them if that is recorded. **Remove** asks for confirmation first ("Remove {name}? They
   will lose access to the group until they are admitted again."), then calls
@@ -49,8 +59,9 @@ for anyone who is not the Ghost. The page is titled **Members and accounts** and
   `admin_admit_member`. Admitting gives full read access to the group, so it is confirmed like the
   other changes.
 - **Recent posts.** The 20 most recent posts: the author's display name, the kind (Update,
-  Showing off or Check-in) and the time. The post body and photo are not shown. **Delete** asks for
-  confirmation, then deletes the post row. The stored photo is not deleted (see below).
+  Showing off or Check-in), the time, and a two-line snippet of the text or a 48px thumbnail of the
+  photo (a signed link, one request for the page). **Delete** asks for confirmation, then deletes the
+  post row and the stored photo, and the database logs it.
 
 What it reads and writes:
 
@@ -62,6 +73,9 @@ What it reads and writes:
 | Admit         | `admin_admit_member(target)`                                 | the Ghost              |
 | Remove        | `admin_remove_member(target)`                                | the Ghost              |
 | Delete a post | delete on `posts` (admin policy)                             | the Ghost              |
+| Overview      | `ghost_member_overview()`                                    | the Ghost              |
+| Missed weeks  | `ghost_missed_report_weeks()`, `admin_publish_missed_report` | the Ghost              |
+| Action log    | `admin_actions`                                              | the Ghost (admin read) |
 
 After any admit, remove or delete, every list is read again. Failures show the console's own copy,
 never the server's text. The database refuses an admission of the Ghost itself, and the console
@@ -69,9 +83,9 @@ shows that refusal as generic copy.
 
 Not built:
 
-- Photos are not removed from the private photo bucket when their post is deleted. Only the post
-  row goes; the stored file stays until a later change removes it.
-- No audit log, no editing of posts or accounts, and no post bodies or photos in the console.
+- No editing of posts or accounts.
+- The Ghost reads but does not react, comment, rate, vote or poke: in the feed its reaction buttons
+  are disabled with a "Read-only" note, and Showing Off posts say "See ratings" instead of "Review".
 - Membership votes and proposals stay on Home ([database.md](../database.md) covers them).
 
 ## Tests

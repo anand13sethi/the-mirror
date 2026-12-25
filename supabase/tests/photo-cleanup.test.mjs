@@ -9,7 +9,15 @@ import {
   cleanupBatch,
   secretMatches,
 } from '../functions/cleanup-photos/cleanup.ts'
-import { asUser, createDatabase, createUser, makeMember, resetData, rowsAs } from './harness.mjs'
+import {
+  asUser,
+  createDatabase,
+  createUser,
+  makeMember,
+  photoPath,
+  resetData,
+  rowsAs,
+} from './harness.mjs'
 
 const PERMISSION = /permission denied/
 
@@ -35,8 +43,8 @@ beforeEach(async () => {
 })
 
 /** A Showing Off post with a photo, written as its author. Returns the post id. */
-async function photoPost(author, name = 'photo.jpg') {
-  const path = `${author}/${name}`
+async function photoPost(author) {
+  const path = photoPath(author)
   const result = await asUser(
     db,
     author,
@@ -116,6 +124,10 @@ describe('who can see the queue', () => {
 })
 
 describe('the cleanup logic', () => {
+  const owner = '5d1f0c2e-7a34-4b8e-9c61-0a2b3c4d5e6f'
+  /** The nth valid queued path: the cleanup refuses anything that is not `<uuid>/<uuid>.jpg`. */
+  const path = (n) => `${owner}/${String(n).padStart(8, '0')}-2c5d-4f3a-8e10-6d7c8b9a0f12.jpg`
+
   /** A store that records what it was asked to do, with the queue as a list. */
   function storeWith(paths, { failRemove = false } = {}) {
     const queue = [...paths]
@@ -138,33 +150,33 @@ describe('the cleanup logic', () => {
   }
 
   it('removes the files and then forgets them', async () => {
-    const { store, calls } = storeWith(['a/1.jpg', 'b/2.jpg'])
-    expect(await cleanupBatch(store)).toEqual({ removed: 2 })
-    expect(calls.removed).toEqual(['a/1.jpg', 'b/2.jpg'])
-    expect(calls.forgotten).toEqual(['a/1.jpg', 'b/2.jpg'])
+    const { store, calls } = storeWith([path(1), path(2)])
+    expect(await cleanupBatch(store)).toEqual({ removed: 2, refused: 0 })
+    expect(calls.removed).toEqual([path(1), path(2)])
+    expect(calls.forgotten).toEqual([path(1), path(2)])
   })
 
   it('does nothing and succeeds on an empty queue', async () => {
     const { store, calls } = storeWith([])
-    expect(await cleanupBatch(store)).toEqual({ removed: 0 })
+    expect(await cleanupBatch(store)).toEqual({ removed: 0, refused: 0 })
     expect(calls.removed).toEqual([])
   })
 
   it('keeps the record when the file cannot be removed, so the next run tries again', async () => {
-    const { store, calls, queue } = storeWith(['a/1.jpg'], { failRemove: true })
+    const { store, calls, queue } = storeWith([path(1)], { failRemove: true })
     await expect(cleanupBatch(store)).rejects.toThrow('storage is down')
     expect(calls.forgotten).toEqual([])
-    expect(queue).toEqual(['a/1.jpg'])
+    expect(queue).toEqual([path(1)])
   })
 
   it('handles at most one batch per run', async () => {
-    const many = Array.from({ length: BATCH_SIZE + 5 }, (_, i) => `a/${i}.jpg`)
+    const many = Array.from({ length: BATCH_SIZE + 5 }, (_, i) => path(i))
     const { store } = storeWith(many)
     expect((await cleanupBatch(store)).removed).toBe(BATCH_SIZE)
   })
 
   it('removes and forgets in groups, so a long queue never builds one huge request', async () => {
-    const many = Array.from({ length: 250 }, (_, i) => `a/${i}.jpg`)
+    const many = Array.from({ length: 250 }, (_, i) => path(i))
     const { store, calls } = storeWith(many)
     const seen = { removeSizes: [], forgetSizes: [] }
     const removeFiles = store.removeFiles
@@ -177,14 +189,14 @@ describe('the cleanup logic', () => {
       seen.forgetSizes.push(files.length)
       await forgetQueued(files)
     }
-    expect(await cleanupBatch(store)).toEqual({ removed: 250 })
+    expect(await cleanupBatch(store)).toEqual({ removed: 250, refused: 0 })
     expect(seen.removeSizes).toEqual([100, 100, 50])
     expect(seen.forgetSizes).toEqual([100, 100, 50])
     expect(calls.forgotten).toHaveLength(250)
   })
 
   it('keeps the groups already removed when a later group fails', async () => {
-    const many = Array.from({ length: 150 }, (_, i) => `a/${i}.jpg`)
+    const many = Array.from({ length: 150 }, (_, i) => path(i))
     const { store, calls, queue } = storeWith(many)
     let removeCalls = 0
     const removeFiles = store.removeFiles

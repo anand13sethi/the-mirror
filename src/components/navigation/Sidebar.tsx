@@ -1,11 +1,12 @@
 import { NavLink } from 'react-router'
 import { BrandLockup } from '@/components/layout/BrandMark'
 import { BRAND } from '@/components/layout/brand'
-import { NAV_ITEMS } from '@/components/navigation/nav-items'
+import { useNavItems } from '@/components/navigation/use-nav-items'
 import { cn } from '@/lib/utils'
 
 /** The dark side rail, desktop only (901px and up). Below that, the pill footer takes over. */
 export function Sidebar() {
+  const navItems = useNavItems()
   return (
     <aside className="sticky top-0 hidden h-dvh flex-col bg-sidebar px-5 py-8 text-sidebar-accent-foreground md:flex">
       <div className="px-2">
@@ -15,7 +16,7 @@ export function Sidebar() {
         </p>
       </div>
       <nav aria-label="Primary" className="mt-12 grid gap-1">
-        {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+        {navItems.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}

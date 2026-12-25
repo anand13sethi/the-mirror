@@ -16,12 +16,18 @@ export function showUpdatePrompt(reload: () => void, onDismiss: () => void) {
 }
 
 /**
- * Registers the service worker. Production builds only: in dev and in tests this does nothing,
- * and the branch (with the `virtual:pwa-register` import) is removed from dev bundles.
+ * Registers the service worker once the page has finished loading, so installing it and filling
+ * the offline precache never compete with the app's own first requests. Production builds only: in
+ * dev and in tests this does nothing, and the branch (with the `virtual:pwa-register` import) is
+ * removed from dev bundles.
  */
 export function registerPwa() {
   if (!import.meta.env.PROD) return
-  void import('virtual:pwa-register').then(({ registerSW }) => {
-    startPwa({ register: registerSW, showUpdatePrompt })
-  })
+  const start = () => {
+    void import('virtual:pwa-register').then(({ registerSW }) => {
+      startPwa({ register: registerSW, showUpdatePrompt })
+    })
+  }
+  if (document.readyState === 'complete') start()
+  else window.addEventListener('load', start, { once: true })
 }

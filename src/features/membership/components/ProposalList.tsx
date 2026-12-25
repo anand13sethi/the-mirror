@@ -77,8 +77,8 @@ function ProposalRow({
         )}
       </div>
       <p className="subtitle text-[13px]">
-        Proposed by {proposal.proposerName ?? 'a former member'} · Yes {proposal.yesCount} · No{' '}
-        {proposal.noCount}
+        Proposed by {proposal.proposerName ?? 'a former member'} · Yes {proposal.yesCount}
+        {decided ? '' : ` · ${proposal.yesNeeded} needed`} · No {proposal.noCount}
       </p>
       {canVote && (
         <div className="flex gap-2">

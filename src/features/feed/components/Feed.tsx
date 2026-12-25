@@ -5,7 +5,7 @@ import { ErrorState } from '@/components/common/ErrorState'
 import { FormAlert } from '@/components/common/FormAlert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { canEnter, useAccess } from '@/features/access'
+import { canEnter, useGroupAccess } from '@/features/access'
 import { useAuth } from '@/features/auth'
 import { PendingRatings, useRatingSummaries } from '@/features/ratings'
 import { toAppError } from '@/lib/errors'
@@ -27,10 +27,8 @@ const PLACEHOLDER_TEXT = 'Updates from the group will show here.'
  * database checks who may do what.
  */
 export function Feed({ className }: FeedProps) {
-  const { user, status, isConfigured } = useAuth()
-  const access = useAccess()
-  const role = access.data
-  const allowed = isConfigured && status === 'authenticated' && role !== undefined && canEnter(role)
+  const { user } = useAuth()
+  const { access, role, allowed, isConfigured } = useGroupAccess()
   const posts = useFeedPosts(allowed)
   // Every Showing Off post on the pages loaded so far, read in one request (before any early return,
   // so the hooks run in the same order every time).

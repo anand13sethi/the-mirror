@@ -9,9 +9,12 @@ export const ghostKeys = {
   members: (userId: string | null) => [...ghostKeys.all(userId), 'members'] as const,
   waiting: (userId: string | null) => [...ghostKeys.all(userId), 'waiting'] as const,
   posts: (userId: string | null) => [...ghostKeys.all(userId), 'posts'] as const,
+  overview: (userId: string | null) => [...ghostKeys.all(userId), 'overview'] as const,
+  missedWeeks: (userId: string | null) => [...ghostKeys.all(userId), 'missed-weeks'] as const,
+  actions: (userId: string | null) => [...ghostKeys.all(userId), 'actions'] as const,
 }
 
-/** The three reads share one rule: nothing runs unless the caller says it may (the Ghost). */
+/** The reads share one rule: nothing runs unless the caller says it may (the Ghost). */
 function useGhostQuery<T>(
   enabled: boolean,
   key: (userId: string | null) => readonly unknown[],
@@ -39,8 +42,20 @@ export function useGhostPosts(enabled: boolean) {
   return useGhostQuery(enabled, ghostKeys.posts, (s) => s.listRecentPosts())
 }
 
+export function useGhostOverview(enabled: boolean) {
+  return useGhostQuery(enabled, ghostKeys.overview, (s) => s.listOverview())
+}
+
+export function useGhostMissedWeeks(enabled: boolean) {
+  return useGhostQuery(enabled, ghostKeys.missedWeeks, (s) => s.listMissedWeeks())
+}
+
+export function useGhostActions(enabled: boolean) {
+  return useGhostQuery(enabled, ghostKeys.actions, (s) => s.listActions())
+}
+
 /**
- * Admit, remove and delete as one mutation, so the console has a single pending state and a
+ * Admit, remove, delete and publish as one mutation, so the console has a single pending state and a
  * single error. Whatever happens, every list is read again.
  */
 export function useGhostAction() {
@@ -49,7 +64,7 @@ export function useGhostAction() {
   const queryClient = useQueryClient()
   const userId = user?.id ?? null
   return useMutation({
-    mutationFn: async (action: GhostAction) => {
+    mutationFn: async (action: GhostAction): Promise<void> => {
       switch (action.type) {
         case 'admit':
           return service.admit(action.userId)
@@ -57,6 +72,8 @@ export function useGhostAction() {
           return service.remove(action.userId)
         case 'delete-post':
           return service.deletePost(action.postId)
+        case 'publish-report':
+          return void (await service.publishMissedReport(action.week))
       }
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ghostKeys.all(userId) }),

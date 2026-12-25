@@ -8,8 +8,15 @@ import { FakeAuthService, TEST_USER } from '@/test/fake-auth-service'
 import { fakeGhostService } from '@/test/fake-ghost-service'
 import { TestProviders } from '@/test/TestProviders'
 import { GhostServiceContext } from '../hooks/ghost-service-context'
-import type { GhostMember, GhostWaitingAccount, RecentPost } from '../types'
+import type {
+  AdminActionEntry,
+  GhostMember,
+  GhostWaitingAccount,
+  MemberActivity,
+  RecentPost,
+} from '../types'
 import { GhostConsole } from './GhostConsole'
+import { formatDay } from './format'
 
 const BOB: GhostMember = {
   id: 'm1',
@@ -33,13 +40,66 @@ const POST: RecentPost = {
   authorName: 'Erin',
   kind: 'update',
   createdAt: '2026-12-15T08:00:00Z',
+  body: 'Ran five kilometres before work',
+  photoUrl: null,
 }
 const CHECKIN: RecentPost = {
   id: 'p2',
   authorName: 'Frank',
   kind: 'checkin',
   createdAt: '2026-12-15T07:00:00Z',
+  body: '',
+  photoUrl: null,
 }
+const PHOTO_POST: RecentPost = {
+  id: 'p3',
+  authorName: 'Gita',
+  kind: 'showing_off',
+  createdAt: '2026-12-15T06:00:00Z',
+  body: '',
+  photoUrl: 'https://files.example.test/signed/thumb.jpg',
+}
+const ACTIVITY: MemberActivity = {
+  userId: 'm1',
+  displayName: 'Hana',
+  lastPostAt: '2026-12-14T08:00:00Z',
+  lastCheckinDay: '2026-12-14',
+  checkinDays14: 9,
+  notificationsOn: true,
+  pushEnabled: false,
+}
+const QUIET: MemberActivity = {
+  userId: 'm2',
+  displayName: 'Ivo',
+  lastPostAt: null,
+  lastCheckinDay: null,
+  checkinDays14: 0,
+  notificationsOn: false,
+  pushEnabled: true,
+}
+const LOG: AdminActionEntry[] = [
+  {
+    id: 'a1',
+    action: 'admit',
+    target: 'Dana',
+    createdAt: '2026-12-15T09:30:00Z',
+    actorName: 'Ghost',
+  },
+  {
+    id: 'a2',
+    action: 'delete_post',
+    target: 'post by Erin',
+    createdAt: '2026-12-15T09:00:00Z',
+    actorName: null,
+  },
+  {
+    id: 'a3',
+    action: 'publish_report',
+    target: 'week of 2026-11-02',
+    createdAt: '2026-12-14T09:00:00Z',
+    actorName: 'Ghost',
+  },
+]
 
 type Options = { isAdmin?: boolean }
 
@@ -75,6 +135,9 @@ describe('GhostConsole: who sees it', () => {
     expect(service.listMembers).not.toHaveBeenCalled()
     expect(service.listWaiting).not.toHaveBeenCalled()
     expect(service.listRecentPosts).not.toHaveBeenCalled()
+    expect(service.listOverview).not.toHaveBeenCalled()
+    expect(service.listMissedWeeks).not.toHaveBeenCalled()
+    expect(service.listActions).not.toHaveBeenCalled()
   })
 })
 
@@ -107,9 +170,11 @@ describe('GhostConsole: lists', () => {
 
   it('shows empty text when there is nothing to list', async () => {
     renderConsole(fakeGhostService())
-    expect(await screen.findByText('No members yet.')).toBeInTheDocument()
+    expect(await screen.findAllByText('No members yet.')).toHaveLength(1)
     expect(screen.getByText('No one is waiting.')).toBeInTheDocument()
     expect(screen.getByText('No posts yet.')).toBeInTheDocument()
+    expect(screen.getByText('No weekly report is missing.')).toBeInTheDocument()
+    expect(screen.getByText('Nothing yet.')).toBeInTheDocument()
   })
 
   it('shows a safe message and retries a list that failed to load', async () => {
@@ -219,5 +284,119 @@ describe('GhostConsole: failures', () => {
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Something went wrong. Please try again.')
     expect(document.body.textContent).not.toContain('secret server detail')
+  })
+})
+
+describe('GhostConsole: recent posts', () => {
+  it('shows a text snippet, and a thumbnail for a photo', async () => {
+    renderConsole(fakeGhostService({ posts: [POST, PHOTO_POST, CHECKIN] }))
+    const post = (await screen.findByText('Erin')).closest('li') as HTMLElement
+    expect(within(post).getByText('Ran five kilometres before work')).toBeInTheDocument()
+    expect(within(post).queryByRole('img')).not.toBeInTheDocument()
+
+    const photo = screen.getByText('Gita').closest('li') as HTMLElement
+    expect(within(photo).getByRole('img', { name: 'Photo in the post by Gita' })).toHaveAttribute(
+      'src',
+      PHOTO_POST.photoUrl,
+    )
+  })
+
+  it('shortens a long text to a snippet', async () => {
+    const long = { ...POST, body: `${'word '.repeat(60)}end` }
+    renderConsole(fakeGhostService({ posts: [long] }))
+    const post = (await screen.findByText('Erin')).closest('li') as HTMLElement
+    const text = within(post).getByText(/^word word/).textContent ?? ''
+    expect(text.length).toBeLessThanOrEqual(125)
+    expect(text.endsWith('…')).toBe(true)
+  })
+})
+
+describe('GhostConsole: how everyone is doing', () => {
+  it('shows dates, the 14-day count and the two flags, and nothing private', async () => {
+    renderConsole(fakeGhostService({ overview: [ACTIVITY, QUIET] }))
+    const hana = (await screen.findByText('Hana')).closest('li') as HTMLElement
+    expect(within(hana).getByText(/Last post .*2026/)).toBeInTheDocument()
+    expect(
+      within(hana).getByText(new RegExp(`Last check-in ${formatDay('2026-12-14')}`)),
+    ).toBeInTheDocument()
+    expect(within(hana).getByText('9/14 days checked in')).toBeInTheDocument()
+    expect(within(hana).getByText(/Notifications on/)).toBeInTheDocument()
+    expect(within(hana).getByText(/Phone push not set up/)).toBeInTheDocument()
+
+    const ivo = screen.getByText('Ivo').closest('li') as HTMLElement
+    expect(within(ivo).getByText(/Last post never · Last check-in never/)).toBeInTheDocument()
+    expect(within(ivo).getByText('0/14 days checked in')).toBeInTheDocument()
+    expect(within(ivo).getByText(/Notifications off/)).toBeInTheDocument()
+    expect(within(ivo).getByText(/Phone push set up/)).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/weight|waist|body fat|https?:\/\/push/i)
+  })
+})
+
+describe('GhostConsole: missed weekly reports', () => {
+  const missed = () => fakeGhostService({ missedWeeks: ['2026-11-09', '2026-11-02'] })
+
+  it('lists each missed week with a Publish missed report button', async () => {
+    renderConsole(missed())
+    expect(await screen.findByText(`Week of ${formatDay('2026-11-09')}`)).toBeInTheDocument()
+    expect(screen.getByText(`Week of ${formatDay('2026-11-02')}`)).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /^Publish missed report week of / })).toHaveLength(
+      2,
+    )
+  })
+
+  it('asks first, then publishes that week and reads the lists again', async () => {
+    const service = missed()
+    renderConsole(service)
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Publish missed report week of ${formatDay('2026-11-02')}`,
+      }),
+    )
+    expect(
+      screen.getByText(
+        `Publish the report for the week of ${formatDay('2026-11-02')}? Members are notified.`,
+      ),
+    ).toBeInTheDocument()
+    expect(service.publishMissedReport).not.toHaveBeenCalled()
+    await user.click(
+      screen.getByRole('button', {
+        name: `Confirm publish missed report week of ${formatDay('2026-11-02')}`,
+      }),
+    )
+    await waitFor(() => expect(service.publishMissedReport).toHaveBeenCalledWith('2026-11-02'))
+    await waitFor(() => expect(service.listMissedWeeks.mock.calls.length).toBeGreaterThanOrEqual(2))
+    await waitFor(() => expect(service.listActions.mock.calls.length).toBeGreaterThanOrEqual(2))
+  })
+
+  it('does nothing when the Ghost cancels', async () => {
+    const service = missed()
+    renderConsole(service)
+    const user = userEvent.setup()
+    await user.click((await screen.findAllByRole('button', { name: /^Publish missed report/ }))[0]!)
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(service.publishMissedReport).not.toHaveBeenCalled()
+  })
+
+  it('shows safe text when publishing fails', async () => {
+    const service = missed()
+    service.publishMissedReport.mockRejectedValueOnce(new Error('secret server detail'))
+    renderConsole(service)
+    const user = userEvent.setup()
+    await user.click((await screen.findAllByRole('button', { name: /^Publish missed report/ }))[0]!)
+    await user.click(screen.getByRole('button', { name: /^Confirm publish missed report/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong')
+    expect(document.body.textContent).not.toContain('secret server detail')
+  })
+})
+
+describe('GhostConsole: the action log', () => {
+  it('reads each line in words, with who did it and when', async () => {
+    renderConsole(fakeGhostService({ actions: LOG }))
+    expect(await screen.findByText('Ghost admitted Dana')).toBeInTheDocument()
+    expect(screen.getByText('A former Ghost deleted a post by Erin')).toBeInTheDocument()
+    expect(
+      screen.getByText('Ghost published the report for the week of 2026-11-02'),
+    ).toBeInTheDocument()
   })
 })

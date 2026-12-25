@@ -32,6 +32,7 @@ const OPEN: Proposal = {
   status: 'pending',
   yesCount: 1,
   noCount: 2,
+  yesNeeded: 3,
   myVote: null,
   admittedDirectly: false,
 }
@@ -42,6 +43,7 @@ const DONE: Proposal = {
   status: 'approved',
   yesCount: 3,
   noCount: 0,
+  yesNeeded: 2,
   myVote: true,
   admittedDirectly: false,
 }
@@ -172,16 +174,27 @@ describe('MembershipSheet: a member', () => {
     const service = fakeMembershipService({ waiting: [DANA] })
     renderSheet(service)
     await userEvent.click(await screen.findByRole('button', { name: 'Propose Dana' }))
+    expect(service.propose).not.toHaveBeenCalled()
+    expect(
+      screen.getByText('Propose Dana? The members vote on whether to admit them.'),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm propose Dana' }))
     await waitFor(() => expect(service.propose).toHaveBeenCalledWith('waiting-1'))
     await waitFor(() => expect(service.listWaiting).toHaveBeenCalledTimes(2))
     expect(toast).toHaveBeenCalledWith('Proposed. Now the circle decides.')
+  })
+
+  it('shows only the votes for a decided proposal, with no "needed" count', async () => {
+    renderSheet(fakeMembershipService({ proposals: [DONE] }))
+    expect(await screen.findByText(/Proposed by Bob · Yes 3 · No 0/)).toBeInTheDocument()
+    expect(screen.queryByText(/needed/)).not.toBeInTheDocument()
   })
 
   it('shows proposals with who proposed, the counts, and Yes and No votes', async () => {
     const service = fakeMembershipService({ proposals: [OPEN] })
     renderSheet(service)
     expect(await screen.findByRole('heading', { level: 3, name: 'Proposals' })).toBeInTheDocument()
-    expect(screen.getByText(/Proposed by Alice · Yes 1 · No 2/)).toBeInTheDocument()
+    expect(screen.getByText(/Proposed by Alice · Yes 1 · 3 needed · No 2/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Vote yes for Eli' }))
     await waitFor(() => expect(service.vote).toHaveBeenCalledWith('proposal-1', true))
     await userEvent.click(screen.getByRole('button', { name: 'Vote no for Eli' }))
@@ -236,6 +249,7 @@ describe('MembershipSheet: a member', () => {
     )
     renderSheet(service)
     await userEvent.click(await screen.findByRole('button', { name: 'Propose Dana' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm propose Dana' }))
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent("Something in that doesn't look right")
     expect(alert).not.toHaveTextContent(/duplicate key|unique index/)
@@ -268,14 +282,25 @@ describe('MembershipSheet: the admin', () => {
     expect(screen.getByRole('button', { name: 'Remove Bob' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /propose/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /vote/i })).not.toBeInTheDocument()
-    expect(screen.getByText(/Yes 1 · No 2/)).toBeInTheDocument()
+    expect(screen.getByText(/Yes 1 · 3 needed · No 2/)).toBeInTheDocument()
   })
 
   it('admits through the service', async () => {
     const service = fakeMembershipService({ waiting: [DANA] })
     renderSheet(service, { access: ADMIN })
     await userEvent.click(await screen.findByRole('button', { name: 'Admit Dana' }))
+    expect(service.admit).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm admit Dana' }))
     await waitFor(() => expect(service.admit).toHaveBeenCalledWith('waiting-1'))
+  })
+
+  it('does not admit when the Ghost cancels the confirmation', async () => {
+    const service = fakeMembershipService({ waiting: [DANA] })
+    renderSheet(service, { access: ADMIN })
+    await userEvent.click(await screen.findByRole('button', { name: 'Admit Dana' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(service.admit).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Admit Dana' })).toBeInTheDocument()
   })
 
   it('asks to confirm before removing a member', async () => {

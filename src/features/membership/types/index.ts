@@ -23,6 +23,8 @@ export type Proposal = {
   status: ProposalStatus
   yesCount: number
   noCount: number
+  /** How many yes votes admit them: more than half of the current members. */
+  yesNeeded: number
   /** The caller's own vote; null if they have not voted (always null for the Ghost). */
   myVote: boolean | null
   /** Approved because the Ghost admitted them directly, so the vote counts do not apply. */

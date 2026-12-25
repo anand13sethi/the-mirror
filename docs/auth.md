@@ -50,6 +50,23 @@ the name as `user_metadata.display_name` and sets `emailRedirectTo` to
 - `signed_in` (confirmation switched off for development): a session exists straight away, the
   provider announces it, and `PublicOnly` redirects.
 
+### The waiting list needs a confirmed email
+
+Only accounts whose email is confirmed (`auth.users.email_confirmed_at is not null`) appear on the
+waiting list or can be proposed or admitted, so an address nobody owns can never be let in. The rule
+is `public.waiting_account_ids()`, used by `waiting_accounts()`, `propose_member()` and
+`admin_admit_member()` (see [database.md](database.md#access-and-security-migrations)); the email
+itself is never returned. This depends on **Confirm email** staying on. The local stack
+(`supabase/config.jsonc`) has it on, with a minimum password length of 8 and secure password change
+on; the hosted project needs the same three settings by hand (the owner checklist in
+[deployment.md](deployment.md#owner-checklist-supabase-auth-settings-for-the-hosted-project)). Locally,
+confirmation emails arrive in the Mailpit inbox of `supabase start` (not a real mailbox).
+
+The display name never falls back to the email: with no name in the metadata a person is "Member".
+The header avatar and the composer preview read the name from the profile, so a rename shows at once.
+On the waiting screen, "Your friends will see you as {name}" uses the sign-up name, which is the
+profile name until admitted (nobody can rename before then).
+
 **Password reset.** Three parts, all public:
 
 1. **Request.** `/login` has a "Forgot password?" link to `/forgot-password`. The form asks for an
@@ -60,16 +77,23 @@ the name as `user_metadata.display_name` and sets `emailRedirectTo` to
    malformed address is still caught by the form's own validation, which reveals nothing either.
 2. **Link.** The email link opens `/reset-password`. The client exchanges the link's PKCE code for
    a session on page load (`detectSessionInUrl`), the same mechanism as email confirmation, which
-   is why the link works only in the browser that asked for it. The `PASSWORD_RECOVERY` event is
-   still ignored: the page reads the session, which the exchange has already created. This is the
-   one place where a session is not an ordinary sign-in, so the reset route sits **outside**
-   `PublicOnly`. Otherwise `PublicOnly` would send the new session straight to `/home` before the
-   form could show.
-3. **Set.** With a session, the page shows "Set a new password" and "Confirm password", using the
+   is why the link works only in the browser that asked for it. The exchange emits
+   `PASSWORD_RECOVERY`, which the service passes on and `AuthProvider` records as `passwordRecovery`
+   (the user id is kept in `sessionStorage` for this tab, so a reload keeps working, and cleared on
+   sign-out, on a different user, or once the password is changed). This is the one place where a
+   session is not an ordinary sign-in, so the reset route sits **outside** `PublicOnly`. Otherwise
+   `PublicOnly` would send the new session straight to `/home` before the form could show.
+3. **Set.** With a recovery session, the page shows "Set a new password" and "Confirm password", using the
    same rules as sign-up (`resetPasswordSchema` shares the password rule with `registerSchema`). A
    mismatch is caught before anything is sent. On success the page calls `updatePassword`
    (`updateUser({ password })`), shows "Password updated" for about 1.5 seconds, and navigates to
    `/home` (replacing the reset page in history). The person stays signed in.
+
+A signed-in person who did not arrive through a link (they typed the address, or a session was left
+open) sees "Use the reset email" and a "Forgot password" button instead of the form, so a left-open
+session cannot change the password from here. If the `PASSWORD_RECOVERY` event were ever missed (it
+is emitted once, during the code exchange), the person lands on that same card, which fails safe:
+they request a new link.
 
 Without a session, `/reset-password` says "Link expired or invalid" and links to
 `/forgot-password` ("Request a new link"). A link that has been used, has expired, or is opened in
@@ -295,8 +319,10 @@ fallback, event mapping). The Vitest environment is always unconfigured.
 Not possible until a project exists (see [environment-setup.md](environment-setup.md)). Then:
 
 1. Set the two variables in `.env.local` and restart `npm run dev`.
-2. For quick iteration, turn **Confirm email** off (**Authentication** > **Sign In / Providers** >
-   **Email**). Sign-up then signs you straight in. Turn it back on before inviting anyone.
+2. The local stack has **Confirm email** on, so a new account stays off the waiting list until its
+   link is opened (read the message in the local Mailpit inbox). On a hosted project you may
+   turn it off for quick iteration (**Authentication** > **Sign In / Providers** > **Email**), but
+   accounts then never appear on the waiting list. Turn it back on before inviting anyone.
 3. With confirmation on, check: the "Check your email" state; the link opening in the same browser
    (signed in) and a different one (the verified note, then sign in); registering the same address
    twice (identical result); wrong password (generic message); sign-out in one tab signing out the

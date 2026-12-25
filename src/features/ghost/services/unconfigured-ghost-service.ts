@@ -8,7 +8,11 @@ export const unconfiguredGhostService: GhostService = {
   listMembers: unconfigured,
   listWaiting: unconfigured,
   listRecentPosts: unconfigured,
+  listOverview: unconfigured,
+  listMissedWeeks: unconfigured,
+  listActions: unconfigured,
   admit: unconfigured,
   remove: unconfigured,
   deletePost: unconfigured,
+  publishMissedReport: unconfigured,
 }

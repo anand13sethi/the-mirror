@@ -240,10 +240,11 @@ it steps aside. `RequireAdmin` is a placeholder for the Ghost's later UI: the Gh
   come from a database table under RLS (or `app_metadata`, which only the server writes).
 - **`displayName` is display-only.** It is never used for authorisation, uniqueness or identity.
 - The session lives in `localStorage` (supabase-js default), so XSS would expose tokens: no
-  `dangerouslySetInnerHTML`, no raw HTML from users. A Content Security Policy is not set yet.
+  `dangerouslySetInnerHTML`, no raw HTML from users. A Content-Security-Policy limits scripts and
+  connections to this origin and Supabase.
 - `next` redirect targets are attacker-controlled and pass through `safeNext` before use.
 - Responses carry `nosniff`, `X-Frame-Options: DENY`, a strict `Referrer-Policy`, a
-  `Permissions-Policy` and `X-Robots-Tag: noindex, nofollow` (`public/_headers`).
+  `Permissions-Policy`, a Content-Security-Policy and `X-Robots-Tag: noindex, nofollow` (`public/_headers`).
 
 ## PWA and caching model (summary)
 

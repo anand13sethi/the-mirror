@@ -52,6 +52,12 @@ yet ([verification.md](verification.md)). Pull request numbers refer to the squa
 | D-36 | One-year retention, sleep rule, roast copy and the remaining features        | Database and app                |
 | D-37 | Photo cleanup by a queue and a daily Edge Function, and batched rating reads | Database, Edge Function and app |
 | D-38 | Phone notifications by web push, a database trigger and an Edge Function     | Database, Edge Function and app |
+| D-44 | Body metrics are readable by their owner only                                | Database and privacy            |
+| D-45 | Only confirmed emails can wait or be admitted                                | Database and auth               |
+| D-46 | The Ghost dashboard and the admin log                                        | Database and app                |
+| D-47 | Confirm before propose and admit, and show the votes needed                  | Database and app                |
+| D-48 | One strict photo path everywhere                                             | Database and Edge Function      |
+| D-49 | A Content-Security-Policy, reset only from a link, a late service worker     | Security and PWA                |
 
 ## Decision log
 
@@ -511,8 +517,8 @@ yet ([verification.md](verification.md)). Pull request numbers refer to the squa
 
 - **Missing assets return the app shell** (`200 text/html`, immutable) under Workers SPA mode, which
   can poison a browser's HTTP cache for a URL that a rollback or revert later re-creates (D-30).
-- **No Content-Security-Policy yet.** It is deferred until the Supabase origins and the inline
-  styles that sonner and Radix inject are final.
+- **The Content-Security-Policy keeps `style-src 'unsafe-inline'`** for the inline styles that sonner
+  and Radix inject (D-49). Scripts get no such allowance.
 - **Tapping Reload reloads every open tab**, so unsaved composer drafts will have to be persisted
   before a composer ships.
 - **Offline is shell only.** No data, no queued writes, no background sync, no push.
@@ -779,6 +785,104 @@ Each item lists options and a recommendation. Nothing here has been changed in t
 - **Judgement calls.** The function still answers after the sends, rather than answering at once and
   finishing in the background. That is simpler, and 30 seconds covers the cold start and the sends.
 - **Reference.** `supabase/functions/send-push/index.ts`, [database.md](database.md#web-push-phone-notifications).
+
+### D-44 Body metrics are readable by their owner only
+
+- **Context.** Weight, waist and body fat are the most private numbers in the app. The product rule is that
+  they never leave their owner: not in the feed, the leaderboard, the weekly report or a notification, and
+  not for another member or the Ghost. The `body_checkins` read policy still let every member and the Ghost
+  read every row, so only the screens, not the database, kept the rule.
+- **Decision.** The read policy is own rows only (`user_id = auth.uid()`), by a new migration. The
+  weekly report reads the caller's own body numbers through `weekly_report_body` (already own-only,
+  `20261216140000_weekly_body_own_only.sql`), so it is unaffected.
+- **Judgement calls.** The Ghost cannot read body rows either, even to help. A member who leaves the
+  group keeps reading their own rows. The old test that said members could read each other's rows now
+  says the opposite, and new tests show another member, the Ghost and a stranger reading zero rows.
+- **Reference.** `supabase/migrations/20261226010000_body_checkins_own_only.sql`,
+  [database.md](database.md#access-and-security-migrations).
+
+### D-45 Only confirmed emails can wait or be admitted
+
+- **Context.** Anyone could register with an address they do not own and appear on the waiting list. A
+  member might then propose them, and a stranger would be in the group.
+- **Decision.**
+  - **One rule, one function.** `public.waiting_account_ids()` returns the accounts with a confirmed
+    email, a profile, no membership and no admin row. It returns ids only and no client may call it.
+    `waiting_accounts()`, `propose_member()` and `admin_admit_member()` use it, and so must any later
+    count or list of waiting people.
+  - **Open proposals** for accounts that do not pass the rule are closed as rejected by the migration.
+  - **Local config** (`supabase/config.jsonc`): confirm email on, minimum password length 8, secure
+    password change on. The hosted project is changed by hand; the owner checklist is in
+    [deployment.md](deployment.md#owner-checklist-supabase-auth-settings-for-the-hosted-project).
+- **Judgement calls.** Turning sign-ups off once all four friends have joined is suggested, not required.
+  An account that never confirms simply never shows up; nothing tells the person why beyond "check your email".
+- **Reference.** `supabase/migrations/20261226010100_confirmed_waiting_list.sql`,
+  `supabase/tests/access-security.test.mjs`, [auth.md](auth.md#the-waiting-list-needs-a-confirmed-email).
+
+### D-46 The Ghost dashboard and the admin log
+
+- **Context.** The Ghost could list members and posts but not see who had gone quiet, could not repair a
+  weekly report that was missed (the cron did not run, or the group was empty), and left no trace of what
+  it had done.
+- **Decision.**
+  - **`ghost_member_overview()`** returns, per member: last post, last check-in day, check-in days in the
+    last 14, whether notifications are on and whether phone push is set up. Counts, dates and two booleans:
+    no body data, no endpoint, no email. Admin only.
+  - **`admin_publish_missed_report(week)`** is a thin admin wrapper around `publish_weekly_report(week)`,
+    which stores a week once and does nothing the second time, so pressing it twice is harmless. Only a
+    finished week is accepted, and `ghost_missed_report_weeks()` lists the candidates.
+  - **`admin_actions`** records admit, remove, post deletes by the Ghost and report publishing: actor,
+    action, a text target (a name, "post by …" or "week of …") and the time. The admin functions and a post-delete trigger write it;
+    only the Ghost reads it, and no client can write to it.
+- **Judgement calls.**
+  - **A late report notifies the group** like an on-time one and uses today's members.
+  - **The log is not purged** with the one-year history; it is a handful of lines.
+  - **`notifications_on` couples to the notification preference columns** (`activity`, `nudges`); if
+    preferences change shape, that function changes with them.
+- **Reference.** `supabase/migrations/20261226010200_ghost_dashboard.sql`,
+  `supabase/tests/ghost-dashboard.test.mjs`, [features/profile-ghost.md](features/profile-ghost.md).
+
+### D-47 Confirm before propose and admit, and show the votes needed
+
+- **Context.** One tap on Propose or Admit changes who is in the group. Members also could not tell how many
+  yes votes were needed.
+- **Decision.** Propose and Admit ask first (the same Confirm and Cancel the Ghost already used for Remove,
+  now a shared component), and an open proposal reads "Yes 2 · 3 needed · No 0". The number comes from
+  the database (`membership_proposal_list().yes_needed`, `members / 2 + 1` by whole-number division, the rule the
+  vote already uses), so the
+  screen cannot disagree with the rule.
+- **Reference.** `supabase/migrations/20261226010400_proposal_votes_needed.sql`,
+  `src/components/common/ConfirmableAction.tsx`.
+
+### D-48 One strict photo path everywhere
+
+- **Context.** The path only had to start with the author's id, so names could nest folders, contain
+  `..` or be anything. The cleanup function runs with the service role and removes whatever path is queued.
+- **Decision.** A photo is exactly `<author uuid>/<lower-case uuid>.<webp|jpg|png>`. `is_photo_path()`
+  checks it in the posts constraint and in the storage upload policy, and the cleanup function refuses
+  (forgets, counts, never logs) any queued path that does not match or contains `..`. The client already
+  generates names in that shape.
+- **Judgement calls.** The posts constraint is `NOT VALID`: it applies to every new row without risking
+  a failure on an old hand-written one. The owner can validate it later (database.md says how).
+- **Reference.** `supabase/migrations/20261226010300_strict_photo_path.sql`,
+  `supabase/functions/cleanup-photos/cleanup.ts`, `supabase/tests/photo-path-guard.test.mjs`.
+
+### D-49 A Content-Security-Policy, reset only from a link, a late service worker
+
+- **Context.** Three small hardening items that belong together: no CSP, a left-open session could open
+  the password form, and the service worker's install competed with the first screen.
+- **Decision.**
+  - **CSP, enforced,** in `public/_headers`: scripts, worker, manifest and fonts from this origin;
+    `connect-src` and `img-src` add `*.supabase.co`; `style-src` keeps `'unsafe-inline'` for Radix and
+    Sonner. Checked with `npm run preview:cf` and Playwright: no violations. Zod's one `new Function`
+    probe is switched off in `src/lib/zod-jitless.ts` (the first import of `src/main.tsx`) because the CSP would report it.
+  - **Reset form only after a recovery link.** The `PASSWORD_RECOVERY` event marks the tab; without it a
+    signed-in person is pointed to "Forgot password".
+  - **The service worker registers after the window `load` event,** so the precache starts once the first
+    screen is up. The update toast is unchanged.
+- **Judgement calls.** If the recovery event were missed the person sees the "use the reset email" card and
+  requests a new link, which fails safe.
+- **Reference.** [deployment.md](deployment.md), [auth.md](auth.md), [pwa.md](pwa.md).
 
 ### O-01 Supabase email delivery (SMTP)
 
