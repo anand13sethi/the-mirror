@@ -16,6 +16,11 @@ import { toAppError, type AppErrorCode } from '@/lib/errors'
  *     }
  *
  *   Never write key arrays inline in a component or hook.
+ *
+ * - Freshness is per kind of data. The 30 second default is for what changes under you (the feed,
+ *   the live standings, the Home counts); lists that only change when someone acts name a longer
+ *   time from `stale-times.ts`, and a mutation invalidates what it changes whatever the time. A
+ *   fresh answer is not asked for again on focus or on mount.
  */
 
 const STALE_TIME_MS = 30_000

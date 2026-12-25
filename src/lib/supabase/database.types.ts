@@ -720,6 +720,14 @@ export type Database = {
       admin_admit_member: { Args: { target: string }; Returns: undefined }
       admin_publish_missed_report: { Args: { p_week: string }; Returns: boolean }
       admin_remove_member: { Args: { target: string }; Returns: undefined }
+      checked_in_today: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          checked_in: boolean
+          display_name: string
+          user_id: string
+        }[]
+      }
       clean_text: { Args: { t: string }; Returns: string }
       create_poll: { Args: { p_options: string[]; p_question: string }; Returns: string }
       current_report_week: { Args: Record<PropertyKey, never>; Returns: string }
@@ -736,6 +744,15 @@ export type Database = {
         }[]
       }
       ghost_missed_report_weeks: { Args: Record<PropertyKey, never>; Returns: string[] }
+      home_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          open_vote_count: number
+          pending_rating_count: number
+          unread_count: number
+          waiting_count: number
+        }[]
+      }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_member: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_photo_path: { Args: { p_owner: string; p_path: string }; Returns: boolean }
@@ -886,6 +903,18 @@ export type Database = {
           weight_change_kg: number
           weight_kg: number
           weight_overall_change_kg: number
+        }[]
+      }
+      weekly_live_standings: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          display_name: string
+          score: number
+          sleep_days: number
+          steps_days: number
+          targets_hit: number
+          user_id: string
+          workout_days: number
         }[]
       }
       weekly_metrics_for: {

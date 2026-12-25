@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/features/auth'
+import { homeKeys } from '@/features/home'
+import { CIRCLE_STALE_MS } from '@/lib/query/stale-times'
 import type { MembershipAction } from '../types'
 import { useMembershipService } from './membership-service-context'
 
@@ -12,7 +14,10 @@ export const membershipKeys = {
   pokeTargets: (userId: string | null) => [...membershipKeys.all(userId), 'poke-targets'] as const,
 }
 
-/** The three reads share one rule: nothing runs unless the caller says it may. */
+/**
+ * The three reads share one rule: nothing runs unless the caller says it may. They only change
+ * when someone acts in the circle (which invalidates them), so they stay fresh for a few minutes.
+ */
 function useMembershipQuery<T>(
   enabled: boolean,
   key: (userId: string | null) => readonly unknown[],
@@ -23,6 +28,7 @@ function useMembershipQuery<T>(
   const userId = user?.id ?? null
   return useQuery({
     queryKey: key(userId),
+    staleTime: CIRCLE_STALE_MS,
     queryFn: () => read(service),
     enabled: enabled && userId !== null,
   })
@@ -69,6 +75,10 @@ export function useMembershipAction() {
           return service.poke(action.targetId)
       }
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: membershipKeys.all(userId) }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: membershipKeys.all(userId) }),
+        queryClient.invalidateQueries({ queryKey: homeKeys.all(userId) }),
+      ]),
   })
 }

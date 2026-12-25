@@ -4,15 +4,20 @@
 import { AppError } from '@/lib/errors'
 import type { AccessService } from '@/features/access'
 import type { AuthService } from '@/features/auth'
-import type { CheckinService, DailyCheckin } from '@/features/checkins'
+import { istDay, type CheckinService, type DailyCheckin } from '@/features/checkins'
 import type { ComposerService } from '@/features/composer'
 import type { FeedComment, FeedPost, FeedService } from '@/features/feed'
 import type { GhostService } from '@/features/ghost'
+import type { HomeService } from '@/features/home'
 import type { MembershipService } from '@/features/membership'
 import type { NotificationService, PushService } from '@/features/notifications'
 import type { ProfileService } from '@/features/profile'
 import type { RatingsService } from '@/features/ratings'
-import type { ReportHistoryService, WeeklyReportService } from '@/features/weekly-report'
+import type {
+  LiveMember,
+  ReportHistoryService,
+  WeeklyReportService,
+} from '@/features/weekly-report'
 import {
   bodyCheckins,
   dailyCheckins,
@@ -157,6 +162,18 @@ export function previewServices(options: PreviewOptions) {
       wait(daily.filter((row) => row.day >= from && row.day <= to)),
     listWorkoutPostDays: () => wait([]),
     listBodyCheckins: () => wait([...body]),
+    listCheckedInToday: () =>
+      wait([
+        { userId: 'u-isha', displayName: 'Isha Nair', checkedIn: true },
+        {
+          userId: ME.id,
+          displayName: ME.displayName,
+          checkedIn: daily.some((r) => r.day === istDay()),
+        },
+        { userId: 'u-kabir', displayName: 'Kabir Shah', checkedIn: false },
+        { userId: 'u-maya', displayName: 'Maya Iyer', checkedIn: true },
+        { userId: 'u-rohan', displayName: 'Rohan Mehta', checkedIn: true },
+      ]),
     saveDailyCheckin: (input) => {
       const row: DailyCheckin = {
         id: `d-${input.day}`,
@@ -175,8 +192,30 @@ export function previewServices(options: PreviewOptions) {
     },
   }
 
+  const live = (
+    displayName: string,
+    counts: [number, number, number],
+    score: number,
+  ): LiveMember => ({
+    userId: `u-${displayName.split(' ')[0]!.toLowerCase()}`,
+    displayName,
+    sleepDays: counts[0],
+    workoutDays: counts[1],
+    stepsDays: counts[2],
+    targetsHit: (counts[0] >= 7 ? 1 : 0) + (counts[1] >= 3 ? 1 : 0) + (counts[2] >= 3 ? 1 : 0),
+    score,
+  })
+  const liveStandings = [
+    live('Isha Nair', [4, 3, 3], 71),
+    { ...live(ME.displayName, [3, 2, 1], 43), userId: ME.id },
+    live('Kabir Shah', [2, 1, 0], 21),
+    live('Maya Iyer', [4, 3, 2], 64),
+    live('Rohan Mehta', [3, 3, 3], 76),
+  ]
+
   const report: WeeklyReportService = {
     latestReport: () => wait(reports()[0] ?? null),
+    liveStandings: () => wait(liveStandings),
   }
   const history: ReportHistoryService = { listReports: () => wait(reports()) }
 
@@ -311,6 +350,16 @@ export function previewServices(options: PreviewOptions) {
     publishMissedReport: () => wait(true),
   }
 
+  const home: HomeService = {
+    counts: () =>
+      wait({
+        waiting: options.membership ? 1 : 0,
+        openVotes: options.membership ? 1 : 0,
+        pendingRatings: 1,
+        unreadNotifications: readAt ? 0 : 2,
+      }),
+  }
+
   return {
     auth,
     access,
@@ -325,5 +374,6 @@ export function previewServices(options: PreviewOptions) {
     push,
     composer,
     ghost,
+    home,
   }
 }

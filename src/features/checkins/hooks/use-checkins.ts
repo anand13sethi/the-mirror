@@ -4,6 +4,7 @@ import { addDays, istWeekStart } from '../ist'
 import type { BodyCheckin, DailyCheckin, NewBodyCheckin, NewDailyCheckin } from '../types'
 import { useCheckinService } from './checkin-service-context'
 import { PERSIST_MAX_AGE_MS } from '@/lib/query/persist'
+import { OWN_CHECKINS_STALE_MS } from '@/lib/query/stale-times'
 
 /** Query keys for this feature, scoped by user id so nothing carries over between people. */
 export const checkinKeys = {
@@ -15,6 +16,8 @@ export const checkinKeys = {
   body: (userId: string | null) => [...checkinKeys.all(userId), 'body'] as const,
   history: (userId: string | null, from: string, to: string) =>
     [...checkinKeys.all(userId), 'history', from, to] as const,
+  checkedInToday: (userId: string | null, day: string) =>
+    [...checkinKeys.all(userId), 'checked-in-today', day] as const,
 }
 
 // Queries only run once a user is known (`enabled`), so this is a guard for the type checker.
@@ -31,6 +34,7 @@ export function useDailyCheckins(enabled: boolean, weekStart: string) {
   return useQuery({
     queryKey: checkinKeys.daily(userId, weekStart),
     gcTime: PERSIST_MAX_AGE_MS,
+    staleTime: OWN_CHECKINS_STALE_MS,
     queryFn: () => service.listDailyCheckins(ownerOf(userId), weekStart, addDays(weekStart, 6)),
     enabled: enabled && userId !== null,
   })
@@ -44,6 +48,7 @@ export function useWorkoutPostDays(enabled: boolean, weekStart: string) {
   return useQuery({
     queryKey: checkinKeys.workoutDays(userId, weekStart),
     gcTime: PERSIST_MAX_AGE_MS,
+    staleTime: OWN_CHECKINS_STALE_MS,
     queryFn: () => service.listWorkoutPostDays(ownerOf(userId), weekStart, addDays(weekStart, 6)),
     enabled: enabled && userId !== null,
   })
@@ -59,6 +64,7 @@ export function useDailyCheckinHistory(enabled: boolean, from: string, to: strin
   const userId = user?.id ?? null
   return useQuery({
     queryKey: checkinKeys.history(userId, from, to),
+    staleTime: OWN_CHECKINS_STALE_MS,
     queryFn: () => service.listDailyCheckins(ownerOf(userId), from, to),
     enabled: enabled && userId !== null,
   })
@@ -71,7 +77,23 @@ export function useBodyCheckins(enabled: boolean) {
   const userId = user?.id ?? null
   return useQuery({
     queryKey: checkinKeys.body(userId),
+    staleTime: OWN_CHECKINS_STALE_MS,
     queryFn: () => service.listBodyCheckins(ownerOf(userId)),
+    enabled: enabled && userId !== null,
+  })
+}
+
+/**
+ * Which members have saved today's check-in: a name and a yes or no, no values. Short-lived, so the
+ * row catches up when someone else checks in. Members and the Ghost may read it.
+ */
+export function useCheckedInToday(enabled: boolean, day: string) {
+  const { user } = useAuth()
+  const service = useCheckinService()
+  const userId = user?.id ?? null
+  return useQuery({
+    queryKey: checkinKeys.checkedInToday(userId, day),
+    queryFn: () => service.listCheckedInToday(),
     enabled: enabled && userId !== null,
   })
 }

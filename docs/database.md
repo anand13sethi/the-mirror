@@ -72,7 +72,7 @@ each one below is granted on purpose. "Member" means a row in `memberships`; "Ad
 | `membership_proposals`       | nothing          | nothing                                  | read (no direct writes)                                                                                                            | read (no direct writes)                                                                                                 |
 | `proposal_votes`             | nothing          | nothing                                  | nothing: individual votes are secret; only counts and own vote, via `membership_proposal_list()`                                   | nothing: only counts, via `membership_proposal_list()`                                                                  |
 | `posts`                      | nothing          | nothing                                  | read; insert own `update` / `showing_off`; change own text for 10 minutes; delete own, except `checkin` posts                      | read; delete any (including `checkin` and `recap` posts)                                                                |
-| `daily_checkins`             | nothing          | nothing                                  | read; insert own, today only                                                                                                       | read                                                                                                                    |
+| `daily_checkins`             | nothing          | nothing                                  | read; insert own, today only and until 23:55 IST                                                                                   | read                                                                                                                    |
 | `body_checkins`              | nothing          | nothing                                  | read and insert own only, this week only                                                                                           | nothing (not even the Ghost reads body metrics)                                                                         |
 | `poll_options`, `poll_votes` | nothing          | nothing                                  | read (writes only through `create_poll` and `vote_in_poll`)                                                                        | read                                                                                                                    |
 | `reactions`                  | nothing          | nothing                                  | read; insert and delete own                                                                                                        | read                                                                                                                    |
@@ -118,6 +118,16 @@ Details worth knowing:
 | `vote_on_proposal(proposal uuid, yes boolean)` | member only           | Records or changes the caller's vote on a pending proposal, then decides it (rule below). Returns the status. Raises once the proposal is decided.      |
 | `membership_proposal_list()`                   | member or admin       | Pending proposals, then the last 10 decided: candidate and proposer names, status, yes and no counts, `yes_needed`, the caller's own vote. No emails.   |
 | `keep_alive()`                                 | everyone, no session  | Returns the current time. For the keep-alive workflow; exposes no data.                                                                                 |
+
+Home reads three more, all `security definer` with an empty `search_path`, granted to `authenticated`
+only, and each refusing anyone who is neither a member nor the Ghost (migration
+`20261226132000_home_functions.sql`):
+
+| Function                  | Returns                                                                                                                                                                                                                                                                                                              |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `checked_in_today()`      | One row per member (not the Ghost): `user_id`, `display_name`, `checked_in` (whether they saved today's IST check-in). A name and a yes or no; no sleep, workout or steps.                                                                                                                                           |
+| `weekly_live_standings()` | One row per member for the IST week so far: names, sleep, workout and steps day counts, targets hit and score, from `weekly_metrics_for(week_start(ist_today()))`, the report's own counting. No body data. Same read rule as `weekly_reports`.                                                                      |
+| `home_counts()`           | One row with the four numbers Home shows: `waiting_count` (from `waiting_accounts()`, so it follows that function's rule), `open_vote_count` and `pending_rating_count` (members only, from `membership_proposal_list()` and `pending_ratings(50)`), and `unread_count`. The Ghost gets the waiting count and zeros. |
 
 The other functions (`handle_new_user`, `prevent_admin_member`, `create_checkin_post`, `close_proposals_on_admission`) are trigger
 functions and have no client privileges.
@@ -371,7 +381,11 @@ Feed work has its own files: `post-edit.test.mjs` (the window, who, which kinds,
   real ones may differ in details. PGlite is a different Postgres major version from the one a hosted project runs, so
   behaviour could differ in details the tests do not touch.
 - **The IST day boundary.** The clock cannot be faked, so the 18:30 UTC rollover is not exercised;
-  `ist_today()` is checked against `Asia/Kolkata` under several session time zones instead.
+  `ist_today()` is checked against `Asia/Kolkata` under several session time zones instead. The same
+  goes for the 23:55 check-in cut-off: `checkin_is_open(p_at)` and `checkin_closes_at(day)` take the
+  instant as an argument and are tested at 23:54:59, 23:55:00 and midnight, and the trigger is tested
+  with the open check forced to true and false. **Known limit:** existing tests that insert today's
+  check-in as `authenticated` would fail if the suite ran between 23:55 and midnight IST.
 - **Function ownership on the hosted platform.** The trigger functions rely on being owned by the
   role that owns the tables (which bypasses RLS). In the tests that role is a superuser.
 - **Performance.** Indexes exist for the foreign keys the policies and feeds use; no query plans were
@@ -452,6 +466,14 @@ every change goes through a `security definer` function (empty `search_path`) th
   only the yes and no counts and the caller's own vote.
 - If the candidate became an admin while the proposal was open, `vote_on_proposal` closes it as
   `rejected` and returns `'rejected'` without adding a membership or raising.
+
+## Check-in cut-off (23:55 IST)
+
+Migration `20261226130000_checkin_cutoff.sql`. A daily check-in can be saved until 23:55 IST on its day.
+
+- `checkin_closes_at(day)` is 23:55 IST on `day`; `checkin_is_open(at)` is whether `at` is before it on its own IST day. Both are internal (no client can call them).
+- A `before insert` trigger on `daily_checkins` (`enforce_checkin_cutoff`) refuses a check-in for today from 23:55, with the error code `MR001` and the message "today's check-in closed at 11:55 PM IST". The app maps it to "Today's check-in closed at 11:55 PM." A save for another day is still refused by row level security, as before. The owner role (tests and repairs) is exempt.
+- Migration `20261226131000_report_and_reminder_times.sql` moves the schedules: `checkin-reminders` to `30 17 * * *` (11 PM IST) and `publish-weekly-report` to `25 18 * * 0` (23:55 IST on Sunday), by scheduling the same job names again, inside the usual guarded block. `publish_weekly_report(p_week)` now refuses before 23:55 IST on the week's Sunday, so the snapshot holds every check-in that could be saved. [D-64](decisions.md#d-64-check-ins-close-at-1155-pm-the-reminder-moves-to-11-pm-and-the-report-waits-for-them).
 
 ## Retention: one year of history
 

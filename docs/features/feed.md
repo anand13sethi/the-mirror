@@ -40,8 +40,10 @@ rule are in [architecture.md](../architecture.md).
   - **The post sheet** ("Comments, N", or the Review button on Showing Off): the whole text, the photo (tap to
     open it fullscreen), who reacted, the peer ratings of a Showing Off post (loaded when the sheet opens),
     the comments (read oldest first, added with 1 to 500 characters), edit and delete for your own post.
-  - "Waiting for your rating" lists up to five Showing Off posts to rate above the feed. Each row opens
-    `/post/:id`. It is hidden while a filter is on.
+  - "N posts are waiting for your rating" (a line with **Review**) sits above the feed; the count comes
+    from the Home counts, and **Review** opens a sheet listing up to five Showing Off posts to rate. Each
+    row's "Go to post" opens `/post/:id`, so it works for a post that is not on the page. The line is
+    hidden while a filter is on.
 - **Check-in posts** (kind `checkin`, made by the database when a daily check-in is saved) appear in the
   feed as "Daily check-in", with what was logged and one line on the wins (appreciation) and losses (roast).
   They cannot be edited, and their author cannot delete them. See [D-42](../decisions.md#d-42-the-check-in-post-says-what-was-logged-with-a-wins-and-losses-line).

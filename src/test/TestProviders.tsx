@@ -5,6 +5,7 @@ import { AuthProvider, type AuthService } from '@/features/auth'
 import { CheckinServiceContext, type CheckinService } from '@/features/checkins'
 import { ComposerServiceContext, type ComposerService } from '@/features/composer'
 import { FeedServiceContext, type FeedService } from '@/features/feed'
+import { HomeServiceContext, type HomeService } from '@/features/home'
 import { MembershipServiceContext, type MembershipService } from '@/features/membership'
 import {
   NotificationServiceContext,
@@ -18,6 +19,7 @@ import { fakeAccessService } from '@/test/fake-access-service'
 import { fakeCheckinService } from '@/test/fake-checkin-service'
 import { fakeComposerService } from '@/test/fake-composer-service'
 import { fakeFeedService } from '@/test/fake-feed-service'
+import { fakeHomeService } from '@/test/fake-home-service'
 import { fakeMembershipService } from '@/test/fake-membership-service'
 import { fakeNotificationService } from '@/test/fake-notification-service'
 import { fakePushService } from '@/test/fake-push-service'
@@ -48,6 +50,8 @@ type Props = {
   checkinService?: CheckinService
   /** Defaults to one where this browser is not subscribed. */
   pushService?: PushService
+  /** Defaults to one where every Home count is zero. */
+  homeService?: HomeService
 }
 
 const DEFAULT_ACCESS_SERVICE = fakeAccessService()
@@ -72,11 +76,13 @@ export function TestProviders({
   notificationService,
   checkinService,
   pushService,
+  homeService,
 }: Props) {
   // One fresh fake per render tree, so notification and check-in state and call counts never carry between tests.
   const [fallbackNotificationService] = useState(() => fakeNotificationService())
   const [fallbackCheckinService] = useState(() => fakeCheckinService())
   const [fallbackPushService] = useState(() => fakePushService())
+  const [fallbackHomeService] = useState(() => fakeHomeService())
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider service={service} isConfigured={isConfigured}>
@@ -91,7 +97,9 @@ export function TestProviders({
                     >
                       <CheckinServiceContext value={checkinService ?? fallbackCheckinService}>
                         <PushServiceContext value={pushService ?? fallbackPushService}>
-                          {children}
+                          <HomeServiceContext value={homeService ?? fallbackHomeService}>
+                            {children}
+                          </HomeServiceContext>
                         </PushServiceContext>
                       </CheckinServiceContext>
                     </NotificationServiceContext>

@@ -1,26 +1,29 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { useProposals, useWaitingAccounts } from '../hooks/use-membership'
+import { useHomeCounts } from '@/features/home'
 import { useMembershipGate } from '../hooks/use-membership-gate'
-import { MembershipSheet } from './MembershipSheet'
+
+// The circle sheet is fetched the first time it is opened, not with Home.
+const MembershipSheet = lazy(() =>
+  import('./MembershipSheet').then((module) => ({ default: module.MembershipSheet })),
+)
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many)
 
 /**
  * A gentle line on Home, only when something needs the viewer: people waiting at the door, or open
  * votes the viewer has not cast. Nothing at all otherwise (and nothing is read for anyone outside
- * the group). "Review" opens the circle sheet. The admin does not vote, so sees waiting people only.
+ * the group). The two numbers come from the one count Home asks for; the lists are read only when
+ * "Review" opens the circle sheet. The admin does not vote, so sees waiting people only.
  */
 export function MembershipNotice() {
   const [open, setOpen] = useState(false)
-  const { allowed, isMember } = useMembershipGate()
-  const waiting = useWaitingAccounts(allowed)
-  const proposals = useProposals(allowed && isMember)
+  const [wanted, setWanted] = useState(false)
+  const { allowed } = useMembershipGate()
+  const counts = useHomeCounts()
 
-  const people = waiting.data?.length ?? 0
-  const votes = isMember
-    ? (proposals.data ?? []).filter((p) => p.status === 'pending' && p.myVote === null).length
-    : 0
+  const people = counts.data?.waiting ?? 0
+  const votes = counts.data?.openVotes ?? 0
 
   const parts = [
     people > 0 ? `${people} ${plural(people, 'person', 'people')} at the door.` : null,
@@ -35,13 +38,24 @@ export function MembershipNotice() {
             <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-brass" />
             <span>{parts.join(' ')}</span>
           </p>
-          <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setWanted(true)
+              setOpen(true)
+            }}
+          >
             Review
           </Button>
         </div>
       )}
-      {/* Mounted even when the line goes away, so a vote that clears it does not yank the sheet. */}
-      <MembershipSheet open={open} onOpenChange={setOpen} />
+      {/* Mounted once wanted, even when the line goes away, so a vote that clears it does not yank the sheet. */}
+      {wanted && (
+        <Suspense fallback={null}>
+          <MembershipSheet open={open} onOpenChange={setOpen} />
+        </Suspense>
+      )}
     </>
   )
 }

@@ -24,7 +24,7 @@ Notifications are in-app, and members can also get them on their phone (web push
 | A new membership proposal                    | Every current member except the proposer                                        | `proposal`          | Activity |
 | A membership decision (approved or rejected) | The proposer                                                                    | `decision`          | Activity |
 | A weekly report is published                 | Every current member with Activity notifications on                             | `weekly_report`     | Activity |
-| The 10 PM IST check-in reminder              | Members who have not saved today's (IST) check-in                               | `checkin_reminder`  | Nudges   |
+| The 11 PM IST check-in reminder              | Members who have not saved today's (IST) check-in                               | `checkin_reminder`  | Nudges   |
 | The Monday 8 AM IST weigh-in reminder        | Members who have not saved this IST week's weekly entry (not the join baseline) | `weigh_in_reminder` | Nudges   |
 | Friday and Saturday 7 PM IST                 | A member whose workout days or steps days are still below the weekly target     | `streak_risk`       | Nudges   |
 | Three days with no post and no check-in      | That member, once per quiet stretch (11 AM IST)                                 | `comeback`          | Nudges   |
@@ -32,7 +32,7 @@ Notifications are in-app, and members can also get them on their phone (web push
 
 A published weekly report notifies every current member with Activity notifications on. The trigger is `weekly_reports_notify` in `20261216100000_history_and_alerts.sql`, and `supabase/tests/history.test.mjs` covers it.
 
-Nobody is notified of their own action. A reaction or comment on your own post notifies no one, and a new post notifies everyone except its author. A daily check-in does notify the group: its post is a post like any other, so the others hear that someone has checked in. The owner wants that pressure ([D-50](../decisions.md#d-50-check-in-posts-notify-the-group), which reversed D-41). The 10 PM reminder still reaches members who have not checked in.
+Nobody is notified of their own action. A reaction or comment on your own post notifies no one, and a new post notifies everyone except its author. A daily check-in does notify the group: its post is a post like any other, so the others hear that someone has checked in. The owner wants that pressure ([D-50](../decisions.md#d-50-check-in-posts-notify-the-group), which reversed D-41). The 11 PM reminder still reaches members who have not checked in.
 
 One notification per person per comment, in the order mention, then comment (post author), then thread reply ([D-54](../decisions.md#d-54-thread-replies-and-mentions)). A person with the matching switch off gets nothing for that kind. Poke, streak and comeback are nudges, so they follow the Nudges switch.
 
@@ -68,7 +68,7 @@ Nothing reads an email. The actor is shown by display name only.
 
 `pg_cron` runs the reminders and nudges:
 
-- `checkin-reminders` at `30 16 * * *` (16:30 UTC, which is 10 PM IST every day)
+- `checkin-reminders` at `30 17 * * *` (17:30 UTC, which is 11 PM IST every day; it was `30 16 * * *`, 10 PM, until [D-64](../decisions.md#d-64-check-ins-close-at-1155-pm-the-reminder-moves-to-11-pm-and-the-report-waits-for-them), which rescheduled the same job by name). It is the only reminder: check-ins close at 11:55 PM IST
 - `weigh-in-reminders` at `30 2 * * 1` (02:30 UTC on Monday, which is 8 AM IST on Monday)
 - `streak-risk-nudges` at `30 13 * * 5,6` (13:30 UTC on Friday and Saturday, which is 7 PM IST)
 - `comeback-nudges` at `30 5 * * *` (05:30 UTC, which is 11 AM IST every day)

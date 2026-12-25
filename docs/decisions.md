@@ -395,13 +395,14 @@ yet ([verification.md](verification.md)). Pull request numbers refer to the squa
   - Members can see each other's metrics, photos and posts; email and private account details are
     never shown to members. Members cannot rate their own post.
   - Consistency is both a weekly score and a streak. Their definitions, the leaderboard ranking, the
-    group-wide weekly report and the 11 PM IST Sunday cut-off are in
+    group-wide weekly report and the Sunday cut-off (11 PM IST then, 11:55 PM since [D-64](#d-64-check-ins-close-at-1155-pm-the-reminder-moves-to-11-pm-and-the-report-waits-for-them)) are in
     [Follow-up answers](product-notes.md#follow-up-answers-15-dec-2026).
   - Notifications are OS-level web push plus in-app, never email.
   - The Ghost is an admin user with a separate account and a different UI, not a separate space in
     the UI; its role must come from the database.
   - The schedule is in IST: the daily check-in at 10 PM, the weekly check-in on Monday
-    at 8 AM and the weekly report on Sunday at 10 PM. The daily rules and the weekly report contents
+    at 8 AM and the weekly report on Sunday at 10 PM. (Superseded: the reminder is at 11 PM and the
+    report at 11:55 PM, see [D-64](#d-64-check-ins-close-at-1155-pm-the-reminder-moves-to-11-pm-and-the-report-waits-for-them).) The daily rules and the weekly report contents
     are in [product-notes.md](product-notes.md#tracking-and-weekly-report-decisions).
 - **Consequences, owner decisions.**
   - OS-level web push is in the first release, plus in-app, never email.
@@ -458,7 +459,7 @@ yet ([verification.md](verification.md)). Pull request numbers refer to the squa
 - **Consequences.**
   - Later tables (proposals and votes, ratings, notifications, the weekly report) arrive as new
     migrations with their own tests, and must follow the same deny-by-default rules.
-  - The weekly report publishes at 11 PM IST on Sunday, which is 17:30 UTC; the scheduler is
+  - The weekly report publishes at 11 PM IST on Sunday, which is 17:30 UTC (11:55 PM IST, 18:25 UTC, since D-64); the scheduler is
     `pg_cron` in a later step.
   - Deleting a post does not delete its photo file yet; the code that deletes posts must do both.
   - A removed member's old posts stay visible to members.
@@ -744,7 +745,7 @@ Each item lists options and a recommendation. Nothing here has been changed in t
   - **The copy was approved by the owner on 17 Dec 2026**, the eleven lines for `post`.
 - **Judgement calls** (the owner can reverse each one).
   - **One row per post per member, not grouped.** Several posts in a day mean several notifications.
-  - **Daily check-ins do not notify the group.** Only the 10 PM reminder does, to members who have not
+  - **Daily check-ins do not notify the group.** Only the daily reminder (10 PM then, 11 PM since D-64) does, to members who have not
     checked in. The owner chose this over also telling the group when someone checks in.
     **Reversed by the owner: see [D-50](#d-50-check-in-posts-notify-the-group).**
 - **Reference.** `supabase/migrations/20261216150000_post_notifications.sql`, the `new posts` tests in
@@ -884,6 +885,111 @@ Each item lists options and a recommendation. Nothing here has been changed in t
 - **Judgement calls.** If the recovery event were missed the person sees the "use the reset email" card and
   requests a new link, which fails safe.
 - **Reference.** [deployment.md](deployment.md), [auth.md](auth.md), [pwa.md](pwa.md).
+
+### D-50 Check-in posts notify the group
+
+- **Context.** [D-41](#d-41-new-posts-notify-the-group) kept daily check-ins out of the group's notifications.
+  The owner reversed that: "it will incite FOMO... that's the goal". Seeing that someone else already
+  checked in is the push the app exists to give.
+- **Decision.** A check-in post notifies the other members exactly as any post does (kind `post`, Activity
+  switch, never the author). The trigger already behaved this way, so the behaviour is unchanged and now
+  locked in by `supabase/tests/checkin-notifications.test.mjs`. The wording of the check-in post's
+  notification is the `post` copy.
+- **Status.** Supersedes the check-in line of D-41.
+- **Reference.** [features/notifications.md](features/notifications.md#which-events-notify).
+
+### D-51 One push request per statement, one tag per post, and one address per kind
+
+- **Context.** The push trigger ran for every row, so a new post sent one request per member. A phone
+  showed every repeat as a new banner, and tapping a banner always opened Home.
+- **Decision.**
+  - **A statement-level trigger** with a transition table sends one request with all the new ids (in
+    chunks of 100). `send-push` accepts `{ "notification_ids": [...] }` and still the old
+    `{ "notification_id": ... }`. Sends run in parallel (`Promise.allSettled`) and the VAPID signing key is
+    imported once per run. The 30 second wait, the `x-push-secret` header and the log line are unchanged
+    (D-43).
+  - **Each push carries a tag**: `post-<post id>` for everything about one post, `proposal-<id>` for a
+    proposal and its decision, otherwise the kind. A repeat replaces the banner instead of stacking.
+  - **One address per kind**, in one pure function for each runtime (`pathFor` in the Edge Function,
+    `notificationPath` in the app), kept equal by a test. A tap opens that address: an open window is
+    focused and told to navigate with the router (no reload), otherwise a window is opened. Bell rows
+    are tappable and do the same. The table is in [features/notifications.md](features/notifications.md#where-a-notification-opens).
+  - **The bell folds unread `post` notifications** into one row ("3 new posts") when there are two or more.
+- **Judgement calls.** The phone shows the app badge count where the browser supports it. The group row
+  opens Home, because the posts are all there.
+- **Status.** `send-push` must be deployed again for this to take effect.
+- **Reference.** `supabase/migrations/20261226110000_push_hardening.sql`, `supabase/functions/send-push/`.
+
+### D-52 Only the four push services, a pinned client library, and sign-out removes the device
+
+- **Context.** A push endpoint is a URL the function calls with a server credential, so a hostile value
+  would turn the function into a request forwarder. The Edge Functions also floated on a `supabase-js` major
+  version, and a signed-out phone kept receiving the previous person's notifications.
+- **Decision.**
+  - **Endpoints must be https on Apple (`web.push.apple.com`), Google (`fcm.googleapis.com`), Mozilla
+    (`*.push.services.mozilla.com`) or Microsoft (`*.notify.windows.com`).** Enforced by a check
+    constraint, and again in `web-push.ts` before any request. Existing subscriptions on those hosts keep
+    working; any other row is deleted by the migration.
+  - **`supabase-js` is pinned to 2.120.0 in the Edge Functions**, the exact version the app uses. A test
+    fails if they drift.
+  - **Signing out first removes this device's subscription** (browser unsubscribe and the row), waiting at
+    most 3 seconds, and never blocking the sign-out.
+- **Judgement calls.** Only an explicit sign-out removes the device. A session that expires while the app
+  is closed does not, and the next person to sign in on that phone must turn push on again.
+- **Reference.** `20261226110000_push_hardening.sql`, `forget-this-device.ts`, `web-push.ts`.
+
+### D-53 Limits on posts, comments and photos
+
+- **Context.** Four friends, but the database is the boundary, and a script or a bug could flood the group
+  with posts and notifications.
+- **Decision.**
+  - **About 20 posts and comments per person per 10 minutes** (a separate trigger on both tables,
+    error code `RL429`). Check-in posts are not counted and are never refused.
+  - **At most 10 photo posts per person per IST day** (`RL430`).
+  - **Repeated comment notifications merge**: the same commenter, post, recipient and kind, while unread,
+    update the existing row and send no second push.
+  - **The app maps both codes to a friendly message** in `src/lib/errors.ts`. The post policies are
+    unchanged.
+- **Judgement calls.** The numbers are round figures chosen to be invisible to real use; they are two
+  constants in the migration. The photo cap counts posts, so an upload whose post is never created is not
+  counted.
+- **Reference.** `supabase/migrations/20261226112000_abuse_limits.sql`.
+
+### D-54 Thread replies and mentions
+
+- **Context.** A comment only told the post's author. People who joined a conversation never heard that it
+  went on, and there was no way to call someone in.
+- **Decision.**
+  - **`thread_reply`**: a comment notifies everyone who commented earlier on the post, except the
+    commenter and the post's author (who gets `comment`).
+  - **`mention`**: `comments.mention_ids uuid[]` (default empty), validated by a trigger: members only, not
+    yourself, at most 5, duplicates dropped. Each mention gets a `mention` notification.
+  - **One notification per person per comment**, in the order mention, then comment, then thread reply.
+  - All three follow the Activity switch. The Feed PR builds the picker and writes `mention_ids`.
+- **Reference.** `supabase/migrations/20261226111000_thread_notifications.sql`.
+
+### D-55 Streak and comeback nudges
+
+- **Decision.**
+  - **`streak_risk`**: Friday and Saturday at 7 PM IST, to a member whose workout days or steps days this
+    week are still below the weekly target (the same counting as the weekly report). At most once a day.
+  - **`comeback`**: once, at 11 AM IST, after three days with no post and no check-in, and once per quiet
+    stretch.
+  - Both follow the Nudges switch and go only to the person concerned.
+- **Judgement calls.** Streak risk fires whenever a target is still short, whether or not it can still be
+  reached that week.
+- **Reference.** `supabase/migrations/20261226113000_nudges_and_pokes.sql`.
+
+### D-56 Poke
+
+- **Decision.** A member can poke a friend who has not checked in today (IST), once per pair per IST day.
+  `poke(target)` refuses the Ghost, yourself, a non-member, someone who has already checked in and a
+  second poke. It writes a `poke` notification that names the poker, under the Nudges switch. The button
+  is in the circle sheet next to each such member; `poke_targets()` tells the app who can be poked without
+  any date arithmetic in the browser.
+- **Judgement calls.** A poke to someone with Nudges off is accepted and quietly writes nothing, which uses
+  up that day's poke. The reply does not say whether the person will see it.
+- **Reference.** `supabase/migrations/20261226113000_nudges_and_pokes.sql`.
 
 ### D-57 Post text can be edited for 10 minutes (reverses D-34 for posts only)
 
@@ -1028,6 +1134,96 @@ Each item lists options and a recommendation. Nothing here has been changed in t
   Ghost cannot comment, so cannot mention.
 - **Reference.** [feed.md](features/feed.md#comments-and-mentions).
 
+### D-64 Check-ins close at 11:55 PM, the reminder moves to 11 PM and the report waits for them
+
+- **Context.** The daily check-in could be saved until midnight, the reminder came at 10 PM, and the
+  weekly report published at 11 PM on Sunday, so a Sunday check-in saved between 11 PM and midnight
+  was missed by the report.
+- **Decision** (owner, 25 Dec 2026).
+  - **A day's check-in can be saved until 23:55 IST.** The database refuses a later save with a clear
+    error (`MR001`, "today's check-in closed at 11:55 PM IST"). The app shows "Today's check-in closed
+    at 11:55 PM" from 23:55 to midnight, with no form, and the card says "Due by 11:55 PM IST ·
+    reminder at 11 PM".
+  - **The reminder is at 11 PM IST** (`30 17 * * *`), and it is the only one.
+  - **The Sunday report publishes at 23:55 IST** (`25 18 * * 0`), when check-ins close, so it holds
+    every check-in of the week. `current_report_week()` is unchanged and still returns that Sunday's
+    week at 23:55.
+  - The `checkin_reminder` copy now says 11 PM (the owner approves each line).
+- **Consequences.** The jobs are rescheduled by scheduling the same names again. The earlier
+  decisions that say 10 PM or 11 PM (D-33, D-34 and the product notes) are superseded and marked.
+  Existing database tests that insert today's check-in as an ordinary user fail if run between 23:55
+  and midnight IST, because the test clock cannot be faked.
+- **Judgement calls.** The owner role (used by tests and repairs) is exempt from the cut-off, so
+  repairs are never blocked. The report refuses a week before 23:55 on its Sunday, in the function
+  itself, for every caller.
+- **Reference.** `supabase/migrations/20261226130000_checkin_cutoff.sql`,
+  `20261226131000_report_and_reminder_times.sql`, `supabase/tests/home-checkins.test.mjs`,
+  [features/checkins.md](features/checkins.md), [database.md](database.md#check-in-cut-off-2355-ist).
+
+### D-65 A review before the check-in is saved
+
+- **Context.** A saved check-in cannot be edited, and a typo (15 hours of sleep, 8500 in a field that
+  takes thousands) was permanent or an unhelpful "must be from 0 to 100".
+- **Decision.** The form ends with a read-back ("Sleep 7.5h · Worked out · Steps not logged (counts as
+  a miss). Save for good?") with **Save** and **Back**. Sleep over 14 hours gets a gentle warning, and
+  still saves. Steps of 1000 or more are read as a raw count and offered as thousands ("8500 → 8.5K?"),
+  cut down so 7999 steps never reads as 8K. Saving is disabled while offline.
+- **Judgement calls.** Raw counts from 1 to 999 stay an error, because "500" is not clearly either.
+  A raw count is kept to two decimals in thousands, which the column (`numeric(5, 2)`) holds.
+- **Reference.** `src/features/checkins/components/DailyCheckinForm.tsx`, `schemas.ts`, `src/lib/use-online.ts`.
+
+### D-66 One shared clock for "today", and links that open the check-in and the report
+
+- **Context.** Home worked out the IST day once per render, so an app left open overnight showed
+  yesterday's card, and a form opened before midnight could save for the wrong day.
+- **Decision.** `useIstToday()` and `useCheckinOpen()` share one timer that wakes at 23:55 and at
+  midnight IST and whenever the app becomes visible again (a suspended phone app can miss a timer).
+  The form works the day out again at the moment of saving. Notifications link to
+  `/home?checkin=1` (opens the check-in when today's is not saved and the window is open) and
+  `/home?report=1` (opens the weekly report); Home removes the parameter once it has looked at it, and
+  does nothing harmful when the target is unavailable.
+- **Reference.** `src/features/checkins/hooks/use-ist-today.ts`, `src/routes/home.tsx`.
+
+### D-67 Each kind of data stays fresh for as long as it can be trusted
+
+- **Context.** Every query was stale after 30 seconds and read again on every focus, so Home asked the
+  server for lists that rarely change each time the app was opened.
+- **Decision.** The weekly report stays fresh until the next one is due (the newest report's week plus
+  13 days, 23:55 IST, with a two-minute grace), or for five minutes if a publish is late. Circle lists
+  (waiting, proposals, members) and the pending ratings stay fresh for 5 minutes, the caller's own
+  check-ins for 10. The feed, the unread count, the live standings and the Home counts keep the 30
+  second default. A mutation invalidates what it changes whatever the time, and a workout post also
+  refreshes this week's progress.
+- **Judgement calls.** The report's freshness is worked out from the report itself, so a read made as
+  it is being published (which returns the previous week) is read again within minutes.
+- **Reference.** `src/lib/query/stale-times.ts`, `src/features/weekly-report/freshness.ts`,
+  [architecture.md](architecture.md#query-conventions).
+
+### D-68 Home reads who checked in, the week so far, and one count
+
+- **Context.** Home showed only last week, and read the full waiting, proposal and rating lists to show
+  three small numbers.
+- **Decision.** Three functions, all for members and the Ghost only and all `security definer`:
+  `checked_in_today()` (names and a yes or no, never a value), `weekly_live_standings()` (the report's
+  own counting through `weekly_metrics_for`, sleep, workout and steps only, no body data) and
+  `home_counts()` (waiting, open votes, posts to rate, unread, in one row). The leaderboard shows last
+  week's published result and "This week so far" side by side. The full lists load only when a sheet
+  opens.
+- **Judgement calls.** The waiting count calls `waiting_accounts()`, so it follows whatever rule that
+  function has. The pending-rating count is capped at 50. The bell's unread count still has its own
+  query.
+- **Reference.** `supabase/migrations/20261226132000_home_functions.sql`, `src/features/home/`.
+
+### D-69 Home loads less before it can be seen
+
+- **Decision.** The check-in form and the circle sheet are fetched when first opened. The weekly
+  report's stored snapshot is checked by a small hand-written function instead of zod. The package is
+  marked `"sideEffects": ["*.css"]`, so features reached only through a barrel file no longer pull
+  unused code into Home. The sizes are in the pull request description.
+- **Judgement calls.** The comment form in the feed still brings the form libraries into Home; making
+  it lazy is the next saving and belongs to the feed.
+- **Reference.** `package.json`, `src/features/checkins/components/CheckinCard.tsx`.
+
 ### O-01 Supabase email delivery (SMTP)
 
 The built-in sender delivers only to members of your Supabase organization and allows roughly two
@@ -1170,108 +1366,3 @@ this documentation PR (PR #9 was documentation and verification only).
 first build gave 1080.94 KiB (Tailwind scanned `node_modules`), and a second build with `node_modules`
 excluded by hand gave 976.78 KiB (it still scanned the `dist/`, `.cache/` and `.wrangler/` folders
 left in the copy).
-
-### D-50 Check-in posts notify the group
-
-- **Context.** [D-41](#d-41-new-posts-notify-the-group) kept daily check-ins out of the group's notifications.
-  The owner reversed that: "it will incite FOMO... that's the goal". Seeing that someone else already
-  checked in is the push the app exists to give.
-- **Decision.** A check-in post notifies the other members exactly as any post does (kind `post`, Activity
-  switch, never the author). The trigger already behaved this way, so the behaviour is unchanged and now
-  locked in by `supabase/tests/checkin-notifications.test.mjs`. The wording of the check-in post's
-  notification is the `post` copy.
-- **Status.** Supersedes the check-in line of D-41.
-- **Reference.** [features/notifications.md](features/notifications.md#which-events-notify).
-
-### D-51 One push request per statement, one tag per post, and one address per kind
-
-- **Context.** The push trigger ran for every row, so a new post sent one request per member. A phone
-  showed every repeat as a new banner, and tapping a banner always opened Home.
-- **Decision.**
-  - **A statement-level trigger** with a transition table sends one request with all the new ids (in
-    chunks of 100). `send-push` accepts `{ "notification_ids": [...] }` and still the old
-    `{ "notification_id": ... }`. Sends run in parallel (`Promise.allSettled`) and the VAPID signing key is
-    imported once per run. The 30 second wait, the `x-push-secret` header and the log line are unchanged
-    (D-43).
-  - **Each push carries a tag**: `post-<post id>` for everything about one post, `proposal-<id>` for a
-    proposal and its decision, otherwise the kind. A repeat replaces the banner instead of stacking.
-  - **One address per kind**, in one pure function for each runtime (`pathFor` in the Edge Function,
-    `notificationPath` in the app), kept equal by a test. A tap opens that address: an open window is
-    focused and told to navigate with the router (no reload), otherwise a window is opened. Bell rows
-    are tappable and do the same. The table is in [features/notifications.md](features/notifications.md#where-a-notification-opens).
-  - **The bell folds unread `post` notifications** into one row ("3 new posts") when there are two or more.
-- **Judgement calls.** The phone shows the app badge count where the browser supports it. The group row
-  opens Home, because the posts are all there.
-- **Status.** `send-push` must be deployed again for this to take effect.
-- **Reference.** `supabase/migrations/20261226110000_push_hardening.sql`, `supabase/functions/send-push/`.
-
-### D-52 Only the four push services, a pinned client library, and sign-out removes the device
-
-- **Context.** A push endpoint is a URL the function calls with a server credential, so a hostile value
-  would turn the function into a request forwarder. The Edge Functions also floated on a `supabase-js` major
-  version, and a signed-out phone kept receiving the previous person's notifications.
-- **Decision.**
-  - **Endpoints must be https on Apple (`web.push.apple.com`), Google (`fcm.googleapis.com`), Mozilla
-    (`*.push.services.mozilla.com`) or Microsoft (`*.notify.windows.com`).** Enforced by a check
-    constraint, and again in `web-push.ts` before any request. Existing subscriptions on those hosts keep
-    working; any other row is deleted by the migration.
-  - **`supabase-js` is pinned to 2.120.0 in the Edge Functions**, the exact version the app uses. A test
-    fails if they drift.
-  - **Signing out first removes this device's subscription** (browser unsubscribe and the row), waiting at
-    most 3 seconds, and never blocking the sign-out.
-- **Judgement calls.** Only an explicit sign-out removes the device. A session that expires while the app
-  is closed does not, and the next person to sign in on that phone must turn push on again.
-- **Reference.** `20261226110000_push_hardening.sql`, `forget-this-device.ts`, `web-push.ts`.
-
-### D-53 Limits on posts, comments and photos
-
-- **Context.** Four friends, but the database is the boundary, and a script or a bug could flood the group
-  with posts and notifications.
-- **Decision.**
-  - **About 20 posts and comments per person per 10 minutes** (a separate trigger on both tables,
-    error code `RL429`). Check-in posts are not counted and are never refused.
-  - **At most 10 photo posts per person per IST day** (`RL430`).
-  - **Repeated comment notifications merge**: the same commenter, post, recipient and kind, while unread,
-    update the existing row and send no second push.
-  - **The app maps both codes to a friendly message** in `src/lib/errors.ts`. The post policies are
-    unchanged.
-- **Judgement calls.** The numbers are round figures chosen to be invisible to real use; they are two
-  constants in the migration. The photo cap counts posts, so an upload whose post is never created is not
-  counted.
-- **Reference.** `supabase/migrations/20261226112000_abuse_limits.sql`.
-
-### D-54 Thread replies and mentions
-
-- **Context.** A comment only told the post's author. People who joined a conversation never heard that it
-  went on, and there was no way to call someone in.
-- **Decision.**
-  - **`thread_reply`**: a comment notifies everyone who commented earlier on the post, except the
-    commenter and the post's author (who gets `comment`).
-  - **`mention`**: `comments.mention_ids uuid[]` (default empty), validated by a trigger: members only, not
-    yourself, at most 5, duplicates dropped. Each mention gets a `mention` notification.
-  - **One notification per person per comment**, in the order mention, then comment, then thread reply.
-  - All three follow the Activity switch. The Feed PR builds the picker and writes `mention_ids`.
-- **Reference.** `supabase/migrations/20261226111000_thread_notifications.sql`.
-
-### D-55 Streak and comeback nudges
-
-- **Decision.**
-  - **`streak_risk`**: Friday and Saturday at 7 PM IST, to a member whose workout days or steps days this
-    week are still below the weekly target (the same counting as the weekly report). At most once a day.
-  - **`comeback`**: once, at 11 AM IST, after three days with no post and no check-in, and once per quiet
-    stretch.
-  - Both follow the Nudges switch and go only to the person concerned.
-- **Judgement calls.** Streak risk fires whenever a target is still short, whether or not it can still be
-  reached that week.
-- **Reference.** `supabase/migrations/20261226113000_nudges_and_pokes.sql`.
-
-### D-56 Poke
-
-- **Decision.** A member can poke a friend who has not checked in today (IST), once per pair per IST day.
-  `poke(target)` refuses the Ghost, yourself, a non-member, someone who has already checked in and a
-  second poke. It writes a `poke` notification that names the poker, under the Nudges switch. The button
-  is in the circle sheet next to each such member; `poke_targets()` tells the app who can be poked without
-  any date arithmetic in the browser.
-- **Judgement calls.** A poke to someone with Nudges off is accepted and quietly writes nothing, which uses
-  up that day's poke. The reply does not say whether the person will see it.
-- **Reference.** `supabase/migrations/20261226113000_nudges_and_pokes.sql`.

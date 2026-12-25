@@ -8,6 +8,7 @@ export const unconfiguredCheckinService: CheckinService = {
   listDailyCheckins: unconfigured,
   listWorkoutPostDays: unconfigured,
   listBodyCheckins: unconfigured,
+  listCheckedInToday: unconfigured,
   saveDailyCheckin: unconfigured,
   saveBodyCheckin: unconfigured,
 }
