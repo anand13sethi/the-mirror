@@ -67,8 +67,22 @@ function assertUncompressedPoint(bytes: Uint8Array, what: string) {
   }
 }
 
+/** The imported signing key of each VapidKeys object, so one run imports its key once, not per device. */
+const signingKeys = new WeakMap<VapidKeys, Promise<CryptoKey>>()
+
 /** Imports the VAPID key pair for signing. The public key supplies x and y; the private key is d. */
-async function importSigningKey(keys: VapidKeys): Promise<CryptoKey> {
+function importSigningKey(keys: VapidKeys): Promise<CryptoKey> {
+  let key = signingKeys.get(keys)
+  if (!key) {
+    key = importSigningKeyUncached(keys)
+    signingKeys.set(keys, key)
+    // A key that failed to import is not remembered: the next call tries again and reports it.
+    key.catch(() => signingKeys.delete(keys))
+  }
+  return key
+}
+
+async function importSigningKeyUncached(keys: VapidKeys): Promise<CryptoKey> {
   const publicBytes = base64urlToBytes(keys.publicKey)
   assertUncompressedPoint(publicBytes, 'the VAPID public key')
   const privateBytes = base64urlToBytes(keys.privateKey)
@@ -191,16 +205,51 @@ export async function buildPushRequest(
   }
 }
 
-/** Sends one push message to one subscription and returns the push service's response as it is. */
+/** The hosts of the push services: Apple, Google, Mozilla and Microsoft. */
+const PUSH_HOSTS = [
+  /^web\.push\.apple\.com$/,
+  /^fcm\.googleapis\.com$/,
+  /^([a-z0-9-]+\.)+push\.services\.mozilla\.com$/,
+  /^([a-z0-9-]+\.)+notify\.windows\.com$/,
+]
+
+/**
+ * Whether an endpoint is an https address on a real push service. The endpoint comes from a browser a
+ * member controls, so the function only sends to these hosts. The database has the same rule in
+ * push_subscriptions_endpoint_host_check (20261226110000_push_hardening.sql); change both together.
+ */
+export function isAllowedPushEndpoint(endpoint: string): boolean {
+  let url: URL
+  try {
+    url = new URL(endpoint)
+  } catch {
+    return false
+  }
+  if (url.protocol !== 'https:' || url.username !== '' || url.password !== '') return false
+  // An explicit :443 is the default port and reads as no port.
+  if (url.port !== '') return false
+  return PUSH_HOSTS.some((host) => host.test(url.hostname))
+}
+
+/** Thrown for an endpoint that is not on a push service. Its name is all the logs carry. */
+export class PushEndpointError extends Error {
+  constructor() {
+    super('the push endpoint is not on a known push service')
+    this.name = 'PushEndpointError'
+  }
+}
+
 /** A push service that answers slowly must not hold up the other devices. */
 const PUSH_TIMEOUT_MS = 10_000
 
+/** Sends one push message to one subscription and returns the push service's response as it is. */
 export async function sendWebPush(
   subscription: PushSubscription,
   message: unknown,
   keys: VapidKeys,
   fetchImpl: typeof fetch = fetch,
 ): Promise<Response> {
+  if (!isAllowedPushEndpoint(subscription.endpoint)) throw new PushEndpointError()
   const request = await buildPushRequest(subscription, message, keys)
   return fetchImpl(subscription.endpoint, {
     method: 'POST',

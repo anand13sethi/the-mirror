@@ -135,4 +135,44 @@ describe('supabaseMembershipService', () => {
     expect((failure as AppError).code).toBe('forbidden')
     expect((failure as AppError).message).not.toContain('secret')
   })
+
+  it('maps the friends a member can poke', async () => {
+    rpc.mockReturnValue(
+      ok([{ id: 'u1', display_name: 'Bob', checked_in_today: false, poked_today: true }]),
+    )
+    expect(await supabaseMembershipService.listPokeTargets()).toEqual([
+      { id: 'u1', displayName: 'Bob', checkedInToday: false, pokedToday: true },
+    ])
+    expect(rpc).toHaveBeenCalledWith('poke_targets')
+  })
+
+  it('pokes through the poke function', async () => {
+    rpc.mockReturnValue(ok())
+    await supabaseMembershipService.poke('u1')
+    expect(rpc).toHaveBeenCalledWith('poke', { target: 'u1' })
+  })
+
+  it('says what happened when the friend already checked in, or was already poked', async () => {
+    rpc.mockReturnValueOnce(
+      Promise.resolve({ data: null, error: { code: '23514', message: 'secret detail' } }),
+    )
+    const late = await supabaseMembershipService.poke('u1').catch((e: unknown) => e)
+    expect((late as AppError).message).toMatch(/already checked in/)
+    expect((late as AppError).message).not.toContain('secret')
+
+    rpc.mockReturnValueOnce(
+      Promise.resolve({ data: null, error: { code: '23505', message: 'secret detail' } }),
+    )
+    const twice = await supabaseMembershipService.poke('u1').catch((e: unknown) => e)
+    expect((twice as AppError).message).toMatch(/already poked/)
+  })
+
+  it('shows the usual safe message for any other refusal', async () => {
+    rpc.mockReturnValueOnce(
+      Promise.resolve({ data: null, error: { code: '42501', message: 'secret detail' } }),
+    )
+    const failure = await supabaseMembershipService.poke('u1').catch((e: unknown) => e)
+    expect((failure as AppError).code).toBe('forbidden')
+    expect((failure as AppError).message).not.toContain('secret')
+  })
 })

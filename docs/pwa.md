@@ -175,8 +175,9 @@ manifest link).
 ## Installing
 
 - **Android / Chrome (and desktop Chrome, Edge):** the browser offers "Install app" in the menu once
-  the site is installable. No in-app install prompt exists yet.
-- **iOS / Safari:** Share, "Add to Home Screen". There is no install prompt on iOS. An installed
+  the site is installable. There is no in-app install button.
+- **iOS / Safari:** Share, "Add to Home Screen". iOS has no install prompt, so the Home card on a Safari
+  tab shows these steps (phone notifications only work once the app is installed). An installed
   iOS web app has **storage separate from Safari**, so the person signs in again in the installed
   app. Email confirmation links open in the **browser**, not the installed app; after confirming
   there, they open the installed app and sign in.
@@ -244,13 +245,19 @@ unchanged, and `push-sw.js` is excluded from the precache by `globIgnores`.
 
 - `push` shows the notification from the JSON payload, with fallbacks for a payload that is missing or
   not JSON. The default title is "The Mirror" and the default link is `/home`.
-- `notificationclick` closes the notification, focuses an open app window if there is one, and otherwise
-  opens the link.
+- `notificationclick` closes the notification and, if an app window is open, focuses it and posts it
+  `{ type: 'mirror:navigate', url }`, which the app follows with its router (no reload); otherwise it
+  opens a new window at the link. The address for each kind is in
+  [features/notifications.md](features/notifications.md#where-a-notification-opens).
+- Pushes carry a `tag` (for example `post-<id>`), so a second push about the same post replaces the
+  first banner.
 
 If a future change adds a handler that caches or stores anything, it breaks the rules in
 [What is never cached](#what-is-never-cached) and must be reviewed as a cache change.
 
 ## What is not built
 
-Background sync, any install prompt or "Add to Home Screen" UI, offline data or
-mutations, caching of any API data, and a Content Security Policy.
+Background sync, a native-style install prompt (the browser's `beforeinstallprompt`), offline data or
+mutations, caching of any API data, and a Content Security Policy. The Home card does explain how to add
+the app to the Home Screen on an iPhone, which is where notifications need it (see
+[features/notifications.md](features/notifications.md#the-home-card)).

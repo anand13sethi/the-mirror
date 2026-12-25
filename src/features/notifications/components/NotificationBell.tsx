@@ -1,18 +1,23 @@
 import { Bell } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useId, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
 import { ErrorState } from '@/components/common/ErrorState'
 import { LoadingState } from '@/components/common/LoadingState'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { toAppError } from '@/lib/errors'
+import { bellRows, type BellRow } from '../bell-rows'
 import { BELL_COPY, notificationCopy } from '../copy'
+import { useAppBadge, useNotificationNavigation } from '../hooks/use-notification-shell'
 import {
   useMarkAllRead,
+  useMarkRead,
   useNotificationList,
   useNotificationsEnabled,
   useUnreadCount,
 } from '../hooks/use-notifications'
+import { notificationPath } from '../notification-path'
 import type { Notification } from '../types'
 import { NotificationSettingsSheet } from './NotificationSettingsSheet'
 
@@ -31,8 +36,10 @@ function formatTime(iso: string): string {
 /**
  * The bell in the topbar: a quiet icon with a small dot when something is unread (the count lives
  * in its accessible name). It opens a calm panel with the newest notifications, "mark all as read"
- * and a link to the notification settings sheet. Only members see it (the admin and visitors get
- * nothing). Escape closes the panel and returns focus to the bell.
+ * and a link to the notification settings sheet. Each line opens what it is about and marks itself
+ * read. Only members see it (the admin and visitors get nothing). Escape closes the panel and returns
+ * focus to the bell. The bell also carries two small jobs for members: the count on the app icon, and
+ * going to the page a tapped phone notification names (without a reload).
  */
 export function NotificationBell() {
   const { enabled } = useNotificationsEnabled()
@@ -44,11 +51,15 @@ export function NotificationBell() {
   const unread = useUnreadCount()
   const list = useNotificationList(open)
   const markAll = useMarkAllRead()
+  const markRead = useMarkRead()
+  const navigate = useNavigate()
   const titleId = useId()
+  const count = unread.data ?? 0
+  useAppBadge(enabled, count)
+  useNotificationNavigation(enabled)
 
   if (!enabled) return null
 
-  const count = unread.data ?? 0
   const label = count > 0 ? `${BELL_COPY.label}, ${count} unread` : BELL_COPY.label
 
   return (
@@ -109,6 +120,15 @@ export function NotificationBell() {
                 isError={list.isError}
                 error={list.error}
                 onRetry={() => void list.refetch()}
+                onOpen={(row) => {
+                  if (row.notification.readAt === null) markRead.mutate(row.ids)
+                  setOpen(false)
+                  void navigate(
+                    row.groupedPosts > 0
+                      ? '/home'
+                      : notificationPath(row.notification.kind, row.notification.subjectId),
+                  )
+                }}
               />
             </div>
             <div className="mt-1 border-t border-border pt-2">
@@ -146,6 +166,7 @@ type NotificationListProps = {
   isError: boolean
   error: unknown
   onRetry: () => void
+  onOpen: (row: BellRow) => void
 }
 
 function NotificationList({
@@ -154,6 +175,7 @@ function NotificationList({
   isError,
   error,
   onRetry,
+  onOpen,
 }: NotificationListProps) {
   // Decide on the data first: a failed refresh keeps the list that was already on screen.
   if (notifications === undefined) {
@@ -176,24 +198,36 @@ function NotificationList({
   }
   return (
     <ul className="divide-y divide-border">
-      {notifications.map((notification) => {
+      {bellRows(notifications).map((row) => {
+        const { notification } = row
         const isUnread = notification.readAt === null
         return (
-          <li key={notification.id} className="flex items-start gap-3 py-3">
-            <span className="min-w-0 flex-1">
-              <span className={cn('block text-[14px] leading-snug', isUnread && 'font-semibold')}>
-                {notificationCopy(notification.kind, notification.actorName, notification.id)}
+          <li key={notification.id}>
+            <button
+              type="button"
+              onClick={() => onOpen(row)}
+              className="flex min-h-11 w-full items-start gap-3 rounded-lg py-3 text-left outline-none hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+            >
+              <span className="min-w-0 flex-1">
+                <span className={cn('block text-[14px] leading-snug', isUnread && 'font-semibold')}>
+                  {row.groupedPosts > 0
+                    ? BELL_COPY.newPosts(row.groupedPosts)
+                    : notificationCopy(notification.kind, notification.actorName, notification.id)}
+                </span>
+                <time
+                  dateTime={notification.createdAt}
+                  className="subtitle mt-0.5 block text-[12px]"
+                >
+                  {formatTime(notification.createdAt)}
+                </time>
               </span>
-              <time dateTime={notification.createdAt} className="subtitle mt-0.5 block text-[12px]">
-                {formatTime(notification.createdAt)}
-              </time>
-            </span>
-            {isUnread && (
-              <span className="mt-1.5 flex shrink-0 items-center">
-                <span aria-hidden="true" className="size-2 rounded-full bg-clay" />
-                <span className="sr-only">{BELL_COPY.unread}</span>
-              </span>
-            )}
+              {isUnread && (
+                <span className="mt-1.5 flex shrink-0 items-center">
+                  <span aria-hidden="true" className="size-2 rounded-full bg-clay" />
+                  <span className="sr-only">{BELL_COPY.unread}</span>
+                </span>
+              )}
+            </button>
           </li>
         )
       })}

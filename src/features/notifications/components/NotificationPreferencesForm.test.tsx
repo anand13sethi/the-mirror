@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppError } from '@/lib/errors'
 import { ADMIN, fakeAccessService, MEMBER } from '@/test/fake-access-service'
 import { FakeAuthService, TEST_USER } from '@/test/fake-auth-service'
@@ -29,13 +29,46 @@ function renderForm(
 const activitySwitch = () => screen.findByRole('switch', { name: 'Activity notifications' })
 const nudgesSwitch = () => screen.findByRole('switch', { name: 'Accountability nudges' })
 
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 describe('NotificationPreferencesForm', () => {
+  it('hides "Preferences saved." after about three seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    renderForm()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await user.click(await activitySwitch())
+    expect(await screen.findByRole('status')).toHaveTextContent('Preferences saved.')
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2500)
+    })
+    expect(screen.getByRole('status')).toBeInTheDocument()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(600)
+    })
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    // The switch keeps the value that was saved.
+    expect(await activitySwitch()).not.toBeChecked()
+  })
+
   it('shows both switches on by default, with their descriptions', async () => {
     renderForm()
     expect(await activitySwitch()).toBeChecked()
     expect(await nudgesSwitch()).toBeChecked()
-    expect(screen.getByText('Group posts and milestones')).toBeInTheDocument()
-    expect(screen.getByText('Reminders for your commitments')).toBeInTheDocument()
+  })
+
+  it('says what each switch covers, and that both apply to phone notifications too', async () => {
+    renderForm()
+    const activity = await activitySwitch()
+    const nudges = await nudgesSwitch()
+    expect(activity).toHaveAccessibleDescription(
+      /posts and check-ins.*reactions.*comments.*replies and mentions.*ratings.*membership votes.*weekly report/i,
+    )
+    expect(nudges).toHaveAccessibleDescription(
+      /check-in and weigh-in reminders.*streak and comeback nudges.*pokes from friends/i,
+    )
+    expect(screen.getByText(/apply to phone notifications too/i)).toBeInTheDocument()
   })
 
   it('shows the saved values', async () => {

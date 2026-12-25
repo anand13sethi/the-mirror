@@ -7,8 +7,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asUser, createDatabase, createUser, makeMember, resetData, rowsAs } from './harness.mjs'
 
 const PERMISSION = /permission denied/
-const ENDPOINT_A = 'https://push.example.test/send/device-a'
-const ENDPOINT_B = 'https://push.example.test/send/device-b'
+const ENDPOINT_A = 'https://fcm.googleapis.com/fcm/send/device-a'
+const ENDPOINT_B = 'https://fcm.googleapis.com/fcm/send/device-b'
 const KEYS = { p256dh: 'BFakeKeyForTests', auth: 'fakeAuthSecret' }
 
 let db
@@ -76,7 +76,7 @@ describe('saving a browser', () => {
     await expect(save(alice, 'http://push.example.test/send/x')).rejects.toThrow(
       /push_subscriptions_endpoint_check/,
     )
-    await expect(save(alice, `https://push.example.test/${'x'.repeat(2100)}`)).rejects.toThrow(
+    await expect(save(alice, `https://fcm.googleapis.com/${'x'.repeat(2100)}`)).rejects.toThrow(
       /push_subscriptions_endpoint_check/,
     )
   })
@@ -140,10 +140,10 @@ describe('the device limit', () => {
   it('allows ten browsers, refuses an eleventh, and still allows saving one of the ten again', async () => {
     const endpoints = Array.from(
       { length: 10 },
-      (_, i) => `https://push.example.test/send/limit-${i}`,
+      (_, i) => `https://fcm.googleapis.com/fcm/send/limit-${i}`,
     )
     for (const endpoint of endpoints) await save(alice, endpoint)
-    await expect(save(alice, 'https://push.example.test/send/limit-10')).rejects.toThrow(
+    await expect(save(alice, 'https://fcm.googleapis.com/fcm/send/limit-10')).rejects.toThrow(
       /too many devices/,
     )
     await save(alice, endpoints[3])
@@ -151,7 +151,7 @@ describe('the device limit', () => {
   })
 
   it("does not count another member's browsers against the caller", async () => {
-    for (let i = 0; i < 10; i += 1) await save(bob, `https://push.example.test/send/bob-${i}`)
+    for (let i = 0; i < 10; i += 1) await save(bob, `https://fcm.googleapis.com/fcm/send/bob-${i}`)
     await save(alice, ENDPOINT_A)
     expect((await rows()).filter((row) => row.user_id === alice)).toHaveLength(1)
   })

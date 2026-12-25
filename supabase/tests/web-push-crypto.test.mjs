@@ -31,7 +31,7 @@ async function vapidKeys(subject = 'mailto:owner@example.test') {
 }
 
 /** A browser's push subscription: its public key and auth secret, as the browser would give them. */
-async function browserSubscription(endpoint = 'https://push.example.test/send/abc') {
+async function browserSubscription(endpoint = 'https://fcm.googleapis.com/fcm/send/abc') {
   const pair = await crypto.subtle.generateKey(ECDH, true, ['deriveBits'])
   const publicRaw = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))
   const auth = crypto.getRandomValues(new Uint8Array(16))
@@ -93,7 +93,7 @@ describe('the VAPID token', () => {
   it('is an ES256 token for the endpoint origin, signed by the VAPID private key', async () => {
     const { keys, publicRaw, pair } = await vapidKeys('mailto:owner@example.test')
     const now = Date.UTC(2026, 11, 16, 12, 0, 0)
-    const header = await vapidAuthorization('https://push.example.test/send/abc', keys, now)
+    const header = await vapidAuthorization('https://fcm.googleapis.com/fcm/send/abc', keys, now)
 
     expect(header.startsWith('vapid t=')).toBe(true)
     expect(header).toContain(`, k=${keys.publicKey}`)
@@ -104,7 +104,7 @@ describe('the VAPID token', () => {
       alg: 'ES256',
     })
     const claims = JSON.parse(decoder.decode(base64urlToBytes(claimsPart)))
-    expect(claims.aud).toBe('https://push.example.test')
+    expect(claims.aud).toBe('https://fcm.googleapis.com')
     expect(claims.sub).toBe('mailto:owner@example.test')
     expect(claims.exp).toBe(Math.floor(now / 1000) + 12 * 60 * 60)
 
@@ -122,14 +122,14 @@ describe('the VAPID token', () => {
   it('refuses a public key that is not an uncompressed P-256 point', async () => {
     const { keys } = await vapidKeys()
     await expect(
-      vapidAuthorization('https://push.example.test/x', { ...keys, publicKey: 'AAAA' }),
+      vapidAuthorization('https://fcm.googleapis.com/x', { ...keys, publicKey: 'AAAA' }),
     ).rejects.toThrow(/uncompressed P-256 point/)
   })
 
   it('refuses a private key that is not 32 bytes', async () => {
     const { keys } = await vapidKeys()
     await expect(
-      vapidAuthorization('https://push.example.test/x', { ...keys, privateKey: 'AAAA' }),
+      vapidAuthorization('https://fcm.googleapis.com/x', { ...keys, privateKey: 'AAAA' }),
     ).rejects.toThrow(/32 bytes/)
   })
 })
@@ -173,7 +173,7 @@ describe('the encrypted message', () => {
 
 describe('the request', () => {
   it('builds the headers a push service expects', async () => {
-    const browser = await browserSubscription('https://fcm.example.test/send/1')
+    const browser = await browserSubscription('https://fcm.googleapis.com/fcm/send/1')
     const { keys } = await vapidKeys()
     const request = await buildPushRequest(browser.subscription, { title: 'x' }, keys)
     expect(request.headers['Content-Encoding']).toBe('aes128gcm')
@@ -184,7 +184,7 @@ describe('the request', () => {
   })
 
   it('posts the message to the endpoint and returns the push service response as it is', async () => {
-    const browser = await browserSubscription('https://fcm.example.test/send/1')
+    const browser = await browserSubscription('https://fcm.googleapis.com/fcm/send/1')
     const { keys } = await vapidKeys()
     const calls = []
     const fakeFetch = async (url, init) => {
@@ -194,7 +194,7 @@ describe('the request', () => {
     const response = await sendWebPush(browser.subscription, { title: 'x' }, keys, fakeFetch)
     expect(response.status).toBe(201)
     expect(calls).toHaveLength(1)
-    expect(calls[0].url).toBe('https://fcm.example.test/send/1')
+    expect(calls[0].url).toBe('https://fcm.googleapis.com/fcm/send/1')
     expect(calls[0].init.method).toBe('POST')
     expect(calls[0].init.headers['Content-Encoding']).toBe('aes128gcm')
     expect(calls[0].init.redirect).toBe('manual')

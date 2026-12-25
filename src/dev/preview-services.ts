@@ -19,6 +19,7 @@ import {
   ghostData,
   ME,
   notifications,
+  pokeTargets,
   reports,
 } from './preview-data'
 
@@ -163,6 +164,8 @@ export function previewServices(options: PreviewOptions) {
           : [],
       ),
     listMembers: () => wait([]),
+    listPokeTargets: () => wait(pokeTargets()),
+    poke: () => wait(undefined),
     propose: () => wait(undefined),
     vote: () => wait('pending' as const),
     admit: () => wait(undefined),
@@ -217,11 +220,12 @@ export function previewServices(options: PreviewOptions) {
   const notification: NotificationService = {
     listNotifications: () =>
       wait(notifications().map((n) => (readAt && !n.readAt ? { ...n, readAt } : n))),
-    countUnread: () => wait(readAt ? 0 : 2),
+    countUnread: () => wait(readAt ? 0 : 4),
     markAllRead: () => {
       readAt = new Date().toISOString()
       return wait(undefined)
     },
+    markRead: () => wait(undefined),
     getPreferences: () => wait({ activity: true, nudges: true }),
     savePreferences: () => wait(undefined),
   }

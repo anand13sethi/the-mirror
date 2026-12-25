@@ -316,6 +316,59 @@ describe('MembershipSheet: the admin', () => {
   })
 })
 
+describe('MembershipSheet: poking a friend', () => {
+  const pokeTargets = [
+    { id: 'u-bob', displayName: 'Bob', checkedInToday: false, pokedToday: false },
+    { id: 'u-cara', displayName: 'Cara', checkedInToday: true, pokedToday: false },
+    { id: 'u-dev', displayName: 'Dev', checkedInToday: false, pokedToday: true },
+  ]
+
+  it('offers Poke only next to a friend who has not checked in and was not poked today', async () => {
+    renderSheet(fakeMembershipService({ pokeTargets }))
+    expect(await screen.findByRole('button', { name: 'Poke Bob' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Poke Cara' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Poke Dev' })).not.toBeInTheDocument()
+    expect(screen.getByText('Checked in')).toBeInTheDocument()
+    expect(screen.getByText('Poked today')).toBeInTheDocument()
+  })
+
+  it('pokes through the service, reads again and confirms with a toast', async () => {
+    const service = fakeMembershipService({ pokeTargets })
+    renderSheet(service)
+    await userEvent.click(await screen.findByRole('button', { name: 'Poke Bob' }))
+    await waitFor(() => expect(service.poke).toHaveBeenCalledWith('u-bob'))
+    await waitFor(() => expect(service.listPokeTargets).toHaveBeenCalledTimes(2))
+    expect(toast).toHaveBeenCalledWith('Poked. They have been told.')
+  })
+
+  it('gives a member no Remove button', async () => {
+    renderSheet(fakeMembershipService({ pokeTargets }))
+    await screen.findByRole('button', { name: 'Poke Bob' })
+    expect(screen.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument()
+  })
+
+  it('never offers the Ghost a Poke, and asks the database nothing about friends', async () => {
+    const service = fakeMembershipService({
+      pokeTargets,
+      members: [{ id: 'u-bob', displayName: 'Bob' }],
+    })
+    renderSheet(service, { access: ADMIN })
+    expect(await screen.findByRole('button', { name: 'Remove Bob' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Poke/ })).not.toBeInTheDocument()
+    expect(service.listPokeTargets).not.toHaveBeenCalled()
+  })
+
+  it('shows a short safe message when a poke is refused', async () => {
+    const service = fakeMembershipService({ pokeTargets })
+    service.poke.mockRejectedValueOnce(
+      new AppError('validation', { message: 'Already checked in.' }),
+    )
+    renderSheet(service)
+    await userEvent.click(await screen.findByRole('button', { name: 'Poke Bob' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Already checked in.')
+  })
+})
+
 describe('MembershipSheet: keyboard', () => {
   it('closes on Escape', async () => {
     const { onOpenChange } = renderSheet()

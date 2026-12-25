@@ -180,6 +180,11 @@ describe('rating a Showing Off post', () => {
   it('updates the rater’s own row on a second call, without adding a rater', async () => {
     const post = await showingOff(alice)
     await rate(bob, post, 4, 3, 5)
+    // Both calls can land in the same millisecond, so the first one is moved back a second.
+    await db.query(
+      `update public.post_ratings set updated_at = updated_at - interval '1 second' where post_id = $1`,
+      [post],
+    )
     const first = (
       await db.query('select created_at, updated_at from public.post_ratings where post_id = $1', [
         post,

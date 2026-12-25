@@ -73,6 +73,15 @@ const POSTGREST_CODES: Record<string, AppErrorCode> = {
   '23502': 'validation', // not-null violation
   '23514': 'validation', // check violation
   '22P02': 'validation', // invalid text representation
+  RL429: 'rate_limited', // too many posts and comments in 10 minutes (the abuse limits migration)
+  RL430: 'rate_limited', // too many photo posts today
+}
+
+// What a person is told for the two limits above. The default rate-limit message says "a minute", which
+// is wrong for a daily cap.
+const CODE_MESSAGES: Record<string, string> = {
+  RL429: 'Slow down a little. Too many posts and comments in a row, try again in a few minutes.',
+  RL430: "That's plenty of photos for one day. Try again tomorrow.",
 }
 
 // supabase-js auth error codes.
@@ -145,7 +154,12 @@ export function fromSupabaseError(error: ErrorLike): AppError {
     (status === undefined ? undefined : codeFromStatus(status)) ??
     'unknown'
 
-  return new AppError(code, { cause: error, status })
+  const specific = typeof error.code === 'string' && Object.hasOwn(CODE_MESSAGES, error.code)
+  return new AppError(code, {
+    cause: error,
+    status,
+    ...(specific ? { message: CODE_MESSAGES[error.code as string] } : {}),
+  })
 }
 
 /** Turns anything that was thrown into an `AppError`. Safe to call on every caught value. */

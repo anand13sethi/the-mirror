@@ -53,6 +53,21 @@ export const supabaseNotificationService: NotificationService = {
     }
   },
 
+  async markRead(ids) {
+    if (ids.length === 0) return
+    try {
+      // Row level security limits this to the caller's own rows, and only read_at can change.
+      const { error } = await getSupabase()
+        .from('notifications')
+        .update({ read_at: new Date().toISOString() })
+        .in('id', ids)
+        .is('read_at', null)
+      if (error) throw error
+    } catch (error) {
+      throw toAppError(error)
+    }
+  },
+
   async getPreferences(userId) {
     try {
       const { data, error } = await getSupabase()

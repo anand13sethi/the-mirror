@@ -1,5 +1,6 @@
 import { AppError, toAppError } from '@/lib/errors'
 import { getSupabase } from '@/lib/supabase/client'
+import { PUSH_COPY } from '../copy'
 import type { PushService } from './push-service'
 
 /** The browser and database calls the service makes. Injected so the tests can fake each one. */
@@ -84,6 +85,19 @@ export function createBrowserPushService(deps: PushDeps): PushService {
       if (error) {
         await subscription.unsubscribe()
         throw toAppError(error)
+      }
+
+      // Proof that it works, through the same service worker that will show the real ones. Nothing
+      // depends on it: a browser that refuses to show it has still been subscribed.
+      try {
+        await registration.showNotification(PUSH_COPY.title, {
+          body: PUSH_COPY.enabled,
+          icon: '/pwa-192x192.png',
+          badge: '/pwa-192x192.png',
+          tag: 'push-enabled',
+        })
+      } catch {
+        // Ignored on purpose.
       }
     },
 

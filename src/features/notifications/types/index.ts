@@ -9,6 +9,11 @@ export const NOTIFICATION_KINDS = [
   'weigh_in_reminder',
   'rating',
   'post',
+  'thread_reply',
+  'mention',
+  'streak_risk',
+  'comeback',
+  'poke',
 ] as const
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]

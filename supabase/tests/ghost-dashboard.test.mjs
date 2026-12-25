@@ -80,7 +80,7 @@ describe('the member overview', () => {
     )
     await db.query(
       `insert into public.push_subscriptions (user_id, endpoint, p256dh, auth)
-       values ($1, 'https://push.example.test/abc', 'k', 'a')`,
+       values ($1, 'https://fcm.googleapis.com/fcm/send/fake-token', 'k', 'a')`,
       [alice],
     )
 
