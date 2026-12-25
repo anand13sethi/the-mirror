@@ -2,7 +2,7 @@
 
 The group's weekly report: one card per member for the week (Monday to Sunday, IST), a leaderboard, and the body changes. It is published as a snapshot every Sunday at 11 PM IST, and the latest one shows on Home in the top row.
 
-Status: the database part (migration `20261215170000_weekly_report.sql`, its tests) and the Home cards are built. The report is not in the feed; see [Judgement calls](#judgement-calls).
+Status: the database part (migration `20261215170000_weekly_report.sql`, its tests) and the Home cards are built. The report itself is not a feed post; a short recap card with awards is, see [The recap card](#the-recap-card).
 
 ## What the owner decided
 
@@ -44,7 +44,7 @@ Home puts the week's progress and the leaderboard side by side from `md` up and 
 These are decisions made without the owner's answer. Each one is easy to change.
 
 1. Leaderboard sleep target. The owner did not define it for the leaderboard. A member hits the sleep target when sleep is 7 or more on every day of the week (`sleep_days = 7`). The three targets are then sleep, workout and steps, each met or not met.
-2. Not in the feed. The report shows in the Home top row only. Nothing is inserted into `posts`.
+2. The report is not in the feed. It shows in the Home top row only. A separate, short recap card with awards is posted to the feed when the report is published ([D-59](../decisions.md#d-59-the-weekly-recap-card)); it links back here.
 3. Publishing never runs early. The publish function itself refuses a week before its Sunday 23:00 IST, for every caller, not just the schedule. The owner asked for this as a rule; the check is in the database.
 4. Body baseline for the first week. A member with no earlier weekly entry measures this week against the join baseline. A member who has earlier entries but skipped last Monday gets no weekly change (null), not a change against the join baseline. The overall change is always against the join baseline.
 5. The body columns in the RPC include last Monday's values (`prev_*`), which are the weekly baseline. They are shown in the database only; the app does not show body changes in the report.
@@ -56,9 +56,17 @@ These are decisions made without the owner's answer. Each one is easy to change.
 11. The schedule is written in UTC because pg_cron reads cron expressions in UTC. If the hosted project's pg_cron is set up to another zone, the expression must change.
 12. Members removed after publish. A member removed from the group after a week was published keeps their row in that week's snapshot. Their body changes are read live and joined to current memberships, so they have none. Kept as is.
 
+## The recap card
+
+When a week is published, a trigger writes one `recap` post to the feed: five awards (Most consistent, Streak
+keeper, Most-hyped post, Sleep champion and the roast, Couch MVP), from behaviour only, never body changes.
+The schedule and `publish_weekly_report()` are unchanged. It has no author, sends no new-post notification
+(this report's own notification already tells the group), and can be reacted to and commented on.
+Ties, minimums and copy are in [feed.md](feed.md#the-weekly-recap).
+
 ## Not built
 
-- No feed post for the report (judgement call 2).
+- No feed post of the report itself (judgement call 2); the recap card is a summary that links to it.
 - No group history page. The check-in history on Progress shows only the signed-in member's own line for each of the last 52 published weeks; other members' past weeks are not shown anywhere.
 - No week-in-progress card on Home. The live counts are calculated only inside the database (`weekly_metrics_for`); no client function or app call reads them.
 - No notifications or reminders.

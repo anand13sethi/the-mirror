@@ -5,5 +5,6 @@ import type { ComposerService } from '@/features/composer'
 export function fakeComposerService() {
   return {
     createPost: vi.fn<ComposerService['createPost']>(() => Promise.resolve()),
+    createPoll: vi.fn<ComposerService['createPoll']>(() => Promise.resolve()),
   }
 }

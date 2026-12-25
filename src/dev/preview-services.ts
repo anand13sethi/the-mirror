@@ -1,6 +1,7 @@
 // Dev-only in-memory services for /preview.html. They answer with sample data and keep the little
 // state needed to show interactions (a saved check-in, a reaction). The test fakes use vitest and
 // cannot run in a browser, so these are plain objects.
+import { AppError } from '@/lib/errors'
 import type { AccessService } from '@/features/access'
 import type { AuthService } from '@/features/auth'
 import type { CheckinService, DailyCheckin } from '@/features/checkins'
@@ -79,7 +80,35 @@ export function previewServices(options: PreviewOptions) {
   }
 
   const feed: FeedService = {
-    listPosts: () => wait({ posts, hasMore: false }),
+    listPosts: ({ filters }) =>
+      wait({
+        posts: posts.filter((post) => {
+          const { category, authorId, search } = filters
+          if (category?.type === 'update' && post.updateCategory !== category.category) return false
+          if (category?.type === 'showing_off' && post.showingOffCategory !== category.category)
+            return false
+          if (
+            (category?.type === 'poll' || category?.type === 'checkin') &&
+            post.kind !== category.type
+          )
+            return false
+          if (authorId && post.authorId !== authorId) return false
+          return !search || post.body.toLowerCase().includes(search.toLowerCase())
+        }),
+        hasMore: false,
+      }),
+    getPost: ({ postId }) => {
+      const post = posts.find((candidate) => candidate.id === postId)
+      return post ? wait(post) : Promise.reject(new AppError('not_found'))
+    },
+    listReactions: ({ postIds }) =>
+      wait(
+        Object.fromEntries(
+          posts
+            .filter((post) => postIds.includes(post.id))
+            .map((post) => [post.id, post.reactions]),
+        ),
+      ),
     setReaction: ({ postId, emoji, on }) => {
       posts = posts.map((post) =>
         post.id === postId
@@ -97,10 +126,30 @@ export function previewServices(options: PreviewOptions) {
     },
     listComments: () => wait(comments),
     addComment: () => wait(undefined),
+    deleteComment: () => wait(undefined),
     deletePost: ({ postId }) => {
       posts = posts.filter((post) => post.id !== postId)
       return wait(undefined)
     },
+    editPost: ({ body }) => wait({ body, editedAt: new Date().toISOString() }),
+    votePoll: ({ optionId }) => {
+      posts = posts.map((post) =>
+        post.poll
+          ? {
+              ...post,
+              poll: post.poll.map((option) => ({
+                ...option,
+                voters: [
+                  ...option.voters.filter((voter) => voter.userId !== ME.id),
+                  ...(option.id === optionId ? [{ userId: ME.id, name: ME.displayName }] : []),
+                ],
+              })),
+            }
+          : post,
+      )
+      return wait(undefined)
+    },
+    signPhoto: () => wait(null),
   }
 
   const checkins: CheckinService = {
@@ -163,9 +212,16 @@ export function previewServices(options: PreviewOptions) {
             ]
           : [],
       ),
-    listMembers: () => wait([]),
     listPokeTargets: () => wait(pokeTargets()),
     poke: () => wait(undefined),
+    listMembers: () =>
+      wait([
+        { id: 'u-isha', displayName: 'Isha Nair' },
+        { id: 'u-kabir', displayName: 'Kabir Shah' },
+        { id: 'u-maya', displayName: 'Maya Iyer' },
+        { id: 'u-rohan', displayName: 'Rohan Mehta' },
+        { id: ME.id, displayName: ME.displayName },
+      ]),
     propose: () => wait(undefined),
     vote: () => wait('pending' as const),
     admit: () => wait(undefined),
@@ -236,7 +292,10 @@ export function previewServices(options: PreviewOptions) {
     disable: () => wait(undefined),
   }
 
-  const composer: ComposerService = { createPost: () => wait(undefined) }
+  const composer: ComposerService = {
+    createPost: () => wait(undefined),
+    createPoll: () => wait(undefined),
+  }
 
   const data = ghostData()
   const ghost: GhostService = {

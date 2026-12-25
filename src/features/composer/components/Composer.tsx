@@ -11,11 +11,11 @@ import { Textarea } from '@/components/ui/textarea'
 import { useAuth } from '@/features/auth'
 import {
   SHOWING_OFF_CATEGORY_LABELS,
-  UPDATE_CATEGORY_LABELS,
   isShowingOffCategory,
   isUpdateCategory,
 } from '@/features/feed'
 import { AppError, toAppError } from '@/lib/errors'
+import { useOnline } from '@/lib/use-online'
 import {
   composerSchema,
   POST_BODY_MAX_LENGTH,
@@ -27,7 +27,8 @@ import { useCreatePost } from '../hooks/use-composer'
 import { useObjectUrl } from '../hooks/use-object-url'
 import { photoProblem } from '../photo'
 import type { ComposerKind, NewPost } from '../types'
-import { Field, SelectInput } from './fields'
+import { CategoryChips, WORKOUT_HINT } from './CategoryChips'
+import { Field, FieldNotes, SelectInput } from './fields'
 import { PhotoField } from './PhotoField'
 import { PreviewPanel } from './PreviewPanel'
 
@@ -46,8 +47,17 @@ const COPY = {
   },
 } as const
 
+/** Updates begin as "General update", so a quick post needs no extra tap. */
+const DEFAULT_UPDATE_CATEGORY = 'general'
+
 function emptyValues(kind: ComposerKind): ComposerValues {
-  return { kind, updateCategory: '', showingOffCategory: '', body: '', photo: null }
+  return {
+    kind,
+    updateCategory: DEFAULT_UPDATE_CATEGORY,
+    showingOffCategory: '',
+    body: '',
+    photo: null,
+  }
 }
 
 /**
@@ -59,6 +69,7 @@ function emptyValues(kind: ComposerKind): ComposerValues {
 export function Composer({ kind }: { kind: ComposerKind }) {
   const { user } = useAuth()
   const createPost = useCreatePost()
+  const online = useOnline()
   const inFlight = useRef(false)
   const photoInput = useRef<HTMLInputElement | null>(null)
   // The kind that was last posted, so the "posted" note shows only on the mode it belongs to.
@@ -123,40 +134,47 @@ export function Composer({ kind }: { kind: ComposerKind }) {
     }
   }
 
-  const categoryField = (
+  const categoryLabelId = `${ids}-category-label`
+  const hintId = `${ids}-category-hint`
+  const updateCategory = values.updateCategory ?? ''
+
+  const categoryField = isShowingOff ? (
     <Field id={categoryId} label="Category" error={categoryError}>
-      {isShowingOff ? (
-        <SelectInput
-          key="showing_off"
-          id={categoryId}
-          invalid={Boolean(errors.showingOffCategory)}
-          aria-describedby={describedBy(categoryId, false, categoryError)}
-          {...register('showingOffCategory')}
-        >
-          <option value="">Choose a category</option>
-          {Object.entries(SHOWING_OFF_CATEGORY_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </SelectInput>
-      ) : (
-        <SelectInput
-          key="update"
-          id={categoryId}
-          invalid={Boolean(errors.updateCategory)}
-          aria-describedby={describedBy(categoryId, false, categoryError)}
-          {...register('updateCategory')}
-        >
-          <option value="">Choose a category</option>
-          {Object.entries(UPDATE_CATEGORY_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </SelectInput>
-      )}
+      <SelectInput
+        key="showing_off"
+        id={categoryId}
+        invalid={Boolean(errors.showingOffCategory)}
+        aria-describedby={describedBy(categoryId, false, categoryError)}
+        {...register('showingOffCategory')}
+      >
+        <option value="">Choose a category</option>
+        {Object.entries(SHOWING_OFF_CATEGORY_LABELS).map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </SelectInput>
     </Field>
+  ) : (
+    <div className="grid gap-2">
+      <span id={categoryLabelId} className="text-[13px] font-medium">
+        Category
+      </span>
+      <CategoryChips
+        field={register('updateCategory')}
+        selected={updateCategory}
+        labelId={categoryLabelId}
+        describedBy={describedBy(categoryId, false, categoryError)}
+        invalid={Boolean(errors.updateCategory)}
+        hintId={hintId}
+      />
+      {updateCategory === 'workout' && (
+        <p id={hintId} className="text-[12px]/[1.5] text-muted-foreground">
+          {WORKOUT_HINT}
+        </p>
+      )}
+      <FieldNotes id={categoryId} error={categoryError} />
+    </div>
   )
 
   const photoField = (
@@ -240,10 +258,16 @@ export function Composer({ kind }: { kind: ComposerKind }) {
             <SubmitButton
               pending={isSubmitting}
               pendingLabel={copy.pending}
+              disabled={!online}
               className="w-full sm:w-auto sm:justify-self-start"
             >
               {copy.submit}
             </SubmitButton>
+            {!online && (
+              <p role="status" className="text-[13px] text-muted-foreground">
+                You're offline, so posting is paused until you're back.
+              </p>
+            )}
             {/* Always in the page, so the note is announced when it appears. */}
             <div role="status" className="text-[14px] text-muted-foreground">
               {postedKind === kind && (

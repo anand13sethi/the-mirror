@@ -53,14 +53,17 @@ export function PreviewPanel({
       authorId: user?.id ?? 'preview-author',
       authorName: name ?? 'You',
       createdAt,
+      editedAt: null,
       updateCategory: kind === 'update' && isUpdateCategory(update) ? update : null,
       showingOffCategory:
         kind === 'showing_off' && isShowingOffCategory(showingOff) ? showingOff : null,
       body: body === '' && photoUrl === null ? PLACEHOLDERS[kind] : body,
       photoUrl,
       photoPath: null,
-      reactions: REACTION_EMOJIS.map((emoji) => ({ emoji, count: 0, mine: false })),
+      reactions: REACTION_EMOJIS.map((emoji) => ({ emoji, count: 0, mine: false, names: [] })),
       commentCount: 0,
+      poll: null,
+      recap: null,
     }
   }, [kind, rawBody, updateCategory, showingOffCategory, photoUrl, user, name, createdAt])
 

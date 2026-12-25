@@ -9,6 +9,11 @@ import type { ComposerService } from './composer-service'
 type PostInsert = Database['public']['Tables']['posts']['Insert']
 
 const PHOTO_BUCKET = 'post-photos'
+/**
+ * A stored photo never changes (its name is random and a post's photo cannot be replaced), so the
+ * browser may keep it for a year, and the feed does not download it again.
+ */
+const PHOTO_CACHE_SECONDS = '31536000'
 /** The only message a failed upload shows. The server's own text stays in `cause`. */
 export const PHOTO_UPLOAD_FAILED = "The photo couldn't be uploaded. Try again."
 
@@ -22,9 +27,11 @@ async function uploadPhoto(supabase: AppSupabaseClient, authorId: string, file: 
   }
   const extension = PHOTO_EXTENSIONS[prepared.type]
   const path = `${authorId}/${crypto.randomUUID()}.${extension}`
-  const { error } = await supabase.storage
-    .from(PHOTO_BUCKET)
-    .upload(path, prepared, { contentType: prepared.type, upsert: false })
+  const { error } = await supabase.storage.from(PHOTO_BUCKET).upload(path, prepared, {
+    contentType: prepared.type,
+    upsert: false,
+    cacheControl: PHOTO_CACHE_SECONDS,
+  })
   if (error) {
     throw new AppError(toAppError(error).code, { message: PHOTO_UPLOAD_FAILED, cause: error })
   }
@@ -67,6 +74,19 @@ export const supabaseComposerService: ComposerService = {
         if (photoPath) await removeQuietly(supabase, photoPath)
         throw error
       }
+    } catch (error) {
+      throw toAppError(error)
+    }
+  },
+
+  async createPoll({ question, options }) {
+    try {
+      // The database function checks the group, the lengths and the options again.
+      const { error } = await getSupabase().rpc('create_poll', {
+        p_question: question,
+        p_options: options,
+      })
+      if (error) throw error
     } catch (error) {
       throw toAppError(error)
     }

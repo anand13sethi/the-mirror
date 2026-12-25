@@ -885,6 +885,149 @@ Each item lists options and a recommendation. Nothing here has been changed in t
   requests a new link, which fails safe.
 - **Reference.** [deployment.md](deployment.md), [auth.md](auth.md), [pwa.md](pwa.md).
 
+### D-57 Post text can be edited for 10 minutes (reverses D-34 for posts only)
+
+- **Context.** [D-34](#d-34-database-foundation-single-group-row-level-security-no-edit-check-ins) made
+  every post uneditable. Typos in a post that is already on four phones were the one thing people could
+  not fix, short of deleting and posting again (and losing the reactions).
+- **Decision.** The author of an Update, Showing Off or poll post can change its **text** for 10 minutes
+  after posting (`supabase/migrations/20261226122000_post_edit_window.sql`). Three layers, so the rule
+  holds whoever calls: the column privilege (clients may update only `body`), the policy
+  (`posts_update_own`: the author, a current member, those three kinds, under 10 minutes old) and a
+  trigger (nothing but `body` may change, the window is checked again, and `edited_at` is set by the
+  database). The post then shows "· edited". The Ghost cannot edit.
+- **Unchanged.** Daily check-in posts, recaps, check-ins themselves, comments and reactions are still
+  never edited. Appearance ratings and body metrics are not touched.
+- **Judgement calls.** A photo cannot be swapped and the category cannot change, only the text. A post
+  that must have text (an Update with no photo, a poll question) cannot be edited to empty; the app says
+  so before asking, and the database refuses anyway. Edits do not notify anyone.
+- **Reference.** [feed.md](features/feed.md#editing-your-own-post), [database.md](database.md#posts).
+
+### D-58 Polls
+
+- **Context.** A way to ask the circle a quick question ("morning or evening walk?") without a long
+  comment thread.
+- **Decision.** A new post kind, `poll` (`20261226120000_post_kinds.sql`, `20261226123000_polls.sql`).
+  The question is the post's text (up to 200 characters); two to four options (up to 60 characters,
+  no two the same ignoring case) live in `poll_options`; one vote per member per poll lives in
+  `poll_votes` (primary key `(post_id, user_id)`), and a vote can be changed. Clients write neither
+  table: `create_poll()` makes the post and its options together (so a poll never exists without
+  options) and `vote_in_poll()` upserts the one vote. Both are `security definer`, check membership
+  themselves, and are granted to `authenticated` only.
+- **Votes show names**, in the post sheet. Members and the Ghost read them. The Ghost cannot vote.
+- **Judgement calls.** Voting happens in the post sheet (the card says "Vote", or "See votes" once you
+  have voted), not on the card, so a card stays one shape. No closing date, no deleting an option, and a
+  poll's question can be edited in the 10-minute window like any text.
+- **Reference.** [feed.md](features/feed.md#polls), [database.md](database.md#polls).
+
+### D-59 The weekly recap card
+
+- **Context.** The weekly report is a screen people have to open. A card in the feed, with a few awards,
+  makes the week a thing the group talks about.
+- **Decision.** When `publish_weekly_report()` stores a week, a trigger on `weekly_reports`
+  (`20261226124000_weekly_recap.sql`) writes one post of kind `recap` with the week and its awards.
+  `publish_weekly_report()` and its schedule are untouched.
+  - **Not authored by a member.** `author_id` is empty (it is nullable now, for recaps only), so nobody
+    is credited, and `notify_on_post()` writes nothing for it. The weekly-report notification already
+    tells the group.
+  - **Same tables as any post.** Members react and comment through `reactions` and `comments`. Only the
+    Ghost can delete a recap. It links to the full report.
+  - **Awards, from behaviour only** (never body metrics, never appearance ratings): Most consistent
+    (most daily check-in days), Streak keeper (longest running streak, in weeks), Most-hyped post (most
+    reactions from other people on one post made that week), Sleep champion (most nights of 7 hours or
+    more) and the roast, Couch MVP (fewest days over 8k steps).
+  - **Ties.** Everyone on the best value shares the award. An award is left out when its best value is
+    below the minimum (1, or 2 weeks for the streak) or when the winners would be every member, so nobody
+    stands out. Couch MVP is left out when everyone is level. A week where nothing stands out shows
+    "Nobody stood out this week."
+  - **Winners are stored by display name** as a snapshot, like the report.
+- **Judgement calls.** The newest recap is shown at the top of the unfiltered feed for three days
+  (`RECAP_PIN_MS`), then falls into its place by date. The pin is in the app, so no query changes.
+  "See the week in full" is an in-page anchor to the leaderboard heading on Home
+  (`#leaderboard-heading`), which the Home layout must keep. The award titles and one-liners are copy
+  waiting for the owner's approval ([feed.md](features/feed.md#the-weekly-recap)).
+- **Reference.** [weekly-report.md](features/weekly-report.md), [database.md](database.md#weekly-recap-posts).
+
+### D-60 The feed reads one page in one request, pages by cursor, and can be filtered
+
+- **Context.** A page used to be several round trips (posts, then reactions, comment counts and
+  authors) paged by offset, so a post deleted or added while someone was scrolling skipped or repeated
+  another.
+- **Decision.**
+  - **One request per page.** Posts with the author's display name, the reactions with the reactors'
+    display names, `comments(count)` and the poll options with their votes, as PostgREST embedded
+    resources. Row level security applies to each embedded table, so the page holds only what the reader
+    could already read. Ratings are loaded when a Showing Off sheet is opened, not for the page.
+  - **Paging by `(created_at, id)`**, "older than the last post seen", with `posts_feed_idx` on exactly
+    that order (it replaces the single-column `posts_created_at_idx`). Two notification indexes were added
+    in the same migration, for the unread count and for the actor (`20261226125000_feed_paging_and_indexes.sql`).
+  - **Filters**: a category (an update category, a showing-off category, polls or check-ins), a
+    member, a text search (server-side `ilike` on the post text, with `%`, `_` and `\` escaped), and
+    **Personal bests** (the update category of that name, one tap). A filtered feed is never kept on the
+    device and is dropped from memory after a short while.
+  - **A post page**, `/post/:id`, reusing the post sheet. It uses the post from the feed's cache when
+    there is one and reads it by id otherwise. A deleted post, or one the person cannot read, shows a
+    calm "This post isn't here" page. Phone and bell notifications and "Waiting for your rating" rows link
+    to it.
+- **Judgement calls.** Search covers post text, not comments, names or poll options. Filters are not
+  kept in the address. A person who is neither a member nor the Ghost is told only members can read posts, and a
+  post they cannot read looks the same as one that is deleted: the page does not say whether a post exists.
+- **Reference.** [feed.md](features/feed.md#what-it-reads-and-writes), [database.md](database.md#posts).
+
+### D-61 Photo links and the first page are kept on the device
+
+- **Context.** [D-40](#d-40-feed-speed-smaller-photos-reused-photo-links-a-cached-first-screen) reused
+  photo links in memory, so every cold start signed and downloaded each photo again, and the persisted
+  feed held every page that had been loaded.
+- **Decision.**
+  - **Signed links are kept in `localStorage`** with their expiry, one key, so an app opened again within
+    the hour does not download its photos again. Links are still **one hour** (they are bearer links). A
+    link in its last ten minutes is not reused, expired entries are dropped quietly when read or written,
+    and the copy is removed on sign-out. Uploads now set a long `cacheControl`, since an object's path is
+    never reused.
+  - **A photo that fails** is signed again and retried on its own, once per post, without reading the
+    feed again.
+  - **Only the first page of the feed is persisted** (`PERSIST_BUSTER` is now `v2`). Reading more pages
+    works as before, but does not grow the stored copy.
+  - **After reactions, only those posts' reactions are read** again; after a comment, only that thread is
+    read and the count goes up by one. The feed itself is not refetched.
+- **Judgement calls.** The links are kept by user and path, so one person's never serve another. The
+  stored copy is a convenience copy of private-bucket links, and it holds nothing that body metrics
+  could appear in.
+- **Reference.** `src/lib/signed-url-cache.ts`, `src/lib/query/persist.ts`,
+  [architecture.md](architecture.md#the-query-cache-kept-on-the-device).
+
+### D-62 Offline behaviour, undo, and quicker updates
+
+- **Context.** On a phone, a tap that silently does nothing is worse than one that says why.
+- **Decision.**
+  - **Offline pauses writes that need the server**: reactions, comments, voting and the post button are
+    disabled with a short line ("You're offline, so ... paused"). `useOnline()` (`src/lib/use-online.ts`)
+    reads the browser's `online` and `offline` events.
+  - **A reaction or vote that fails is undone**, with a short message, rather than left looking sent.
+  - **Delete responds at once.** The post leaves the feed immediately with "Post deleted"; if the delete
+    fails it comes back, with an error message.
+  - **Updates are quicker to make.** The default category is "General update", and the five categories
+    are one-tap chips instead of a dropdown. Under Workout: "Marks today's check-in as a workout day."
+    Showing Off keeps its select.
+- **Judgement calls.** `navigator.onLine` can say "online" on a bad connection, so a failed write is
+  still handled by the undo path.
+- **Reference.** [feed.md](features/feed.md#offline-and-failures).
+
+### D-63 Comments: delete your own, grow with the text, mention a member
+
+- **Decision.** A person can delete their own comment, after one confirm step; the Ghost can delete any
+  (the policies already allowed it). The comment box grows with the text, up to a limit. Typing `@` opens
+  a list of the other members' **display names**; picking one inserts `@Name` and adds that member's id
+  to `mention_ids` on the comment. An id is only sent while its `@Name` is still in the text.
+- **Dependency.** The `comments.mention_ids uuid[] not null default '{}'` column, and the notification
+  it causes, belong to the Notifications work. This feature only adds the column to
+  `database.types.ts` and sends it when it is not empty, so it works against a database without the
+  column until someone mentions a member.
+- **Judgement calls.** The list shows display names only, never emails, and never offers yourself. The
+  Ghost cannot comment, so cannot mention.
+- **Reference.** [feed.md](features/feed.md#comments-and-mentions).
+
 ### O-01 Supabase email delivery (SMTP)
 
 The built-in sender delivers only to members of your Supabase organization and allows roughly two

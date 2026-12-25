@@ -1,23 +1,22 @@
 import { useId } from 'react'
+import { Link } from 'react-router'
 import { ErrorState } from '@/components/common/ErrorState'
+import { formatDateTime } from '@/lib/date-format'
 import { toAppError } from '@/lib/errors'
 import { usePendingRatings } from '../hooks/use-ratings'
-import { formatWhen } from '../labels'
 
 const TITLE = 'Waiting for your rating'
 
 type PendingRatingsProps = {
   /** Only members have pending ratings. Anyone else gets nothing, and nothing is read. */
   enabled: boolean
-  /** The posts on the page. A "Go to post" link is only offered for one of them. */
-  loadedPostIds?: ReadonlySet<string>
 }
 
 /**
  * The Showing Off posts this member has not rated and did not write, newest first, at most five.
  * Hidden while loading and when there is nothing to rate. Names and times only.
  */
-export function PendingRatings({ enabled, loadedPostIds }: PendingRatingsProps) {
+export function PendingRatings({ enabled }: PendingRatingsProps) {
   const headingId = useId()
   const pending = usePendingRatings(enabled)
 
@@ -49,21 +48,16 @@ export function PendingRatings({ enabled, loadedPostIds }: PendingRatingsProps) 
             <span className="subtitle text-[12px]">
               shared a Showing Off post,{' '}
               <time dateTime={post.createdAt} className="whitespace-nowrap">
-                {formatWhen(post.createdAt)}
+                {formatDateTime(post.createdAt)}
               </time>
             </span>
-            {/* Jumps to the post in the feed below, when it is on the page (it is among the newest). */}
-            {(loadedPostIds === undefined || loadedPostIds.has(post.postId)) && (
-              <>
-                {' '}
-                <a
-                  href={`#post-${post.postId}`}
-                  className="inline-flex min-h-11 items-center text-[13px] font-medium whitespace-nowrap text-accent-foreground underline underline-offset-2"
-                >
-                  Go to post
-                </a>
-              </>
-            )}
+            {/* The post page loads the post by id, so this works however far down the feed it is. */}{' '}
+            <Link
+              to={`/post/${post.postId}`}
+              className="inline-flex min-h-11 items-center text-[13px] font-medium whitespace-nowrap text-accent-foreground underline underline-offset-2"
+            >
+              Go to post
+            </Link>
           </li>
         ))}
       </ul>

@@ -23,12 +23,20 @@ export function portrait(top: string, bottom: string, accent: string): string {
 
 const EMOJIS: ReactionEmoji[] = ['🔥', '💪', '👏', '😂', '💀', '🙌']
 
+const REACTORS = ['Isha Nair', 'Rohan Mehta', 'Kabir Shah', 'Maya Iyer']
+
+/** Counts per emoji, with the other people's names (the signed-in person is not in `names`). */
 function reactions(counts: number[], mine: ReactionEmoji[] = []): FeedPost['reactions'] {
-  return EMOJIS.map((emoji, index) => ({
-    emoji,
-    count: counts[index] ?? 0,
-    mine: mine.includes(emoji),
-  }))
+  return EMOJIS.map((emoji, index) => {
+    const count = counts[index] ?? 0
+    const isMine = mine.includes(emoji)
+    return {
+      emoji,
+      count,
+      mine: isMine,
+      names: REACTORS.slice(0, Math.max(0, count - (isMine ? 1 : 0))),
+    }
+  })
 }
 
 function hoursAgo(hours: number): string {
@@ -39,8 +47,74 @@ export function feedPosts(): FeedPost[] {
   const base = {
     showingOffCategory: null,
     photoPath: null,
+    editedAt: null,
+    poll: null,
+    recap: null,
   } as const
   return [
+    {
+      ...base,
+      id: 'recap-1',
+      kind: 'recap',
+      authorId: null,
+      authorName: null,
+      createdAt: hoursAgo(1),
+      updateCategory: null,
+      body: '',
+      photoUrl: null,
+      reactions: reactions([3, 0, 2, 0, 0, 1], ['🔥']),
+      commentCount: 1,
+      recap: {
+        week: istWeekStart(addDays(istDay(), -7)),
+        awards: [
+          { award: 'most_consistent', value: 7, winners: [{ name: 'Maya Iyer', postId: null }] },
+          { award: 'streak_keeper', value: 4, winners: [{ name: 'Rohan Mehta', postId: null }] },
+          {
+            award: 'most_hyped',
+            value: 9,
+            winners: [{ name: 'Kabir Shah', postId: 'p3' }],
+          },
+          {
+            award: 'sleep_champion',
+            value: 5,
+            winners: [
+              { name: 'Isha Nair', postId: null },
+              { name: 'Maya Iyer', postId: null },
+            ],
+          },
+          { award: 'couch_mvp', value: 0, winners: [{ name: 'Kabir Shah', postId: null }] },
+        ],
+      },
+    },
+    {
+      ...base,
+      id: 'poll-1',
+      kind: 'poll',
+      authorId: 'u-isha',
+      authorName: 'Isha Nair',
+      createdAt: hoursAgo(1.5),
+      updateCategory: null,
+      body: 'Sunday long walk: morning or evening?',
+      photoUrl: null,
+      reactions: reactions([0, 1, 0, 0, 0, 0]),
+      commentCount: 0,
+      poll: [
+        {
+          id: 'o1',
+          label: 'Morning, before the heat',
+          voters: [
+            { userId: 'u-rohan', name: 'Rohan Mehta' },
+            { userId: 'u-maya', name: 'Maya Iyer' },
+          ],
+        },
+        {
+          id: 'o2',
+          label: 'Evening, with snacks',
+          voters: [{ userId: 'u-kabir', name: 'Kabir Shah' }],
+        },
+        { id: 'o3', label: 'Neither, I am resting', voters: [] },
+      ],
+    },
     {
       ...base,
       id: 'p1',
@@ -102,6 +176,7 @@ export function feedPosts(): FeedPost[] {
       authorId: 'me',
       authorName: 'Aditi Rao',
       createdAt: hoursAgo(26),
+      editedAt: hoursAgo(25.9),
       updateCategory: 'walking',
       body: 'Walked the long way home. 11k steps and one very smug podcast.',
       photoUrl: portrait('#c8d0dc', '#7f8ea6', '#f2f0e8'),
