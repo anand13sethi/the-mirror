@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { BodyCheckin } from '@/features/checkins'
+import { entriesIn } from './series'
 import {
-  bodyTrend,
-  chartGeometry,
+  bodyRange,
+  bodySeries,
   describeChange,
   formatValue,
+  metricInfo,
+  pointChange,
   TREND_METRICS,
-  trendEmptyText,
 } from './trends'
 
-// Mondays of December 2026, plus the weeks before. Fake numbers only.
+// Mondays of late 2026. Fake numbers only.
+const W0 = '2026-11-16'
 const W1 = '2026-11-23'
 const W2 = '2026-11-30'
 const W3 = '2026-12-07'
@@ -27,174 +30,182 @@ function entry(weekStart: string, overrides: Partial<BodyCheckin> = {}): BodyChe
   }
 }
 
-const weight = TREND_METRICS[0]
-if (!weight) throw new Error('no weight metric')
+const weight = metricInfo('weight')
+const everything = { from: '2026-10-01', to: '2026-12-20' }
 
-describe('bodyTrend: the series', () => {
-  it('has nothing to draw when nothing is logged', () => {
-    const trend = bodyTrend([], 'weight')
-    expect(trend.slots).toEqual([])
-    expect(trend.logged).toBe(0)
-    expect(trend.latest).toBeNull()
-    expect(trendEmptyText(trend)).toBe('Not logged')
+describe('bodySeries', () => {
+  it('is empty when nothing is logged', () => {
+    expect(bodySeries([], 'weight')).toEqual([])
   })
 
-  it('ignores weeks where this measure is blank, and keeps the other measures separate', () => {
+  it('ignores weeks where this measure is blank, and keeps the measures separate', () => {
     const rows = [entry(W1, { waistCm: 90 }), entry(W2, { weightKg: 80 })]
-    expect(bodyTrend(rows, 'weight').slots.map((s) => s.value)).toEqual([80])
-    expect(bodyTrend(rows, 'waist').slots.map((s) => s.value)).toEqual([90])
-    expect(bodyTrend(rows, 'bodyFat').slots).toEqual([])
+    expect(bodySeries(rows, 'weight').map((s) => s.value)).toEqual([80])
+    expect(bodySeries(rows, 'waist').map((s) => s.value)).toEqual([90])
+    expect(bodySeries(rows, 'bodyFat')).toEqual([])
   })
 
-  it('asks for a second week when there is only one point', () => {
-    const trend = bodyTrend([entry(W1, { weightKg: 80 })], 'weight')
-    expect(trend.logged).toBe(1)
-    expect(trendEmptyText(trend)).toBe('Log two weeks to see a trend')
-    expect(trend.weekly).toBeNull()
-    expect(trend.overall).toBeNull()
-  })
-
-  it('leaves a missing week as a gap, never as a zero', () => {
-    const trend = bodyTrend([entry(W1, { weightKg: 81 }), entry(W3, { weightKg: 80 })], 'weight')
-    expect(trend.slots.map((s) => [s.weekStart, s.value])).toEqual([
+  it('never turns a missing week into a zero entry', () => {
+    const series = bodySeries([entry(W1, { weightKg: 81 }), entry(W3, { weightKg: 80 })], 'weight')
+    expect(series.map((s) => [s.day, s.value])).toEqual([
       [W1, 81],
-      [W2, null],
       [W3, 80],
     ])
-    expect(trendEmptyText(trend)).toBe('')
   })
 
-  it('draws the baseline as the starting point, unless that week has its own weekly value', () => {
+  it('has the baseline as the starting point, unless that week has its own weekly value', () => {
     const rows = [entry(W1, { isJoin: true, weightKg: 82 }), entry(W2, { weightKg: 81 })]
-    expect(bodyTrend(rows, 'weight').slots).toEqual([
-      { weekStart: W1, value: 82, isBaseline: true },
-      { weekStart: W2, value: 81, isBaseline: false },
+    expect(bodySeries(rows, 'weight')).toEqual([
+      { day: W1, value: 82, isBaseline: true },
+      { day: W2, value: 81 },
     ])
-    const sameWeek = [entry(W1, { isJoin: true, weightKg: 82 }), entry(W1, { weightKg: 81 })]
-    expect(bodyTrend(sameWeek, 'weight').slots).toEqual([
-      { weekStart: W1, value: 81, isBaseline: false },
-    ])
+    const sameWeek = [entry(W1, { isJoin: true, weightKg: 82 }), entry(W1, { weightKg: 81.5 })]
+    expect(bodySeries(sameWeek, 'weight')).toEqual([{ day: W1, value: 81.5 }])
+  })
+
+  it('lists the entries oldest first whatever order the rows arrive in', () => {
+    const rows = [
+      entry(W3, { weightKg: 80 }),
+      entry(W1, { weightKg: 81 }),
+      entry(W2, { weightKg: 80.5 }),
+    ]
+    expect(bodySeries(rows, 'weight').map((s) => s.day)).toEqual([W1, W2, W3])
   })
 })
 
-describe('bodyTrend: changes', () => {
-  const rows = [
-    entry(W1, { isJoin: true, weightKg: 82.4 }),
-    entry(W2, { weightKg: 81.9 }),
-    entry(W3, { weightKg: 81.2 }),
-    entry(W4, { weightKg: 81 }),
-  ]
-
-  it('works out the weekly change against the week before, to one decimal', () => {
-    const trend = bodyTrend(rows, 'weight')
-    expect(trend.weekly).toEqual({ delta: -0.2, since: { kind: 'last-week' } })
-    expect(describeChange(trend.weekly, weight)).toBe('0.2 kg lower than last week')
+describe('bodyRange: the latest value and the change over a range', () => {
+  it('has no latest and no change for no data', () => {
+    const range = bodyRange([], 'weight', everything)
+    expect(range.latest).toBeNull()
+    expect(range.change).toBeNull()
+    expect(range.inWindow).toEqual([])
   })
 
-  it('works out the overall change since the baseline', () => {
-    const trend = bodyTrend(rows, 'weight')
-    expect(trend.overall).toEqual({ delta: -1.4, since: { kind: 'start' } })
-    expect(describeChange(trend.overall, weight)).toBe('1.4 kg lower since you started')
+  it('has a latest value but no change from a single entry', () => {
+    const range = bodyRange([entry(W1, { weightKg: 80 })], 'weight', everything)
+    expect(range.latest?.value).toBe(80)
+    expect(range.change).toBeNull()
   })
 
-  it('says higher in words, with no sign', () => {
-    const trend = bodyTrend([entry(W3, { weightKg: 80 }), entry(W4, { weightKg: 80.6 })], 'weight')
-    expect(describeChange(trend.weekly, weight)).toBe('0.6 kg higher than last week')
+  it('reads the change from the first entry in the window to the last, to one decimal', () => {
+    const rows = [
+      entry(W1, { weightKg: 81.26 }),
+      entry(W2, { weightKg: 80.9 }),
+      entry(W3, { weightKg: 80.1 }),
+    ]
+    const range = bodyRange(rows, 'weight', everything)
+    expect(range.latest?.value).toBe(80.1)
+    expect(range.change).toEqual({ delta: -1.2, since: { kind: 'week-of', weekStart: W1 } })
   })
 
-  it('names the week it compares with when the week before was not logged', () => {
-    const trend = bodyTrend([entry(W1, { weightKg: 81 }), entry(W3, { weightKg: 80.5 })], 'weight')
-    expect(trend.weekly).toEqual({ delta: -0.5, since: { kind: 'week-of', weekStart: W1 } })
-    expect(describeChange(trend.weekly, weight)).toBe('0.5 kg lower than the week of 23 Nov')
+  it('says "last week" when the first entry is the week before', () => {
+    const rows = [entry(W3, { weightKg: 80.5 }), entry(W4, { weightKg: 80.3 })]
+    expect(bodyRange(rows, 'weight', everything).change?.since).toEqual({ kind: 'last-week' })
   })
 
-  it('measures overall from the first weekly entry when there is no baseline', () => {
-    const trend = bodyTrend([entry(W1, { weightKg: 81 }), entry(W2, { weightKg: 80 })], 'weight')
-    expect(trend.overall).toEqual({ delta: -1, since: { kind: 'week-of', weekStart: W1 } })
+  it('says "since you started" when the first entry is the baseline', () => {
+    const rows = [entry(W1, { isJoin: true, weightKg: 82 }), entry(W3, { weightKg: 80 })]
+    const range = bodyRange(rows, 'weight', everything)
+    expect(range.change).toEqual({ delta: -2, since: { kind: 'start' } })
   })
 
-  it('has an overall change from the baseline with a single weekly entry, but no weekly change', () => {
-    const trend = bodyTrend(
-      [entry(W1, { isJoin: true, weightKg: 82 }), entry(W2, { weightKg: 81.5 })],
-      'weight',
+  it('only looks at entries inside the window', () => {
+    const rows = [
+      entry(W0, { weightKg: 90 }),
+      entry(W3, { weightKg: 80 }),
+      entry(W4, { weightKg: 79 }),
+    ]
+    const range = bodyRange(rows, 'weight', { from: W2, to: '2026-12-20' })
+    expect(range.inWindow.map((e) => e.day)).toEqual([W3, W4])
+    expect(range.change?.delta).toBe(-1)
+  })
+
+  it('has nothing in the window when every entry is older, but remembers the series', () => {
+    const range = bodyRange([entry(W0, { weightKg: 90 })], 'weight', { from: W3, to: W4 })
+    expect(range.inWindow).toEqual([])
+    expect(range.all).toHaveLength(1)
+    expect(range.latest).toBeNull()
+  })
+
+  it('counts the weeks not logged between the first and last entry', () => {
+    const rows = [entry(W1, { weightKg: 81 }), entry(W4, { weightKg: 80 })]
+    expect(bodyRange(rows, 'weight', everything).notLoggedWeeks).toBe(2)
+    const none = [entry(W1, { weightKg: 81 }), entry(W2, { weightKg: 80 })]
+    expect(bodyRange(none, 'weight', everything).notLoggedWeeks).toBe(0)
+  })
+})
+
+describe('describeChange', () => {
+  it('writes lower and higher in words, with no sign and never better or worse', () => {
+    expect(describeChange({ delta: -0.2, since: { kind: 'last-week' } }, weight)).toBe(
+      '0.2 kg lower than last week',
     )
-    expect(trend.weekly).toBeNull()
-    expect(trend.overall?.delta).toBe(-0.5)
+    expect(describeChange({ delta: 1.7, since: { kind: 'start' } }, weight)).toBe(
+      '1.7 kg higher since you started',
+    )
+    expect(describeChange({ delta: 1, since: { kind: 'week-of', weekStart: W1 } }, weight)).toBe(
+      '1.0 kg higher than the week of 23 Nov',
+    )
   })
 
   it('writes no change as "Same", and a missing change as "Not logged"', () => {
-    const flat = bodyTrend([entry(W3, { weightKg: 80 }), entry(W4, { weightKg: 80 })], 'weight')
-    expect(describeChange(flat.weekly, weight)).toBe('Same as last week')
+    expect(describeChange({ delta: 0, since: { kind: 'last-week' } }, weight)).toBe(
+      'Same as last week',
+    )
+    expect(describeChange({ delta: 0, since: { kind: 'start' } }, weight)).toBe(
+      'Same as when you started',
+    )
     expect(describeChange(null, weight)).toBe('Not logged')
   })
 
   it('uses plain units for waist and body fat', () => {
-    const waist = bodyTrend([entry(W3, { waistCm: 90 }), entry(W4, { waistCm: 89.5 })], 'waist')
-    expect(describeChange(waist.weekly, waist.metric)).toBe('0.5 cm lower than last week')
-    const fat = bodyTrend(
-      [entry(W3, { bodyFatPct: 24 }), entry(W4, { bodyFatPct: 23.6 })],
-      'bodyFat',
+    const [, waist, bodyFat] = TREND_METRICS
+    if (!waist || !bodyFat) throw new Error('metrics missing')
+    expect(describeChange({ delta: -1.5, since: { kind: 'last-week' } }, waist)).toBe(
+      '1.5 cm lower than last week',
     )
-    expect(describeChange(fat.weekly, fat.metric)).toBe(
+    expect(describeChange({ delta: -0.4, since: { kind: 'last-week' } }, bodyFat)).toBe(
       '0.4 percentage points lower than last week',
     )
   })
 
   it('never produces a negative zero', () => {
-    const trend = bodyTrend([entry(W3, { weightKg: 80.04 }), entry(W4, { weightKg: 80 })], 'weight')
-    expect(Object.is(trend.weekly?.delta, 0)).toBe(true)
+    const range = bodyRange(
+      [entry(W1, { weightKg: 80.01 }), entry(W2, { weightKg: 80.0 })],
+      'weight',
+      everything,
+    )
+    expect(range.change?.delta).toBe(0)
+    expect(Object.is(range.change?.delta, -0)).toBe(false)
+  })
+})
+
+describe('pointChange', () => {
+  const rows = [
+    entry(W1, { weightKg: 81 }),
+    entry(W2, { weightKg: 80.6 }),
+    entry(W4, { weightKg: 80.9 }),
+  ]
+  const [first, second, third] = entriesIn(bodySeries(rows, 'weight'), everything)
+
+  it('says "First entry" for the first one', () => {
+    expect(first && pointChange(first, weight)).toBe('First entry')
+  })
+
+  it('compares with last week when the entry before is a week earlier', () => {
+    expect(second && pointChange(second, weight)).toBe('0.4 kg lower than last week')
+  })
+
+  it('names the week it compares with and the weeks not logged in between', () => {
+    expect(third && pointChange(third, weight)).toBe(
+      '0.3 kg higher than the week of 30 Nov (1 week not logged in between)',
+    )
   })
 })
 
 describe('formatValue', () => {
   it('writes a blank as "Not logged", never zero', () => {
     expect(formatValue(null, weight)).toBe('Not logged')
-    expect(formatValue(80.2, weight)).toBe('80.2 kg')
-  })
-})
-
-describe('chartGeometry', () => {
-  const box = { width: 300, height: 200, padX: 10, padTop: 20, padBottom: 20 }
-
-  it('spreads the weeks across the width, newest on the right', () => {
-    const trend = bodyTrend(
-      [entry(W1, { weightKg: 82 }), entry(W2, { weightKg: 81 }), entry(W3, { weightKg: 80 })],
-      'weight',
-    )
-    const { points } = chartGeometry(trend.slots, weight, box)
-    expect(points.map((p) => p.x)).toEqual([10, 150, 290])
-    // Lower weight sits lower on the page.
-    expect(points[0]?.y).toBeLessThan(points[2]?.y ?? 0)
-  })
-
-  it('breaks the line at a gap instead of drawing a zero', () => {
-    const trend = bodyTrend(
-      [
-        entry(W1, { weightKg: 82 }),
-        entry(W2, { weightKg: 81.5 }),
-        // W3 is not logged
-        entry(W4, { weightKg: 80 }),
-      ],
-      'weight',
-    )
-    const { points, segments } = chartGeometry(trend.slots, weight, box)
-    expect(points).toHaveLength(3)
-    // One line for the first two weeks; the lone point after the gap is a dot only.
-    expect(segments).toHaveLength(1)
-    expect(segments[0]).toMatch(/^M.* L.*$/)
-  })
-
-  it('keeps small wobbles small: the range is never narrower than the measure’s minimum', () => {
-    const trend = bodyTrend([entry(W3, { weightKg: 80 }), entry(W4, { weightKg: 80.2 })], 'weight')
-    const { points } = chartGeometry(trend.slots, weight, box)
-    const rise = Math.abs((points[0]?.y ?? 0) - (points[1]?.y ?? 0))
-    // 0.2 kg out of at least a 2 kg range is a tenth of the plot height or less.
-    expect(rise).toBeLessThan((200 - 20 - 20) * 0.11)
-  })
-
-  it('centres a single point and draws nothing for no data', () => {
-    const one = bodyTrend([entry(W4, { weightKg: 80 })], 'weight')
-    expect(chartGeometry(one.slots, weight, box).points[0]?.x).toBe(150)
-    expect(chartGeometry([], weight, box).points).toEqual([])
+    expect(formatValue(80.7, weight)).toBe('80.7 kg')
   })
 })

@@ -6,7 +6,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   BATCH_SIZE,
   PHOTO_BUCKET,
+  PHOTO_BUCKETS,
+  PROGRESS_PHOTO_BUCKET,
   cleanupBatch,
+  cleanupBuckets,
   secretMatches,
 } from '../functions/cleanup-photos/cleanup.ts'
 import {
@@ -210,8 +213,39 @@ describe('the cleanup logic', () => {
     expect(queue).toHaveLength(50)
   })
 
-  it('works on the post photo bucket only', () => {
+  it('works on the post photo bucket and the progress photo bucket', () => {
     expect(PHOTO_BUCKET).toBe('post-photos')
+    expect(PROGRESS_PHOTO_BUCKET).toBe('progress-photos')
+    expect(PHOTO_BUCKETS).toEqual([PHOTO_BUCKET, PROGRESS_PHOTO_BUCKET])
+  })
+
+  it('cleans each bucket through its own queue, and refuses a bad path in either', async () => {
+    const posts = storeWith([path(1), `${owner}/../other.jpg`])
+    const progress = storeWith([path(2), 'progress/not-a-photo.jpg'])
+    const stores = { [PHOTO_BUCKET]: posts, [PROGRESS_PHOTO_BUCKET]: progress }
+    expect(await cleanupBuckets((bucket) => stores[bucket].store)).toEqual({
+      removed: 2,
+      refused: 2,
+    })
+    expect(posts.calls.removed).toEqual([path(1)])
+    expect(progress.calls.removed).toEqual([path(2)])
+    expect(posts.queue).toEqual([])
+    expect(progress.queue).toEqual([])
+  })
+
+  it('names only buckets the removal queue accepts', async () => {
+    for (const [i, bucket] of PHOTO_BUCKETS.entries()) {
+      await db.query('insert into public.photo_removals (path, bucket) values ($1, $2)', [
+        path(100 + i),
+        bucket,
+      ])
+    }
+    await expect(
+      db.query('insert into public.photo_removals (path, bucket) values ($1, $2)', [
+        path(200),
+        'other',
+      ]),
+    ).rejects.toThrow(/violates check constraint/)
   })
 })
 

@@ -58,6 +58,50 @@ function Marker({ state }: { state: DayState }) {
   )
 }
 
+const RING_SIZE = 64
+const RING_STROKE = 6
+
+/**
+ * The week's count as a ring: filled as far as the count has come toward the target, full when it
+ * is met. The real count is in the middle and is never capped; the ring only stops at full. The
+ * words beside it say the same, so the ring is decoration for assistive technology.
+ */
+function Ring({ count, target }: { count: number; target: number }) {
+  const radius = (RING_SIZE - RING_STROKE) / 2
+  const circumference = 2 * Math.PI * radius
+  const share = Math.min(1, count / target)
+  return (
+    <span aria-hidden="true" className="relative grid shrink-0 place-items-center">
+      <svg width={RING_SIZE} height={RING_SIZE} viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}>
+        <circle
+          cx={RING_SIZE / 2}
+          cy={RING_SIZE / 2}
+          r={radius}
+          fill="none"
+          className="stroke-soft"
+          strokeWidth={RING_STROKE}
+        />
+        {share > 0 && (
+          <circle
+            cx={RING_SIZE / 2}
+            cy={RING_SIZE / 2}
+            r={radius}
+            fill="none"
+            className="stroke-moss"
+            strokeWidth={RING_STROKE}
+            strokeLinecap="round"
+            strokeDasharray={`${circumference * share} ${circumference}`}
+            transform={`rotate(-90 ${RING_SIZE / 2} ${RING_SIZE / 2})`}
+          />
+        )}
+      </svg>
+      <span className="absolute font-display text-[22px]/none font-medium tabular-nums">
+        {count}
+      </span>
+    </span>
+  )
+}
+
 function DayItem({ day, target, cell }: { day: WeekDay; target: Target; cell: DayCell }) {
   const words = `${day.weekday}${day.isToday ? ' (today)' : ''}: ${
     cell.state === 'not-logged' && day.isToday ? 'not logged yet' : STATE_WORDS[cell.state]
@@ -139,13 +183,7 @@ export function WeekSection({ counts, days }: { counts: WeekCounts; days: WeekDa
                 <h3 className="mb-0.5 font-display text-[20px]/tight font-medium">{row.label}</h3>
                 <p className="subtitle">{RULES[row.key]}</p>
               </div>
-              <span
-                aria-hidden="true"
-                className="shrink-0 font-display text-[32px]/none font-medium tracking-[-0.02em] tabular-nums"
-              >
-                {row.count}
-                <span className="text-[16px] text-muted-foreground"> of {row.target}</span>
-              </span>
+              <Ring count={row.count} target={row.target} />
             </div>
             <p className="text-[14px]">
               {row.count} of {row.target} so far

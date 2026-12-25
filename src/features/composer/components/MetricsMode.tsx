@@ -13,6 +13,7 @@ import {
   weeklyOf,
   type BodyCheckin,
 } from '@/features/checkins'
+import { useBaselineSkipped } from '@/features/progress'
 import { toAppError } from '@/lib/errors'
 
 /** "14 Dec" for a `YYYY-MM-DD` day, formatted in UTC so the day never shifts with the time zone. */
@@ -35,7 +36,8 @@ function measure(value: number | null, unit: string): string {
  */
 export function MetricsMode() {
   const body = useBodyCheckins(true)
-  const [skippedBaseline, setSkippedBaseline] = useState(false)
+  // Remembered on this device, per person, so a skipped starting point is not asked for again.
+  const [skippedBaseline, setSkippedBaseline] = useBaselineSkipped()
   const [announcement, setAnnouncement] = useState('')
   const weekStart = istWeekStart(istDay())
 

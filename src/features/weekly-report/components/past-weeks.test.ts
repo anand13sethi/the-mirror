@@ -1,31 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { formatWeekRange, ownPastWeeks, PAST_WEEKS_LIMIT } from './past-weeks'
-import type { LatestReport, ReportMember } from '../types'
+import { formatWeekRange, pastWeeksFrom, PAST_WEEKS_LIMIT } from './past-weeks'
+import type { OwnReportLine } from '../types'
 
-// Fake people and numbers only.
-const ME = 'u-me'
-const OTHER = 'u-other'
-
-function member(
-  userId: string,
-  targetsHit: number,
-  streak: number,
-  displayName = 'Me',
-): ReportMember {
-  return {
-    userId,
-    displayName,
-    sleepDays: 7,
-    workoutDays: 3,
-    stepsDays: 3,
-    targetsHit,
-    score: 100,
-    streak,
-  }
-}
-
-function report(weekStart: string, members: ReportMember[]): LatestReport {
-  return { weekStart, publishedAt: `${weekStart}T17:30:00Z`, members }
+// Fake numbers only.
+function line(weekStart: string, targetsHit: number, streak: number): OwnReportLine {
+  return { weekStart, sleepDays: 7, workoutDays: 3, stepsDays: 1, targetsHit, streak }
 }
 
 describe('formatWeekRange', () => {
@@ -50,69 +29,47 @@ describe('formatWeekRange', () => {
   })
 })
 
-describe('ownPastWeeks', () => {
-  it('keeps only the signed-in member’s own line for each week', () => {
-    const weeks = ownPastWeeks(
-      [report('2026-12-07', [member(OTHER, 3, 5, 'Other'), member(ME, 2, 1)])],
-      ME,
-    )
-    expect(weeks).toEqual([
-      { weekStart: '2026-12-07', range: '7 to 13 Dec', targetsHit: 2, streak: 1 },
+describe('pastWeeksFrom', () => {
+  it('writes each of the caller’s own lines as a week with its range', () => {
+    expect(pastWeeksFrom([line('2026-12-07', 2, 1)])).toEqual([
+      {
+        weekStart: '2026-12-07',
+        range: '7 to 13 Dec',
+        sleepDays: 7,
+        workoutDays: 3,
+        stepsDays: 1,
+        targetsHit: 2,
+        streak: 1,
+      },
     ])
   })
 
-  it('skips a week in which the member has no line', () => {
-    const weeks = ownPastWeeks(
-      [
-        report('2026-12-07', [member(OTHER, 3, 5, 'Other')]),
-        report('2026-11-30', [member(ME, 1, 0)]),
-      ],
-      ME,
-    )
-    expect(weeks.map((week) => week.weekStart)).toEqual(['2026-11-30'])
-  })
-
-  it('lists the newest week first, whatever order the reports arrive in', () => {
-    const weeks = ownPastWeeks(
-      [
-        report('2026-11-23', [member(ME, 0, 0)]),
-        report('2026-12-07', [member(ME, 2, 1)]),
-        report('2026-11-30', [member(ME, 1, 0)]),
-      ],
-      ME,
-    )
+  it('lists the newest week first, whatever order the lines arrive in', () => {
+    const weeks = pastWeeksFrom([
+      line('2026-11-23', 0, 0),
+      line('2026-12-07', 2, 1),
+      line('2026-11-30', 1, 0),
+    ])
     expect(weeks.map((week) => week.weekStart)).toEqual(['2026-12-07', '2026-11-30', '2026-11-23'])
   })
 
   it('shows at most 52 weeks by default', () => {
     expect(PAST_WEEKS_LIMIT).toBe(52)
-    const reports = Array.from({ length: 60 }, (_, index) => {
-      const weekStart = addWeeks('2026-12-14', -index)
-      return report(weekStart, [member(ME, 1, 0)])
-    })
-    const weeks = ownPastWeeks(reports, ME)
+    const lines = Array.from({ length: 60 }, (_, index) =>
+      line(addWeeks('2026-12-14', -index), 1, 0),
+    )
+    const weeks = pastWeeksFrom(lines)
     expect(weeks).toHaveLength(52)
     expect(weeks[0]?.weekStart).toBe('2026-12-14')
     expect(weeks[51]?.weekStart).toBe(addWeeks('2026-12-14', -51))
   })
 
-  it('never returns another member’s numbers or name', () => {
-    const weeks = ownPastWeeks(
-      [report('2026-12-07', [member(OTHER, 3, 5, 'Other'), member(ME, 2, 1)])],
-      ME,
-    )
-    const text = JSON.stringify(weeks)
-    expect(text).not.toContain('Other')
-    expect(text).not.toContain('u-other')
-    expect(weeks[0]).not.toHaveProperty('displayName')
-  })
-
-  it('returns nothing when there are no reports', () => {
-    expect(ownPastWeeks([], ME)).toEqual([])
+  it('returns nothing when there are no lines', () => {
+    expect(pastWeeksFrom([])).toEqual([])
   })
 })
 
-/** Adds whole weeks to a Monday, for building a run of fake reports. */
+/** Adds whole weeks to a Monday, for building a run of fake lines. */
 function addWeeks(weekStart: string, weeks: number): string {
   const date = new Date(`${weekStart}T00:00:00Z`)
   date.setUTCDate(date.getUTCDate() + weeks * 7)

@@ -1,17 +1,11 @@
-// Edge Function: removes the photo files of deleted posts. Called once a day by the photo-cleanup
+// Edge Function: removes the photo files of deleted posts and progress photos. Called once a day by the photo-cleanup
 // GitHub Actions workflow, with the shared secret CLEANUP_SECRET in the x-cleanup-secret header. The
 // function is deployed with --no-verify-jwt (the workflow has no user session), so the secret is what
 // keeps strangers out. See docs/database.md, "Photo cleanup".
 //
 // Deno runtime: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0'
-import {
-  BATCH_SIZE,
-  PHOTO_BUCKET,
-  cleanupBatch,
-  secretMatches,
-  type CleanupStore,
-} from './cleanup.ts'
+import { BATCH_SIZE, cleanupBuckets, secretMatches, type CleanupStore } from './cleanup.ts'
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
@@ -31,7 +25,7 @@ Deno.serve(async (request: Request) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
       { auth: { persistSession: false, autoRefreshToken: false } },
     )
-    const result = await cleanupBatch(storeFor(admin), BATCH_SIZE)
+    const result = await cleanupBuckets((bucket) => storeFor(admin, bucket), BATCH_SIZE)
     return json({ removed: result.removed, refused: result.refused })
   } catch (error) {
     // The detail stays in the function logs; the caller gets a fixed message.
@@ -40,24 +34,29 @@ Deno.serve(async (request: Request) => {
   }
 })
 
-/** The queue and the bucket, through the service-role client. Oldest queued first. */
-function storeFor(admin: SupabaseClient): CleanupStore {
+/** The queue rows of one bucket and the bucket itself, through the service-role client. Oldest queued first. */
+function storeFor(admin: SupabaseClient, bucket: string): CleanupStore {
   return {
     async queuedPaths(limit) {
       const { data, error } = await admin
         .from('photo_removals')
         .select('path')
+        .eq('bucket', bucket)
         .order('queued_at', { ascending: true })
         .limit(limit)
       if (error) throw error
       return (data ?? []).map((row) => row.path)
     },
     async removeFiles(paths) {
-      const { error } = await admin.storage.from(PHOTO_BUCKET).remove(paths)
+      const { error } = await admin.storage.from(bucket).remove(paths)
       if (error) throw error
     },
     async forgetQueued(paths) {
-      const { error } = await admin.from('photo_removals').delete().in('path', paths)
+      const { error } = await admin
+        .from('photo_removals')
+        .delete()
+        .eq('bucket', bucket)
+        .in('path', paths)
       if (error) throw error
     },
   }

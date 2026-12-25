@@ -259,6 +259,7 @@ errors, security model).
 | [docs/design.md](docs/design.md)                       | Design tokens, components, breakpoints, z-index scale, adding shadcn components       |
 | [docs/visual-review.md](docs/visual-review.md)         | Screenshot tooling to compare the app with the wireframe                              |
 | [docs/product-notes.md](docs/product-notes.md)         | Product decisions (15 Dec 2026) and wireframe-derived behaviours (not implemented)    |
+| [docs/features/progress.md](docs/features/progress.md) | Progress charts, the weigh-in, goals, private ratings, export and private photos      |
 | [docs/wireframes/README.md](docs/wireframes/README.md) | The anonymized wireframe and the rules for it                                         |
 | [supabase/README.md](supabase/README.md)               | The `supabase/` folder and the CLI wrapper                                            |
 

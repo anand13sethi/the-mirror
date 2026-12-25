@@ -1,6 +1,6 @@
 import { AppError, toAppError } from '@/lib/errors'
 import { getSupabase } from '@/lib/supabase/client'
-import type { LatestReport, LiveMember, ReportMember } from '../types'
+import type { LatestReport, LiveMember, OwnReportLine, ReportMember } from '../types'
 import type { ReportHistoryService } from './report-history-service'
 import type { WeeklyReportService } from './weekly-report-service'
 
@@ -94,17 +94,23 @@ export const supabaseWeeklyReportService: WeeklyReportService = {
   },
 }
 
-/** The published reports, newest week first, for the Past weeks card. Read-only, like the above. */
+/**
+ * The caller's own line from each published report, through a function that returns only that
+ * line. The other members' numbers are never sent to the browser.
+ */
 export const supabaseReportHistoryService: ReportHistoryService = {
-  async listReports(limit): Promise<LatestReport[]> {
+  async listOwnWeeks(limit): Promise<OwnReportLine[]> {
     try {
-      const { data, error } = await getSupabase()
-        .from('weekly_reports')
-        .select('week_start, payload, published_at')
-        .order('week_start', { ascending: false })
-        .limit(limit)
+      const { data, error } = await getSupabase().rpc('own_report_weeks', { p_limit: limit })
       if (error) throw error
-      return (data ?? []).map(toReport)
+      return (data ?? []).map((row) => ({
+        weekStart: row.week_start,
+        sleepDays: row.sleep_days,
+        workoutDays: row.workout_days,
+        stepsDays: row.steps_days,
+        targetsHit: row.targets_hit,
+        streak: row.streak,
+      }))
     } catch (error) {
       throw toAppError(error)
     }

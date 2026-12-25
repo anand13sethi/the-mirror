@@ -14,6 +14,8 @@ For any member, the page shows:
   and characters are counted the way Postgres counts them. An empty name is refused in the form. A
   name the database rejects shows a clear message, and any other failure shows generic copy.
 - **Invite.** "Invite someone good." with a **Start an invite** button. Invitations still follow group approval: they sign up, and the circle votes (see the membership feature).
+- **My goal and Goals in the circle (members only).** One personal goal with its progress, and the habit goals other members have set, as sentences. A weight goal is private to its owner and says so. Not shown to the Ghost. See [progress.md](progress.md#goals-n8).
+- **Export my data (members only).** Downloads your own data as one JSON file, and your daily check-ins as a CSV. No email address is in the file. See [progress.md](progress.md#export-my-data-n11).
 - **Account.** The membership status, a calm **Sign out** (the existing `SignOutButton`, which ends the session on this device) and the line "Your email and private account details are never shown to the group."
 
 The page is intentionally short. It has **no** notification preferences (they moved behind the bell, see [notifications.md](notifications.md)), no roast settings (the owner removed roast frequency), no "visible to the circle" dashboard, no body-metric visibility panel and no other settings panels. The circle (people at the door and open votes) is no longer a card on Home: a one-line notice appears there only when something needs the viewer, and "Review" opens the circle in a sheet.

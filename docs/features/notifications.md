@@ -204,7 +204,7 @@ Each kind has eleven roast lines in `src/features/notifications/copy.ts`. One li
 random for each notification and stays the same for that notification (the pick is seeded by the
 notification id). The kinds are `reaction`, `comment`, `proposal`, `decision`, `rating`, `post`,
 `weekly_report`, `checkin_reminder`, `weigh_in_reminder`, `thread_reply`, `mention`, `streak_risk`,
-`comeback` and `poke`. The eleven lines for the last five are waiting for the owner's approval.
+`comeback` and `poke`. The owner approved the eleven lines for the last five on 25 Dec 2026.
 
 The tone is playful humiliation. The lines never mention anyone's body shape, and never mention an
 email. The only name used is the actor's display name.

@@ -87,7 +87,7 @@ heading on Home). The newest recap sits at the top of the unfiltered feed for th
 place by date. The awards come from behaviour only, never body metrics or appearance ratings. Ties are
 shared; an award nobody stands out for is left out ([D-59](../decisions.md#d-59-the-weekly-recap-card)).
 
-Copy, **waiting for the owner's approval**:
+Copy, approved by the owner on 25 Dec 2026:
 
 | Award             | One-liner                               | Detail line                                       |
 | ----------------- | --------------------------------------- | ------------------------------------------------- |

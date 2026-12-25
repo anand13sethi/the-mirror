@@ -234,3 +234,23 @@ describe('ProfilePage: invite, account and privacy', () => {
     expect(await screen.findByRole('dialog', { name: 'The circle' })).toBeInTheDocument()
   })
 })
+
+describe('ProfilePage: goal and export', () => {
+  it('gives a member their goal, the circle’s goals and the data export', async () => {
+    renderPage()
+    await heading()
+    expect(await screen.findByRole('heading', { level: 2, name: 'My goal' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Goals in the circle' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Export my data' })).toBeInTheDocument()
+  })
+
+  it('gives Ghost neither a goal nor an export, and reads nothing for them', async () => {
+    renderPage(undefined, ADMIN)
+    await heading()
+    await screen.findByText('Administrator')
+    expect(screen.queryByRole('heading', { name: 'My goal' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Export my data' })).not.toBeInTheDocument()
+  })
+})
