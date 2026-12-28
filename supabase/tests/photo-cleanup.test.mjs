@@ -13,6 +13,7 @@ import {
   secretMatches,
 } from '../functions/cleanup-photos/cleanup.ts'
 import {
+  asService,
   asUser,
   createDatabase,
   createUser,
@@ -123,6 +124,31 @@ describe('who can see the queue', () => {
        where table_name = 'photo_removals' and grantee in ('anon', 'authenticated')`,
     )
     expect(rows).toEqual([])
+  })
+})
+
+// The statements of supabase/functions/cleanup-photos/index.ts (`storeFor`), as the service role.
+describe('what the cleanup-photos function may do', () => {
+  it('reads the oldest queued paths of a bucket and forgets the ones it removed', async () => {
+    const post = await photoPost(alice)
+    await asUser(db, alice, 'delete from public.posts where id = $1', [post.id])
+    const { rows } = await asService(
+      db,
+      `select path from public.photo_removals where bucket = $1 order by queued_at asc limit 10`,
+      [PHOTO_BUCKET],
+    )
+    expect(rows).toEqual([{ path: post.path }])
+    await asService(db, 'delete from public.photo_removals where bucket = $1 and path = any($2)', [
+      PHOTO_BUCKET,
+      [post.path],
+    ])
+    expect(await queued()).toEqual([])
+  })
+
+  it('cannot queue a path itself', async () => {
+    await expect(
+      asService(db, `insert into public.photo_removals (path) values ('x')`),
+    ).rejects.toThrow(PERMISSION)
   })
 })
 
