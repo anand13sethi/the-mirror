@@ -46,6 +46,14 @@ export function asAnon(db, sql, params) {
   return runAs(db, 'anon', { role: 'anon' }, sql, params)
 }
 
+/**
+ * Runs one statement the way an Edge Function does with the service role key (role `service_role`).
+ * That role skips row level security, so only the table grants decide what it may do.
+ */
+export function asService(db, sql, params) {
+  return runAs(db, 'service_role', { role: 'service_role' }, sql, params)
+}
+
 /** Rows returned by a statement run as a user. */
 export async function rowsAs(db, userId, sql, params) {
   return (await asUser(db, userId, sql, params)).rows

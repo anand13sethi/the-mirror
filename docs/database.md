@@ -362,9 +362,16 @@ npx vitest run supabase/tests      # only the database tests
 They use [PGlite](https://pglite.dev) (Postgres compiled to WebAssembly, version 0.6.3) with a small stand-in for the parts of Supabase the policies depend on
 (`supabase/tests/supabase-shim.sql`: the `anon`, `authenticated` and `service_role` roles, an `auth`
 schema with `users`, `uid()` and `role()` that read `request.jwt.claims` as Supabase does, a `storage`
-schema with `buckets`, `objects` and `foldername()`, and the default privileges the platform gives new
-tables and functions). Every migration file is then loaded unchanged. Each test runs SQL as a user
+schema with `buckets`, `objects` and `foldername()`, and the default privileges the production project
+gives new tables). Every migration file is then loaded unchanged. Each test runs SQL as a user
 with `set local role authenticated` plus `request.jwt.claims`, the way PostgREST does.
+
+On production a new table in `public` gives the API roles no read or write access: `anon` and
+`authenticated` get nothing, and `service_role` gets only truncate, references and trigger. Every
+read and write needs a grant in a migration, and that includes what the Edge Functions do with the
+service role key. The stand-in gives the same, so a missing grant fails a test. `asService` in the
+harness runs a statement as `service_role`; `web-push-db.test.mjs` and `photo-cleanup.test.mjs` use
+it to run each Edge Function's own statements. Add one when a function reads a new table.
 
 **Covered:** the profile trigger and its fallbacks (including the "Member" fallback and Unicode trimming); the profile backfill for accounts that existed before the migration (`supabase/tests/backfill.test.mjs`: seeds `auth.users` first, then runs the migration file cut at the backfill statement; name used, "Member" fallback, existing profile untouched, no email, second run changes nothing); blank text made of tabs, no-break spaces or zero-width characters; a non-member seeing only their own profile; member
 and admin reads; inserting as someone else; check-ins for today only, once a day, never edited, with a
@@ -671,13 +678,18 @@ A `401` in `net._http_response` means the `push_secret` in Vault and the functio
 `npm run supabase -- secrets set PUSH_SECRET=<the same value> --remote`, then redeploy the function as in step 5.
 A failed push is logged in the function's logs as `push rejected` with its status code. A device that was
 reset or removed is counted as `removed` and forgotten, which is expected.
+A `500` with `{"error":"send_failed"}` means the function itself failed; its logs have a `send-push failed`
+line with the reason. Until 28 Dec 2026 that reason was `permission denied for table notifications`: the
+function had no grant to read the notifications, so no push was ever sent. Migration
+`20261228100000_push_reads_notifications.sql` grants it (read only).
 
 Every run also logs one line in the function's logs: `send-push {"sent":1,"removed":0,"failed":0,"ms":1234}`
 (counts and time only). A run with no such line did not reach the function. A `net._http_response` row with
 `timed_out` true and no status means the trigger stopped waiting. The trigger now waits 30 seconds
 (migration `20261225000000_push_timeout.sql`, [D-43](decisions.md#d-43-phone-push-waits-30-seconds-and-every-run-is-logged)).
 
-**Tests:** `supabase/tests/web-push-db.test.mjs` (the table, the functions, the trigger's guards, PGlite),
+**Tests:** `supabase/tests/web-push-db.test.mjs` (the table, the functions, the trigger's guards, and the
+function's own reads as the service role, PGlite),
 `web-push-crypto.test.mjs` (the encryption and the VAPID token, checked with WebCrypto in Node), and
 `web-push-message.test.mjs` (the kinds match the database, the app and the phone messages).
 
@@ -697,7 +709,8 @@ matched. These are still unverified:
   Postgres, GoTrue or the hosted project.
 - **Web push on a real phone.** The encryption and the VAPID token were checked against independent
   implementations (`http_ece` and Node's crypto), not against a push service. No phone has received a
-  push yet, and the trigger has not been run against the hosted project.
+  push yet. The trigger does run on the hosted project and reaches the function; until
+  `20261228100000_push_reads_notifications.sql` is applied the function fails before it sends.
 - **The membership migration.** It is not applied to the hosted project yet (the owner applies it, see
   [applying the migration](#applying-the-migration-the-owner-does-this)), and the functions have been run only on PGlite.
 - **Generated types.** `database.types.ts` is still hand-written and has not been compared with the

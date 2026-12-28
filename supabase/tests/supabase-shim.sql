@@ -97,7 +97,10 @@ grant all on storage.buckets, storage.objects to anon, authenticated, service_ro
 
 grant usage on schema public to anon, authenticated, service_role;
 
--- What the platform does for objects created by the `postgres` role in `public`: grant everything
--- to the API roles. The migration revokes what it does not want to expose.
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+-- What the production project does for a table created by the `postgres` role in `public`: the API
+-- roles get no read or write access at all. `anon` and `authenticated` get nothing, and `service_role`
+-- gets only truncate, references and trigger (checked on production with pg_default_acl). So every
+-- read and write, the Edge Functions' included, needs a grant in a migration. The shim used to grant
+-- everything here, which hid a missing grant: send-push could not read notifications on production
+-- while every test passed (20261228100000_push_reads_notifications.sql).
+alter default privileges in schema public grant truncate, references, trigger on tables to service_role;
